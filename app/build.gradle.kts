@@ -7,8 +7,8 @@ android {
         applicationId = "local.mg4drive"
         minSdk = 28 // MG4 head unit is AAOS 9
         targetSdk = 28
-        versionCode = 26
-        versionName = "3.2"
+        versionCode = 27
+        versionName = "3.3"
     }
     // Release APK comes out unsigned; sign.sh signs it with the platform key.
     // targetSdk 28 + system permissions trip fatal release lint checks.

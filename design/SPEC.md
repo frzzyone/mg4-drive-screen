@@ -71,5 +71,5 @@ list entry "Climate"; ★ again, a tap outside the card or
 - Right joystick (SAIC keys 297 up, 298 down, 299 left, 300 right, 301 centre; confirmed on SWI131) does the same as the
   cross. JoystickFilter (an accessibility key filter, enabled by the app itself) swallows those keys while the popup is
   open so SAIC's media doesn't react too; all other keys, and the joystick with the popup closed, pass through.
-- Opens with a 150 ms fade + 0.96→1 zoom, closes with a 100 ms fade.
+- Opens with a 150 ms fade + 0.96→1 zoom, closes with its own 120 ms fade + slight shrink (the system skips close animations for a translucent popup).
 - Writes (caradapter ICarHvacService): presses 5 / 7 / 9 / 13 / 15 / 27 / 29, set temp 21 (float), fan 19 (int).

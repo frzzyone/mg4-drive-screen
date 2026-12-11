@@ -43,7 +43,7 @@ public class ClimatePopupActivity extends Activity {
 
     private final Runnable idle = new Runnable() {
         @Override public void run() {
-            if (SystemClock.uptimeMillis() - lastInput > IDLE_CLOSE_MS) { finish(); return; }
+            if (SystemClock.uptimeMillis() - lastInput > IDLE_CLOSE_MS) { close(); return; }
             ui.postDelayed(this, 500);
         }
     };
@@ -87,7 +87,20 @@ public class ClimatePopupActivity extends Activity {
     /** ★ pressed again while open: close. */
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        finish();
+        close();
+    }
+
+    private boolean closing;
+
+    /**
+     * Fades the card out (120 ms), then finishes with no system animation: the system's close animation is skipped
+     * for a translucent popup, which made it vanish abruptly.
+     */
+    private void close() {
+        if (closing) return;
+        closing = true;
+        view.animate().alpha(0f).scaleX(0.98f).scaleY(0.98f).setDuration(120)
+                .withEndAction(() -> { finish(); overridePendingTransition(0, 0); }).start();
     }
 
     /** Right joystick (SAIC 297-301, measured on SWI131) and the DPAD keys → the cross; null = not ours. */
@@ -122,7 +135,7 @@ public class ClimatePopupActivity extends Activity {
 
     private void act(Action a) {
         lastInput = SystemClock.uptimeMillis();
-        if (a == Action.CLOSE) { finish(); return; }
+        if (a == Action.CLOSE) { close(); return; }
         bg.post(() -> {
             CarAdapter.Climate c = climate;
             switch (a) {
