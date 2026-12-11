@@ -16,7 +16,10 @@ import android.os.SystemClock;
  * One per process (get): the climate popup closing must not stop a walk under way.
  */
 final class TempStepper {
+    // Most steps take ~0.3 s, but now and then the car takes over 2 s (log: 19 → 20 after 2.3 s), so a slow step is
+    // sent again rather than abandoned: up to STEP_TRIES × STEP_WAIT_MS. Re-sending the same absolute value is harmless.
     static final long STEP_WAIT_MS = 2000, POLL_MS = 80;
+    static final int STEP_TRIES = 3;
 
     private static TempStepper instance;
 
@@ -57,18 +60,25 @@ final class TempStepper {
 
     private void walk() {
         int mine = generation;
+        String why = "24 steps";
         try {
             for (int i = 0; i < 24; i++) {                   // LO..HI is 16 steps: room to spare, never endless
-                Float goal = target, now = adapter.readSetTemp();
-                if (goal == null || now == null || reached(now, goal)) return;
+                Float goal = target, now = read();
+                if (goal == null) { why = "no target"; return; }
+                if (now == null) { why = "temperature unreadable"; return; }
+                if (reached(now, goal)) { why = "reached " + goal; return; }
                 Float next = Values.nextTemp(now, goal > now);  // one degree, or LO / HI from 18 / 32
-                if (next == null || reached(now, next)) return;
-                if (!adapter.setTemp(next) || !changed(now)) {
-                    Logbook.i("temperature step " + now + " → " + next + " not taken (reads " + adapter.readSetTemp() + ")");
-                    return;
+                if (next == null || reached(now, next)) { why = "no step from " + now; return; }
+                boolean moved = false;
+                for (int t = 0; t < STEP_TRIES && !moved; t++) {
+                    if (!adapter.setTemp(next)) { why = "write " + next + " failed"; return; }
+                    moved = changed(now);
+                    if (!moved && t + 1 < STEP_TRIES) Logbook.i("temperature step " + now + " → " + next + " slow, sending again");
                 }
+                if (!moved) { why = "step " + now + " → " + next + " not taken (reads " + read() + ")"; return; }
             }
         } finally {
+            if (!why.startsWith("reached")) Logbook.i("temperature walk stopped: " + why);
             if (generation == mine) target = null;          // idle: forget, unless a newer target came meanwhile
                                                              // (Handler.hasCallbacks is API 29: not on this car)
         }
@@ -79,6 +89,16 @@ final class TempStepper {
         if (Values.isLo(goal)) return Values.isLo(read);
         if (Values.isHi(goal)) return Values.isHi(read);
         return Math.abs(read - goal) < 0.26f;
+    }
+
+    /** The set temperature, retried: one failed read of the car's service mustn't end a walk. */
+    private Float read() {
+        for (int i = 0; i < 5; i++) {
+            Float t = adapter.readSetTemp();
+            if (t != null) return t;
+            SystemClock.sleep(200);
+        }
+        return null;
     }
 
     /** Waits (up to STEP_WAIT_MS) for the car's reading to move off `from`. */

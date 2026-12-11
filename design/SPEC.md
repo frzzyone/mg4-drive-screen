@@ -84,8 +84,8 @@ list entry "Climate"; ★ again, a tap outside the card or
 - Feedback card, columns 5–8, y 228–492 (centred): title top left (Temperature / Fan / Volume), value (160 px) with
   its unit top right, digit tops on the title's line; segmented bar along the bottom; dims the screen lightly;
   fades 1 s after the last change. The demo shows it but never writes.
-- Temperature writes go through TempStepper (one per process): one degree at a time, each step waits up to 2 s for
-  the car to move; the SWI69-family climate ignores jumps (25 → 17 stays 25). LO / HI are written as 17.5 / 32.5,
+- Temperature writes go through TempStepper (one per process): one degree at a time; each step waits up to 2 s for
+  the car to move and is sent again up to 3 times (a step can take 2.3 s); the SWI69-family climate ignores jumps (25 → 17 stays 25). LO / HI are written as 17.5 / 32.5,
   exactly as SAIC's climate app (HvacManager.setDriverTemperature clamps to 17.5 / 32.5 when the car's max is 33);
   LO reads back as 17.0. No other values: probing moved the car to unrelated temperatures (35 → 19). Idle = no target: presses start from the car; displays show the target while
   walking.
