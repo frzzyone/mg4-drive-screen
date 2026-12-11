@@ -18,12 +18,6 @@ Built for one car (SWI131 firmware, left-hand drive) and tested in it; other A9-
 
 Every touchable control gives feedback: the pressed plate flashes briefly, with the system click if touch sounds are on.
 
-**Slides on the driving screen** (a card shows the value while you slide):
-
-- Two fingers left / right: set temperature ±1° (18–32, LO / HI).
-- Two fingers up / down: fan ±1 (1–11).
-- One finger left / right: media volume (0–32).
-
 Everything refreshes 10 times a second (the rate the car updates speed and battery current).
 The layout is a 12-column grid on 1920 × 720; see [design/SPEC.md](design/SPEC.md).
 
@@ -52,22 +46,44 @@ switches on its own accessibility service, **MG4 Drive Screen joystick**, a key 
 (keys 297–301) **only while the popup is open** and lets every other key through. It is added next to any other
 accessibility services already enabled (MG4Control's, for example), which keep working.
 
+## Gestures
+
+On the driving screen:
+
+- **Two fingers left / right**: set temperature ±1° (LO, 18–32, HI).
+- **Two fingers up / down**: fan ±1 (1–11).
+- **One finger left / right**: media volume (0–32).
+- **Tap the fog button**: rear fog on / off.
+- **Double-tap**: close (brings the car's bars back). A double-tap on the fog button never closes.
+- **Long-press**: show the diagnostic log and take a snapshot of the raw values.
+
+While you slide, a card shows what's changing and its value, and fades a second after you let go:
+
+![Volume slide](design/emulator/gesture_volume.png)
+
 ## What it does to the car
 
 It reads, and changes only these:
 
 1. **Rear fog light**: a tap on its button sends one press (`0x21409333`), the same command as SAIC's own button.
    The car ignores it without dipped beam; the button then flashes three times.
-2. **Climate**, from the climate popup only: the same presses and settings as SAIC's climate screen.
-3. **Bluetooth**: after start-up it asks the last connected phone to reconnect (every 15 s for 3 minutes),
+2. **Climate**, from the climate popup and the two-finger slides: the same presses and settings as SAIC's climate
+   screen (see *How temperature changes*).
+3. **Media volume**, from the one-finger slide, through SAIC's audio service (0–32).
+4. **Bluetooth**: after start-up it asks the last connected phone to reconnect (every 15 s for 3 minutes),
    because the head unit doesn't do it by itself. A phone you disconnect on purpose is left alone.
 
 Drive mode, regen and everything else are display only.
 
-## Gestures
+### How temperature changes
 
-- **Double-tap**: close (brings the car's bars back). A double-tap on the fog button never closes.
-- **Long-press**: show the diagnostic log and take a snapshot of the raw values.
+The car's climate ignores big jumps (asked for 17 straight from 25, it stays at 25), so the app walks the set
+temperature **one degree at a time**, sending each step only once the car has taken the previous one. A step usually
+takes about 0.3 s but sometimes over 2 s; a slow step is sent again rather than given up. The display shows where it's
+heading while the car catches up, so a full LO → HI sweep takes a few seconds.
+
+LO and HI are written exactly as SAIC's own climate app writes them on this MG4 (18–32 range): **17.5** and **32.5**.
+No other out-of-range value is ever sent.
 - **Tap the fog button**: rear fog on / off.
 
 ## Build and install
