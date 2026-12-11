@@ -37,9 +37,12 @@ closest front / rear `0x21401577` / `0x21401578`; and CarParkingAssistanceManage
       left, middle and right. The log shows which properties follow and what the values mean (zones or cm).
 - [ ] Front sensors? (sensor count, and whether FL..FR ever change.)
 
-## 4. Boot timing (before deciding on replacing the launcher)
+## 4. Boot timing
 
 - [ ] After a head-unit restart, from the log: when SAIC's launcher (`com.saicmotor.launcher`) is shown, when
-      `BOOT_COMPLETED` reaches us, and when our screen is up. That shows how much time there is to win.
-- [ ] Read only: `adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME`
-      and `dumpsys package preferred-activities` (which Home app is set as default, and how).
+      `BOOT_COMPLETED` reaches us, and when our screen is up. That shows how much an earlier boot signal could win.
+
+Replacing the launcher is ruled out (firmware R27, checked 2026-12-11): Home is stock AOSP (MAIN + HOME, no
+package pinned), but SAIC's launcher is a priv-app with HOME priority 2, and Android picks a higher priority
+*before* looking at the default Home app; our app, installed in /data, is capped at priority 0 (tested on the
+emulator). The only ways round it are disabling SAIC's launcher or installing into /system: both too risky.

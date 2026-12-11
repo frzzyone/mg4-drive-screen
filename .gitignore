@@ -16,3 +16,6 @@ keys/
 logs/
 
 .DS_Store
+
+# firmware images (large, not ours)
+*.zip
