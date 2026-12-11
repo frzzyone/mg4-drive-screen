@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
 
     private String demo;                       // set by: adb shell am start -n local.mg4drive/.MainActivity --es demo cycle
     private volatile boolean running;          // stops the poll from re-posting itself after onStop
-    private volatile boolean snapshotWanted;   // set by the long-press, served by the next poll
+    private volatile boolean snapshotWanted;   // set by opening the log, served by the next poll
     private long lastFresh;                    // main thread: when the last car reading arrived
     private State shown = new State();         // main thread
 
@@ -116,7 +116,6 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("scale", MODE_PRIVATE);
         scale = new PowerScale(prefs.getFloat("regen", 0), prefs.getFloat("draw", 0));
         screen = new ScreenView(this);
-        screen.onExit = this::finish;
         screen.onLogShown = () -> snapshotWanted = true;
         screen.onSlide = (kind, steps) -> bg.post(() -> slide(kind, steps));
         screen.onFogTap = () -> bg.post(() -> {
@@ -419,7 +418,7 @@ public class MainActivity extends Activity {
                     + " kW=" + s.kw + " scale -" + scale.maxRegen + "/+" + scale.maxDraw);
         }
 
-        if (tick == 5 * HZ || snapshotWanted) {   // ~5 s after start, and on every long-press
+        if (tick == 5 * HZ || snapshotWanted) {   // ~5 s after start, and on every log opening
             snapshotWanted = false;
             Logbook.i("raw: speed=" + speed + " gear saic=" + saicGear + " prop=" + propGear + " soc=" + s.soc + " range=" + range + " V=" + volts + " A=" + amps);
             Logbook.i("raw: mode=" + mode + " regen=" + level + " onePedal=" + onePedal + " custom=" + Arrays.toString(customRaw));

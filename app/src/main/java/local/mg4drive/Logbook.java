@@ -11,7 +11,7 @@ import java.util.Locale;
 
 /**
  * Logcat plus the last lines in memory, so the car can show them without ADB
- * (long-press the screen; see ScreenView).
+ * (tap the gear indicator three times; see ScreenView).
  */
 final class Logbook {
     static final String TAG = "MG4Drive";

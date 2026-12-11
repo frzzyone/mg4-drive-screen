@@ -54,8 +54,10 @@ On the driving screen:
 - **Two fingers up / down**: fan ±1 (1–11).
 - **One finger left / right**: media volume (0–32).
 - **Tap the fog button**: rear fog on / off.
-- **Double-tap**: close (brings the car's bars back). A double-tap on the fog button never closes.
-- **Long-press**: show the diagnostic log and take a snapshot of the raw values.
+- **Tap the gear indicator three times**: show / hide the diagnostic log (opening it also takes a snapshot of the
+  raw values).
+
+To leave the driving screen, use the car's Home button.
 
 While you slide, a card shows what's changing and its value, and fades a second after you let go:
 

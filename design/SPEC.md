@@ -18,12 +18,12 @@ Display only, with one write: a tap on the rear-fog plate sends one press (`0x21
 ## Top band
 | Item | Where | Notes |
 |---|---|---|
-| Gears P R N D | column 1, y 64–320, 4 × 64 px cells | active on a white plate |
+| Gears P R N D | column 1, y 64–320, 4 × 64 px cells | active on a white plate; three taps (≤ 500 ms apart) show / hide the log |
 | Power | number right-aligned to end of column 5, 360 px; `kW` starts at column 6 | amber ≥ 0, blue < 0, no minus sign |
 | Speed / % / range | columns 7–8, 9–10, 11–12, 112 px, right-aligned with label | `km/h`, `%`, `km` |
 | Clock | right edge of column 12, 80 px, digit top y 64 | follows the car's 12/24 h setting |
 | Phone | signal (5 bars, 8 px, 8–40 tall) from column 8 · battery (56 × 28 + nub, 5 segments) ends at column 8 · name (40 px) from column 9, cut with … before the widest clock; bottoms on y 120 | name white = phone audio is the media source, haze = connected, other source; no phone = nothing (2026-12-11) |
-| Rear fog | column 6, y 56–120 (bottom on y 120), 140 × 64 plate | the app's ONE control: tap = one press of `0x21409333` (write 1, area 0, at most 1/s; double-tap there never exits). White plate = fog on, dim icon = off; a press the car ignores (fog unchanged after 1.5 s, e.g. parking lights only) flashes the plate 3 times. Shown only with lights on (side lights `0x21409323` ≠ 0; dipped beam `0x21209320` never changes on SWI131) or fog already on. SAIC's floating fog button is hidden by the SystemUI overlay in `overlay/` (2026-12-11) |
+| Rear fog | column 6, y 56–120 (bottom on y 120), 140 × 64 plate | the app's ONE control: tap = one press of `0x21409333` (write 1, area 0, at most 1/s). White plate = fog on, dim icon = off; a press the car ignores (fog unchanged after 1.5 s, e.g. parking lights only) flashes the plate 3 times. Shown only with lights on (side lights `0x21409323` ≠ 0; dipped beam `0x21209320` never changes on SWI131) or fog already on. SAIC's floating fog button is hidden by the SystemUI overlay in `overlay/` (2026-12-11) |
 Baseline of all readouts: y 320 (bottom of the D plate).
 
 ## Power bar (y 344–400, all 12 columns)
@@ -80,7 +80,7 @@ list entry "Climate"; ★ again, a tap outside the card or
 - Two fingers ◀▶: set temperature ±1° per 80 design px; two fingers ▲▼: fan ±1 per 40 px (the screen is short:
   the longer range takes the wide axis); one finger ◀▶: media
   volume ±1 per 40 px (SAIC audio helper, queryClient 10: get max 5, get 6, set 7(type 0, level, 0); 0–32 here).
-  The finger count and the first 24 px of movement decide; a slide cancels tap / double-tap / long-press.
+  The finger count and the first 24 px of movement decide; a slide cancels the tap.
 - Feedback card, columns 5–8, y 228–492 (centred): title top left (Temperature / Fan / Volume), value (160 px) with
   its unit top right, digit tops on the title's line; segmented bar along the bottom; dims the screen lightly;
   fades 1 s after the last change. The demo shows it but never writes.

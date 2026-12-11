@@ -27,9 +27,11 @@ final class ScreenView extends View {
             fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private MainActivity.State s = new MainActivity.State();
-    private boolean showLog;            // long-press toggles the log overlay (no ADB in the car)
+    private boolean showLog;            // three taps on the gears toggle the log overlay (no ADB in the car)
+    private int gearTaps;
+    private long gearTapAt;
     private final GestureDetector gestures;
-    Runnable onExit = () -> { }, onLogShown = () -> { }, onFogTap = () -> { };
+    Runnable onLogShown = () -> { }, onFogTap = () -> { };
 
     ScreenView(Context c) {
         super(c);
@@ -43,7 +45,6 @@ final class ScreenView extends View {
         stroke.setStrokeCap(Paint.Cap.ROUND);
         stroke.setStrokeJoin(Paint.Join.ROUND);
         setBackgroundColor(ASPHALT);
-        // The car blocks the edge swipe while this app is in front, so it needs its own way out.
         gestures = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onSingleTapUp(MotionEvent e) {
@@ -52,25 +53,29 @@ final class ScreenView extends View {
                     playSoundEffect(android.view.SoundEffectConstants.CLICK);
                     invalidate();
                     onFogTap.run();
+                } else if (onGears(e)) {
+                    long now = android.os.SystemClock.uptimeMillis();
+                    gearTaps = now - gearTapAt < TAP_GAP_MS ? gearTaps + 1 : 1;
+                    gearTapAt = now;
+                    if (gearTaps == 3) {
+                        gearTaps = 0;
+                        showLog = !showLog;
+                        if (showLog) onLogShown.run();
+                        invalidate();
+                    }
                 }
                 return true;
             }
-            @Override public boolean onDoubleTap(MotionEvent e) {
-                if (onFogPlate(e)) return true;              // never exit from the fog plate
-                onExit.run();
-                return true;
-            }
-            @Override public void onLongPress(MotionEvent e) {
-                showLog = !showLog;
-                if (showLog) onLogShown.run();
-                invalidate();
-            }
         });
+        gestures.setOnDoubleTapListener(null);             // every tap is a tap: no double-tap, no wait for one
+        gestures.setIsLongpressEnabled(false);
     }
+
+    static final long TAP_GAP_MS = 500;
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (slide(e)) return true;                         // a slide owns the touch: no tap, double-tap or long-press
+        if (slide(e)) return true;                         // a slide owns the touch: no tap
         return gestures.onTouchEvent(e) || super.onTouchEvent(e);
     }
 
@@ -289,12 +294,23 @@ final class ScreenView extends View {
         icon(c, stroke, 6, colStart(6) + COL / 2, (FOG_TOP + FOG_BOTTOM) / 2, lit ? ASPHALT : DIM);
     }
 
-    /** The touch is on the (shown) fog plate, in design pixels; a little slack around it for a moving car. */
+    /** The touch in design pixels. */
+    private float[] design(MotionEvent e) {
+        float k = Math.min(getWidth() / W, getHeight() / H);
+        return new float[] {(e.getX() - (getWidth() - W * k) / 2) / k, (e.getY() - (getHeight() - H * k) / 2) / k};
+    }
+
+    /** The touch is on the (shown) fog plate; a little slack around it for a moving car. */
     private boolean onFogPlate(MotionEvent e) {
         if (!s.fogShown) return false;
-        float k = Math.min(getWidth() / W, getHeight() / H);
-        float x = (e.getX() - (getWidth() - W * k) / 2) / k, y = (e.getY() - (getHeight() - H * k) / 2) / k;
-        return x >= colStart(6) - 8 && x <= colEnd(6) + 8 && y >= FOG_TOP - 16 && y <= FOG_BOTTOM + 16;
+        float[] p = design(e);
+        return p[0] >= colStart(6) - 8 && p[0] <= colEnd(6) + 8 && p[1] >= FOG_TOP - 16 && p[1] <= FOG_BOTTOM + 16;
+    }
+
+    /** The touch is on the gear column (P R N D, y 64-320), with the same slack. */
+    private boolean onGears(MotionEvent e) {
+        float[] p = design(e);
+        return p[0] >= colStart(1) - 8 && p[0] <= colEnd(1) + 8 && p[1] >= 64 - 16 && p[1] <= 320 + 16;
     }
 
     // ---- phone: each piece on a column edge (design/bluetooth_grid.png), bottoms on the clock's baseline y 120 ----

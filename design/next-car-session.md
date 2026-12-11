@@ -10,7 +10,7 @@ Everything parked; reverse tests with the foot on the brake.
 - [ ] **Fog overlay guard**: after that restart the log says `fog overlay guard: SystemUI ids match` and SAIC's
       fog bubble stays hidden.
 - [ ] **Climate off**: with the climate off, what do ▲▼ / ◀▶ (popup, joystick, slides) do — switch it on, or nothing?
-- [ ] **HI read-back**: after reaching HI, long-press twice; the snapshot's `set=` shows how the car reads HI
+- [ ] **HI read-back**: after reaching HI, tap the gears 3 times (log + snapshot); the snapshot's `set=` shows how the car reads HI
       (LO reads 17.0). The app treats ≥ 32.5 as HI.
 
 ## 2. Temperature review (fixed in 4.5, to confirm)
