@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="joystick_filter_desc">While the MG4 Drive Screen climate popup is open, the right steering-wheel joystick controls it instead of the media. All other keys pass through.</string>
+</resources>

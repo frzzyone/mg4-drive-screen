@@ -29,6 +29,8 @@ public class ClimatePopupActivity extends Activity {
     private ClimatePopupView view;
     private volatile CarAdapter.Climate climate = new CarAdapter.Climate();
     private long lastInput;                    // main thread
+    /** The open popup, for JoystickFilter; null when closed. */
+    static volatile ClimatePopupActivity open;
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
@@ -62,11 +64,13 @@ public class ClimatePopupActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        open = this;
         bg.post(poll);
         ui.post(idle);
     }
 
     @Override protected void onStop() {
+        if (open == this) open = null;
         bg.removeCallbacks(poll);
         ui.removeCallbacks(idle);
         super.onStop();
@@ -86,20 +90,33 @@ public class ClimatePopupActivity extends Activity {
         finish();
     }
 
-    /** The wheel joystick, if its keys reach us: logged (to learn the codes) and mapped like the cross. */
+    /** Right joystick (SAIC 297-301, measured on SWI131) and the DPAD keys → the cross; null = not ours. */
+    static Action forKey(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP: case 297: return Action.TEMP_UP;
+            case KeyEvent.KEYCODE_DPAD_DOWN: case 298: return Action.TEMP_DOWN;
+            case KeyEvent.KEYCODE_DPAD_LEFT: case 299: return Action.FAN_DOWN;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: case 300: return Action.FAN_UP;
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case 301: return Action.AUTO;
+            default: return null;
+        }
+    }
+
+    /** From JoystickFilter, which has already swallowed the key (so the media doesn't react). */
+    void joystick(int code) {
+        Action a = forKey(code);
+        if (a != null) ui.post(() -> act(a));
+    }
+
+    /** Keys that still reach the window (no filter yet, DPAD): same mapping. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) Logbook.i("popup key " + e.getKeyCode());
-        Action a;
-        switch (e.getKeyCode()) {
-            case KeyEvent.KEYCODE_DPAD_UP: case 297: a = Action.TEMP_UP; break;
-            case KeyEvent.KEYCODE_DPAD_DOWN: case 298: a = Action.TEMP_DOWN; break;
-            case KeyEvent.KEYCODE_DPAD_LEFT: case 299: a = Action.FAN_DOWN; break;
-            case KeyEvent.KEYCODE_DPAD_RIGHT: case 300: a = Action.FAN_UP; break;
-            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case 301: a = Action.AUTO; break;
-            default: return super.dispatchKeyEvent(e);
+        Action a = forKey(e.getKeyCode());
+        if (a == null) return super.dispatchKeyEvent(e);
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+            Logbook.i("popup key " + e.getKeyCode() + " (not filtered)");
+            act(a);
         }
-        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) act(a);
         return true;
     }
 

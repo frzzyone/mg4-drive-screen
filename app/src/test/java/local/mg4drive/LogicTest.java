@@ -121,4 +121,12 @@ public class LogicTest {
         assertEquals(5, Values.nextFan(4, false, true));
         assertEquals(1, Values.nextFan(1, false, false));       // never off from the fan arrows
     }
+
+    @Test public void accessibilityListKeepsOthers() {
+        String us = "local.mg4drive/local.mg4drive.JoystickFilter";
+        assertEquals(us, Values.withService(null, us));
+        assertEquals("com.mg4.control.offline/com.mg4.control.accessibility.KeyCaptureService:" + us,
+                Values.withService("com.mg4.control.offline/com.mg4.control.accessibility.KeyCaptureService", us));
+        assertEquals("a/b:" + us, Values.withService("a/b:" + us, us));   // already there: unchanged
+    }
 }

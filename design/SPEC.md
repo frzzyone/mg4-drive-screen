@@ -68,5 +68,8 @@ list entry "Climate"; ★ again, a tap outside the card or
   Rows y 96 / 224 / 352, 112 px tall.
 - Values right-aligned on column 9: set temperature (°C) level with ▲, fan level with ▼.
 - Small row y 488–544, columns 4–9: On/Off, A/C, ECO, recirculation, front demist, rear demist (presses).
-- Joystick keys, if they reach the app: DPAD / SAIC 297–301 do the same as the cross (logged as "popup key N").
+- Right joystick (SAIC keys 297 up, 298 down, 299 left, 300 right, 301 centre; confirmed on SWI131) does the same as the
+  cross. JoystickFilter (an accessibility key filter, enabled by the app itself) swallows those keys while the popup is
+  open so SAIC's media doesn't react too; all other keys, and the joystick with the popup closed, pass through.
+- Opens with a 150 ms fade + 0.96→1 zoom, closes with a 100 ms fade.
 - Writes (caradapter ICarHvacService): presses 5 / 7 / 9 / 13 / 15 / 27 / 29, set temp 21 (float), fan 19 (int).

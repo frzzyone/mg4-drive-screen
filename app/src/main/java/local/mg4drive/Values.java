@@ -69,6 +69,13 @@ final class Values {
         return Math.max(1, level + (up ? 1 : -1));
     }
 
+    /** Settings.Secure enabled_accessibility_services ("a/b:c/d") with [component] added once; others kept. */
+    static String withService(String list, String component) {
+        if (list == null || list.trim().isEmpty()) return component;
+        for (String s : list.split(":")) if (s.trim().equalsIgnoreCase(component)) return list;
+        return list + ":" + component;
+    }
+
     static boolean moving(Integer gear) {
         return gear != null && (gear == 8 || gear == 2);
     }

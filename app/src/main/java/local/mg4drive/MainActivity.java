@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideCarBars();
+        JoystickFilter.ensureEnabled(this);   // the climate popup's joystick, without the media reacting
         Logbook.i("firmware " + systemProperty("ro.build.mt2712.version")
                 + " / " + systemProperty("ro.build.version.incremental"));
 
