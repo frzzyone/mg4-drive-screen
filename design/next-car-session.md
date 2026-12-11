@@ -36,3 +36,10 @@ closest front / rear `0x21401577` / `0x21401578`; and CarParkingAssistanceManage
       the foot on the brake, hold a hand / box behind the bumper at about **150, 100, 50, 30 cm** (~10 s each),
       left, middle and right. The log shows which properties follow and what the values mean (zones or cm).
 - [ ] Front sensors? (sensor count, and whether FL..FR ever change.)
+
+## 4. Boot timing (before deciding on replacing the launcher)
+
+- [ ] After a head-unit restart, from the log: when SAIC's launcher (`com.saicmotor.launcher`) is shown, when
+      `BOOT_COMPLETED` reaches us, and when our screen is up. That shows how much time there is to win.
+- [ ] Read only: `adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME`
+      and `dumpsys package preferred-activities` (which Home app is set as default, and how).
