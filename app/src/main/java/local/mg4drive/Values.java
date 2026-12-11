@@ -62,8 +62,8 @@ final class Values {
         return next < 16 ? 15.5f : next > 30 ? 30.5f : (float) next;
     }
 
-    // ponytail: assumed top fan level (SAIC reports 15 for fan-auto, so it must never be sent); check on the car.
-    static final int FAN_MAX = 12;
+    /** Top fan level: 11 on this MG4 (SWI131, the car's climate screen shows 1-11); 15 would mean fan-auto. */
+    static final int FAN_MAX = 11;
 
     /** Climate popup, fan step: from AUTO (or unknown) left starts at 2, right at 4; 1..FAN_MAX. */
     static int nextFan(Integer level, Boolean auto, boolean up) {
