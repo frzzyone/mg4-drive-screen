@@ -84,7 +84,6 @@ heading while the car catches up, so a full LO → HI sweep takes a few seconds.
 
 LO and HI are written exactly as SAIC's own climate app writes them on this MG4 (18–32 range): **17.5** and **32.5**.
 No other out-of-range value is ever sent.
-- **Tap the fog button**: rear fog on / off.
 
 ## Build and install
 
