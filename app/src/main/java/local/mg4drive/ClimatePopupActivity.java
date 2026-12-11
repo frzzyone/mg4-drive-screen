@@ -38,6 +38,8 @@ public class ClimatePopupActivity extends Activity {
         @Override public void run() {
             if (!running) return;
             CarAdapter.Climate c = adapter.readClimate();
+            Float walking = temps.target();
+            if (walking != null) c.set = walking;   // while the car catches up, show where it's going
             climate = c;
             ui.post(() -> view.show(c));
             if (running) bg.postDelayed(this, POLL_MS);
@@ -161,8 +163,10 @@ public class ClimatePopupActivity extends Activity {
             switch (a) {
                 case TEMP_UP: case TEMP_DOWN: {
                     Float from = temps.target() != null ? temps.target() : c.set;   // quick presses build on each other
-                    Float t = Values.nextTemp(from, a == Action.TEMP_UP);
-                    if (t != null) { temps.to(t); c.set = t; }
+                    if (from == null) break;
+                    float t = Math.round(from) + (a == Action.TEMP_UP ? 1 : -1);
+                    temps.to(t);
+                    c.set = temps.target();
                     break;
                 }
                 case FAN_UP: case FAN_DOWN: {

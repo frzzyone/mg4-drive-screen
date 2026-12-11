@@ -1,24 +1,22 @@
 package local.mg4drive;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.SystemClock;
 
 /**
- * Walks the car's set temperature to a target one degree at a time, waiting for the car to confirm each step:
- * the SWI69-family climate ignores jumps (25 → 17 reads back 25), as HVAC-Clima-MG4 1.4.6 found. Always heads for
- * the latest target, so a long slide doesn't queue stale steps.
+ * Walks the car's set temperature to a target one degree at a time, waiting for the car to take each step: the
+ * SWI69-family climate ignores jumps (25 → 17 reads back 25), as HVAC-Clima-MG4 1.4.6 found. Always heads for the
+ * latest target, so a long slide doesn't queue stale steps.
  *
- * LO / HI: the car reads LO back as 17.0 but refuses 17 written (log, 2026-12-11), so at the end stops the values
- * HVAC-Clima's calibration tries are sent in turn until the car reads LO / HI; the one that worked is remembered.
+ * Stays within TEMP_MIN..TEMP_MAX (18..32): this car reads LO back as 17.0 but refuses 17 written, and probing other
+ * values moved it to unrelated temperatures (35 → 19, log 2026-12-11), so LO / HI wait for SAIC's real values.
  *
  * One per process (get): the climate popup closing must not stop a walk under way.
  */
 final class TempStepper {
-    static final long CONFIRM_MS = 600, POLL_MS = 60;
-    static final float[] LO_TRY = {17f, 16.5f, 16f, 15.5f, 15f}, HI_TRY = {33f, 33.5f, 34f, 34.5f, 35f};
+    static final long STEP_WAIT_MS = 2000, POLL_MS = 80;
 
     private static TempStepper instance;
 
@@ -27,29 +25,30 @@ final class TempStepper {
         if (instance == null) {
             CarAdapter a = new CarAdapter(ctx.getApplicationContext());
             a.bind();
-            instance = new TempStepper(a, ctx.getApplicationContext().getSharedPreferences("climate", Context.MODE_PRIVATE));
+            instance = new TempStepper(a);
         }
         return instance;
     }
 
     private final CarAdapter adapter;
-    private final SharedPreferences prefs;
     private final Handler h;
-    private volatile Float target;
+    private volatile Float target;                           // null when idle: new presses start from the car
+    private volatile int generation;                         // bumped by every to(); a walk clears only its own
 
-    private TempStepper(CarAdapter adapter, SharedPreferences prefs) {
+    private TempStepper(CarAdapter adapter) {
         this.adapter = adapter;
-        this.prefs = prefs;
         HandlerThread thread = new HandlerThread("temp-steps");
         thread.start();
         h = new Handler(thread.getLooper());
     }
 
-    /** The latest target (null = none yet). */
+    /** The target of the walk under way, or null when idle. */
     Float target() { return target; }
 
+    /** Heads for t, clamped to TEMP_MIN..TEMP_MAX. */
     void to(float t) {
-        target = t;
+        target = Math.max(Values.TEMP_MIN, Math.min(Values.TEMP_MAX, t));
+        generation++;
         h.removeCallbacks(walk);
         h.post(walk);
     }
@@ -57,52 +56,32 @@ final class TempStepper {
     private final Runnable walk = this::walk;
 
     private void walk() {
-        for (int i = 0; i < 24; i++) {                       // LO..HI is 16 steps: room to spare, never endless
-            Float goal = target, now = adapter.readSetTemp();
-            if (goal == null || now == null || reached(now, goal)) return;
-            boolean up = goal > now;
-            Float next = Values.nextTemp(now, up);
-            if (next == null) return;
-            boolean ok = Values.isLo(next) ? endStop(true) : Values.isHi(next) ? endStop(false) : step(next);
-            if (!ok) {
-                Logbook.i("temperature step " + now + " → " + next + " not taken (reads " + adapter.readSetTemp() + ")");
-                return;
+        int mine = generation;
+        try {
+            for (int i = 0; i < 24; i++) {                   // 18..32 is 14 steps: room to spare, never endless
+                Float goal = target, now = adapter.readSetTemp();
+                if (goal == null || now == null || Math.abs(now - goal) < 0.26f) return;
+                float next = goal > now ? (float) Math.floor(now) + 1 : (float) Math.ceil(now) - 1;
+                if (next < Values.TEMP_MIN || next > Values.TEMP_MAX) return;
+                if (!adapter.setTemp(next) || !changed(now)) {
+                    Logbook.i("temperature step " + now + " → " + next + " not taken (reads " + adapter.readSetTemp() + ")");
+                    return;
+                }
             }
+        } finally {
+            if (generation == mine) target = null;          // idle: forget, unless a newer target came meanwhile
+                                                             // (Handler.hasCallbacks is API 29: not on this car)
         }
     }
 
-    /** LO or HI: the remembered value first, then each candidate, until the car reads LO / HI. */
-    private boolean endStop(boolean lo) {
-        String key = lo ? "lo" : "hi";
-        float known = prefs.getFloat(key, Float.NaN);
-        if (!Float.isNaN(known) && step(known)) return true;
-        for (float t : lo ? LO_TRY : HI_TRY) {
-            if (t == known) continue;
-            if (step(t)) {
-                prefs.edit().putFloat(key, t).apply();
-                Logbook.i((lo ? "LO" : "HI") + " is written as " + t);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** One write, then wait for the car to read it back (LO / HI count as reached by their reading). */
-    private boolean step(float value) {
-        if (!adapter.setTemp(value)) return false;
-        long until = SystemClock.uptimeMillis() + CONFIRM_MS;
+    /** Waits (up to STEP_WAIT_MS) for the car's reading to move off `from`. */
+    private boolean changed(float from) {
+        long until = SystemClock.uptimeMillis() + STEP_WAIT_MS;
         while (SystemClock.uptimeMillis() < until) {
             SystemClock.sleep(POLL_MS);
             Float read = adapter.readSetTemp();
-            if (read != null && reached(read, value)) return true;
+            if (read != null && Math.abs(read - from) > 0.26f) return true;
         }
         return false;
-    }
-
-    /** At the target: the same degree, or both on the same end stop (LO reads 17.0 whatever was written). */
-    static boolean reached(float read, float goal) {
-        if (Values.isLo(goal)) return Values.isLo(read);
-        if (Values.isHi(goal)) return Values.isHi(read);
-        return Math.abs(read - goal) < 0.26f;
     }
 }

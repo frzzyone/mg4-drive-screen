@@ -251,16 +251,15 @@ public class MainActivity extends Activity {
         boolean write = demo == null;                      // the demo shows the card but never writes to the car
         CarAdapter.Climate c = climate;
         if (steps == 0) {                                  // slide began: start from the car's values
-            tempTarget = c.set;
+            tempTarget = temps.target() != null ? temps.target() : c.set;
             fanTarget = c.fan != null && c.fan > 0 && c.fan != 15 && !Boolean.TRUE.equals(c.auto) ? c.fan : null;
             volume = kind != ScreenView.Slide.VOLUME ? volume : write ? adapter.volume() : new int[]{14, 32};
             if (!write && kind == ScreenView.Slide.TEMP && tempTarget == null) tempTarget = 22f;
         }
         switch (kind) {
             case TEMP:
-                for (int i = 0; i < Math.abs(steps); i++) {
-                    Float t = Values.nextTemp(tempTarget, steps > 0);
-                    if (t != null) tempTarget = t;
+                if (tempTarget != null) {               // whole degrees, 18..32 (no LO / HI writes yet)
+                    tempTarget = (float) Math.max(Values.TEMP_MIN, Math.min(Values.TEMP_MAX, Math.round(tempTarget) + steps));
                 }
                 if (write && steps != 0 && tempTarget != null) temps.to(tempTarget);   // one degree at a time
                 String set = tempTarget == null ? "–" : Values.isLo(tempTarget) ? "LO" : Values.isHi(tempTarget) ? "HI"
@@ -343,7 +342,8 @@ public class MainActivity extends Activity {
         s.rear = cl.rear;
         Float out = cl.out != null ? cl.out : Values.valid(car.getFloat(OUTSIDE, Vhal.AREA_HVAC, 0), -60, 70);
         s.out = Values.degrees(out);
-        s.set = Values.setTemp(cl.set, cl.on);
+        Float walking = temps.target();                 // while the car catches up, show where it's going
+        s.set = Values.setTemp(walking != null ? walking : cl.set, cl.on);
         s.fan = Values.fan(cl.fan, cl.auto, cl.on);
         Phone.Status ph = phoneStatus;
         if (ph != null) {

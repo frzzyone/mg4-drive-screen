@@ -84,7 +84,8 @@ list entry "Climate"; ★ again, a tap outside the card or
 - Feedback card, columns 5–8, y 228–492 (centred): title top left (Temperature / Fan / Volume), value (160 px) with
   its unit top right, digit tops on the title's line; segmented bar along the bottom; dims the screen lightly;
   fades 1 s after the last change. The demo shows it but never writes.
-- Temperature writes go through TempStepper: one degree at a time, each step confirmed by the car (≤ 600 ms) before
-  the next; the SWI69-family climate ignores jumps (25 → 17 stays 25). LO reads back as 17.0 here (confirmed) but
-  writing 17 is refused, so at LO / HI the candidates 17, 16.5, 16, 15.5, 15 / 33 … 35 are tried until the car reads
-  LO / HI, and the one that works is remembered. One stepper per process: closing the popup doesn't stop a walk.
+- Temperature writes go through TempStepper (one per process): one degree at a time, each step waits up to 2 s for
+  the car to move; the SWI69-family climate ignores jumps (25 → 17 stays 25). Whole degrees 18–32 only: LO reads back
+  as 17.0 but 17 written is refused, and probing other values moved the car to unrelated temperatures (35 → 19), so
+  LO / HI wait for SAIC's real values. Idle = no target: presses start from the car; displays show the target while
+  walking.
