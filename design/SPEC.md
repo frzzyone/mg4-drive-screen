@@ -60,7 +60,8 @@ Baseline of all readouts: y 320 (bottom of the D plate).
   media source = top of `MediaSessionManager.getActiveSessions()` (`com.android.bluetooth` = phone audio).
 
 ## Climate popup (2026-12-11, v3.0)
-Opened from the app list entry "Climate" (MG4Control maps the right ★ to it); ★ again, a tap outside the card or
+Opened by the link `mg4drive://climate` (MG4Control: custom shortcut of type Link on the right ★) or the app
+list entry "Climate"; ★ again, a tap outside the card or
 8 s idle closes it. Card = columns 4–9 (+32 px padding), y 64–576, over a blurred snapshot of the screen.
 - Cross like the wheel joystick: ▲ (amber) / ▼ (blue) temperature ±1° (16–30, LO 15.5 / HI 30.5) in columns 5–6;
   ◀ / ▶ fan −/+ in columns 4 / 7 (from AUTO: 2 / 4; never below 1); AUTO in the centre (columns 5–6).

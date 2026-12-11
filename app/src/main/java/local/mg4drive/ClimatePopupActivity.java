@@ -12,8 +12,8 @@ import android.os.SystemClock;
 import android.view.KeyEvent;
 
 /**
- * Climate popup (design/climate_pop2_*_grid.png), opened by the right ★ key through MG4Control ("open app" →
- * "Climate"); the same key again closes it. A cross like the steering-wheel joystick: up / down = temperature ±1°,
+ * Climate popup (design/climate_pop2_*_grid.png), opened by the right ★ key through an MG4Control custom shortcut
+ * of type Link, mg4drive://climate; the same key again closes it. A cross like the steering-wheel joystick: up / down = temperature ±1°,
  * left / right = fan, centre = AUTO; a small row of presses below. Writes go through CarAdapter's press / setTemp /
  * setFan only. Closes after 8 s without input or on a tap outside the card.
  */

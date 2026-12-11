@@ -31,7 +31,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Climate popup: its own "Climate" entry in the app list, for MG4Control's ★ "open app" shortcut. -->
+        <!-- Climate popup. MG4Control's "open app" only opens a package's main screen, so the ★ key uses a custom
+             shortcut of type Link: mg4drive://climate (the same link again closes it). Also in the app list as "Climate". -->
         <activity android:name=".ClimatePopupActivity"
             android:label="Climate"
             android:exported="true"
@@ -45,6 +46,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mg4drive" android:host="climate" />
             </intent-filter>
         </activity>
         <receiver android:name=".BootReceiver" android:exported="true">

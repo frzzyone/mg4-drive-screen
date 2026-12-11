@@ -15,7 +15,7 @@ Built for one car (SWI131 firmware, left-hand drive) and tested in it; other A9-
 - **Phone** over Bluetooth: signal, battery and name; the name is white while the phone's audio is the
   media source.
 - **Rear fog light** button, shown while the lights are on.
-- **Climate popup** ("Climate" in the app list, made for the steering wheel's ★ key): temperature, fan,
+- **Climate popup** (link `mg4drive://climate`, or "Climate" in the app list; made for the steering wheel's ★ key): temperature, fan,
   AUTO and the climate buttons, laid out like the wheel joystick.
 
 Everything refreshes 10 times a second (the rate the car updates speed and battery current).
