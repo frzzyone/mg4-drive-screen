@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Hides SAIC's floating rear-fog button (SystemUI layout_ball): MG4 Drive has its own. Resources only, no code.
+<!-- "Hide Fog Button": hides SAIC's floating rear-fog button (SystemUI layout_ball); MG4 Drive Screen has its own.
+     Resources only, no code. MG4 Drive Screen's FogOverlayGuard switches it off at boot if SystemUI's ids change.
      Undo: adb shell cmd overlay disable local.mg4drive.overlay.nofog, then restart the head unit. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="local.mg4drive.overlay.nofog" android:versionCode="1" android:versionName="1">
+    package="local.mg4drive.overlay.nofog" android:versionCode="2" android:versionName="2">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28" />
     <overlay android:targetPackage="com.android.systemui" android:priority="1" />
-    <application android:hasCode="false" android:label="MG4 Drive: no fog button" />
+    <application android:hasCode="false" android:label="Hide Fog Button" />
 </manifest>

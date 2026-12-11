@@ -53,7 +53,8 @@ same rule MG4Control and MG4Dash use. That entry stays after uninstalling; it is
 
 ## Optional: hide SAIC's floating fog button
 
-`overlay/` builds a SystemUI resource overlay that hides SAIC's fog-light bubble (MG4 Drive Screen has its own).
+`overlay/` builds **Hide Fog Button**, a SystemUI resource overlay that hides SAIC's fog-light bubble (MG4 Drive Screen
+has its own).
 The two view ids it keeps **must** match the car's SystemUI, or SystemUI can crash at boot. Check them first:
 
 ```sh
@@ -63,7 +64,8 @@ sh overlay/build.sh                                                   # → mg4d
 
 Install `mg4drive-nofog.apk`, then `adb shell cmd overlay enable local.mg4drive.overlay.nofog` and restart the
 head unit. Undo: `cmd overlay disable local.mg4drive.overlay.nofog` and restart. **Disable the overlay before a
-firmware update** and re-check the ids afterwards.
+firmware update** and re-check the ids afterwards. As a safety net, MG4 Drive Screen compares SystemUI's ids at
+every boot and switches the overlay off by itself if they changed.
 
 ## Debugging
 

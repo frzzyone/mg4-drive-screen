@@ -12,6 +12,7 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context ctx, Intent intent) {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
+        FogOverlayGuard.check(ctx);   // first: a bad overlay can crash SystemUI
         Logbook.i("boot completed after " + android.os.SystemClock.elapsedRealtime() / 1000 + " s: opening");
         Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
         if (open != null) ctx.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
