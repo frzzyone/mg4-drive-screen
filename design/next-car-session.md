@@ -1,6 +1,6 @@
-# Next session at the car (v4.5)
+# Next session at the car (v4.6)
 
-Install `mg4drive.apk` 4.5 (Files app), with the phone connected. ADB: hotspot + ADB Util › Enable ADB.
+Install `mg4drive.apk` 4.6 (Files app), with the phone connected. ADB: hotspot + ADB Util › Enable ADB.
 Everything parked; reverse tests with the foot on the brake.
 
 ## 1. Waiting since earlier
@@ -47,3 +47,4 @@ package pinned), but SAIC's launcher is a priv-app with HOME priority 2, and And
 *before* looking at the default Home app; our app, installed in /data, is capped at priority 0 (tested on the
 emulator). MG4Dash works round it by disabling only SAIC's home *activity* (system uid), with a crash guard and a separate
 rescue app, because `adb shell pm enable` is refused on the car: only a system-uid app can undo it.
+- [ ] Double-tap no longer closes the app; three quick taps on P R N D show / hide the log.
