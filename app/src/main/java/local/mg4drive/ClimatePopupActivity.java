@@ -136,6 +136,7 @@ public class ClimatePopupActivity extends Activity {
     private void act(Action a) {
         lastInput = SystemClock.uptimeMillis();
         if (a == Action.CLOSE) { close(); return; }
+        view.flash(a);                         // feedback first, before the car answers
         bg.post(() -> {
             CarAdapter.Climate c = climate;
             switch (a) {

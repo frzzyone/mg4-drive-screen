@@ -73,3 +73,5 @@ list entry "Climate"; ★ again, a tap outside the card or
   open so SAIC's media doesn't react too; all other keys, and the joystick with the popup closed, pass through.
 - Opens with a 150 ms fade + 0.96→1 zoom, closes with its own 120 ms fade + slight shrink (the system skips close animations for a translucent popup).
 - Writes (caradapter ICarHvacService): presses 5 / 7 / 9 / 13 / 15 / 27 / 29, set temp 21 (float), fan 19 (int).
+- Press feedback on every touchable object (popup plates, small row, joystick presses, the driving screen's fog plate):
+  the plate flashes for 180 ms (unlit → #4A525C, lit white → #C9CCC4) with the system click (only if touch sounds are on).

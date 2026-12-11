@@ -36,6 +36,17 @@ final class ClimatePopupView extends View {
     private final Bitmap backdrop;                         // blurred snapshot, or null
     private CarAdapter.Climate c = new CarAdapter.Climate();
     java.util.function.Consumer<ClimatePopupActivity.Action> onAction = a -> { };
+    static final long FLASH_MS = 180;
+    private ClimatePopupActivity.Action flashed;          // the plate pressed last (touch or joystick)
+    private long flashedAt;
+
+    /** Feedback for a press: that plate lights up briefly, and the system click (if touch sounds are on). */
+    void flash(ClimatePopupActivity.Action a) {
+        flashed = a;
+        flashedAt = android.os.SystemClock.uptimeMillis();
+        playSoundEffect(android.view.SoundEffectConstants.CLICK);
+        invalidate();
+    }
 
     ClimatePopupView(Context ctx, Bitmap backdrop) {
         super(ctx);
@@ -76,16 +87,19 @@ final class ClimatePopupView extends View {
         cv.drawRoundRect(r, 28, 28, stroke);
 
         boolean on = Boolean.TRUE.equals(c.on), auto = on && Boolean.TRUE.equals(c.auto);
+        boolean flashing = android.os.SystemClock.uptimeMillis() - flashedAt < FLASH_MS;
+        if (flashing) postInvalidateOnAnimation();
+        ClimatePopupActivity.Action f = flashing ? flashed : null;
         // The cross: temperature up / down, fan left / right, AUTO in the middle.
-        plate(cv, colStart(5), R1, colEnd(6), R1 + PH, false);
+        plate(cv, colStart(5), R1, colEnd(6), R1 + PH, false, f == ClimatePopupActivity.Action.TEMP_UP);
         chevron(cv, 0, colStart(5) / 2 + colEnd(6) / 2, R1 + PH / 2, AMBER);
-        plate(cv, colStart(5), R3, colEnd(6), R3 + PH, false);
+        plate(cv, colStart(5), R3, colEnd(6), R3 + PH, false, f == ClimatePopupActivity.Action.TEMP_DOWN);
         chevron(cv, 1, colStart(5) / 2 + colEnd(6) / 2, R3 + PH / 2, BLUE);
-        plate(cv, colStart(4), R2, colEnd(4), R2 + PH, false);
+        plate(cv, colStart(4), R2, colEnd(4), R2 + PH, false, f == ClimatePopupActivity.Action.FAN_DOWN);
         chevron(cv, 2, colStart(4) + 70, R2 + PH / 2, WHITE);
-        plate(cv, colStart(7), R2, colEnd(7), R2 + PH, false);
+        plate(cv, colStart(7), R2, colEnd(7), R2 + PH, false, f == ClimatePopupActivity.Action.FAN_UP);
         chevron(cv, 3, colStart(7) + 70, R2 + PH / 2, WHITE);
-        plate(cv, colStart(5), R2, colEnd(6), R2 + PH, auto);
+        plate(cv, colStart(5), R2, colEnd(6), R2 + PH, auto, f == ClimatePopupActivity.Action.AUTO);
         text(cv, "AUTO", 32, colStart(5) / 2 + colEnd(6) / 2, R2 + PH / 2 + 11, auto ? ASPHALT : DIM);
 
         // Values, right-aligned on column 9 like the driving screen's readouts.
@@ -98,7 +112,7 @@ final class ClimatePopupView extends View {
         for (int i = 0; i < 6; i++) {
             float x0 = colStart(4 + i), x1 = colEnd(4 + i), cx = (x0 + x1) / 2;
             boolean l = Boolean.TRUE.equals(lit[i]);
-            plate(cv, x0, R4, x1, R4 + SMALL, l);
+            plate(cv, x0, R4, x1, R4 + SMALL, l, f != null && f.ordinal() == ClimatePopupActivity.Action.POWER.ordinal() + i);
             int ink = l ? ASPHALT : DIM;
             if (i == 0) text(cv, on ? "On" : "Off", 28, cx, R4 + 38, ink);
             else if (i == 2) text(cv, "ECO", 28, cx, R4 + 38, ink);
@@ -138,8 +152,9 @@ final class ClimatePopupView extends View {
         return null;
     }
 
-    private void plate(Canvas cv, float l, float t, float rt, float b, boolean lit) {
-        fill.setColor(lit ? WHITE : KERB);
+    /** A plate; pressed = the brief feedback flash (unlit plates brighten, lit ones dim slightly). */
+    private void plate(Canvas cv, float l, float t, float rt, float b, boolean lit, boolean pressed) {
+        fill.setColor(lit ? (pressed ? 0xFFC9CCC4 : WHITE) : (pressed ? 0xFF4A525C : KERB));
         r.set(l, t, rt, b);
         cv.drawRoundRect(r, 12, 12, fill);
     }

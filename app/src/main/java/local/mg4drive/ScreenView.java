@@ -47,7 +47,12 @@ final class ScreenView extends View {
         gestures = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onSingleTapUp(MotionEvent e) {
-                if (onFogPlate(e)) onFogTap.run();
+                if (onFogPlate(e)) {
+                    fogPressedAt = android.os.SystemClock.uptimeMillis();   // press feedback, as in the climate popup
+                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                    invalidate();
+                    onFogTap.run();
+                }
                 return true;
             }
             @Override public boolean onDoubleTap(MotionEvent e) {
@@ -154,6 +159,7 @@ final class ScreenView extends View {
     static final float FOG_TOP = 56, FOG_BOTTOM = 120;
 
     private long flashStart = -10_000;
+    private long fogPressedAt = -10_000;
 
     /** The car ignored the press: flash the plate 3 times (250 ms on / 250 ms off). */
     void flashFog() {
@@ -167,7 +173,10 @@ final class ScreenView extends View {
         boolean flashing = t < 1500;
         if (flashing) postInvalidateOnAnimation();
         boolean lit = flashing ? (t / 250) % 2 == 0 : Boolean.TRUE.equals(s.fog);
-        if (lit) plate(c, colStart(6), FOG_TOP, colEnd(6), FOG_BOTTOM, WHITE);
+        boolean pressed = android.os.SystemClock.uptimeMillis() - fogPressedAt < ClimatePopupView.FLASH_MS;
+        if (pressed) postInvalidateOnAnimation();
+        if (lit || pressed) plate(c, colStart(6), FOG_TOP, colEnd(6), FOG_BOTTOM,
+                lit ? (pressed ? 0xFFC9CCC4 : WHITE) : 0xFF4A525C);   // pressed: unlit brightens, lit dims
         icon(c, stroke, 6, colStart(6) + COL / 2, (FOG_TOP + FOG_BOTTOM) / 2, lit ? ASPHALT : DIM);
     }
 
