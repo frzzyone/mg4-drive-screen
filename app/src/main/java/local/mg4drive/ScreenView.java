@@ -168,7 +168,7 @@ final class ScreenView extends View {
         if (flashing) postInvalidateOnAnimation();
         boolean lit = flashing ? (t / 250) % 2 == 0 : Boolean.TRUE.equals(s.fog);
         if (lit) plate(c, colStart(6), FOG_TOP, colEnd(6), FOG_BOTTOM, WHITE);
-        icon(c, 6, colStart(6) + COL / 2, (FOG_TOP + FOG_BOTTOM) / 2, lit ? ASPHALT : DIM);
+        icon(c, stroke, 6, colStart(6) + COL / 2, (FOG_TOP + FOG_BOTTOM) / 2, lit ? ASPHALT : DIM);
     }
 
     /** The touch is on the (shown) fog plate, in design pixels; a little slack around it for a moving car. */
@@ -302,7 +302,7 @@ final class ScreenView extends View {
                 c.drawText(i == 0 ? "AUTO" : "ECO", x0 + COL / 2, 643, num);
                 num.setTextAlign(Paint.Align.LEFT);
             } else {
-                icon(c, i, x0 + COL / 2, 632, ink);
+                icon(c, stroke, i, x0 + COL / 2, 632, ink);
             }
         }
         valueUnit(c, s.out, 80, "out", colEnd(8), 664);
@@ -311,7 +311,7 @@ final class ScreenView extends View {
     }
 
     /** Snowflake, front screen, recirculation, rear screen; drawn in a 40 × 32 box scaled 1.2×. */
-    private void icon(Canvas c, int which, float cx, float cy, int ink) {
+    static void icon(Canvas c, Paint stroke, int which, float cx, float cy, int ink) {
         c.save();
         c.translate(cx - 24, cy - 19.2f);
         c.scale(1.2f, 1.2f);

@@ -58,3 +58,14 @@ Baseline of all readouts: y 320 (bottom of the D plate).
   Custom settings and phone once a second. No 82.3 / 511.5 "sentinels": range checks only (82.3 % is a real SoC).
 - Phone: Bluetooth HFP client (`getCurrentAgEvents`: signal, battery 0–5), name from the connected device;
   media source = top of `MediaSessionManager.getActiveSessions()` (`com.android.bluetooth` = phone audio).
+
+## Climate popup (2026-12-11, v3.0)
+Opened from the app list entry "Climate" (MG4Control maps the right ★ to it); ★ again, a tap outside the card or
+8 s idle closes it. Card = columns 4–9 (+32 px padding), y 64–576, over a blurred snapshot of the screen.
+- Cross like the wheel joystick: ▲ (amber) / ▼ (blue) temperature ±1° (16–30, LO 15.5 / HI 30.5) in columns 5–6;
+  ◀ / ▶ fan −/+ in columns 4 / 7 (from AUTO: 2 / 4; never below 1); AUTO in the centre (columns 5–6).
+  Rows y 96 / 224 / 352, 112 px tall.
+- Values right-aligned on column 9: set temperature (°C) level with ▲, fan level with ▼.
+- Small row y 488–544, columns 4–9: On/Off, A/C, ECO, recirculation, front demist, rear demist (presses).
+- Joystick keys, if they reach the app: DPAD / SAIC 297–301 do the same as the cross (logged as "popup key N").
+- Writes (caradapter ICarHvacService): presses 5 / 7 / 9 / 13 / 15 / 27 / 29, set temp 21 (float), fan 19 (int).

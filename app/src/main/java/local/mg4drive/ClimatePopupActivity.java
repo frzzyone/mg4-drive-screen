@@ -1,0 +1,165 @@
+package local.mg4drive;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Rect;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+
+/**
+ * Climate popup (design/climate_pop2_*_grid.png), opened by the right ★ key through MG4Control ("open app" →
+ * "Climate"); the same key again closes it. A cross like the steering-wheel joystick: up / down = temperature ±1°,
+ * left / right = fan, centre = AUTO; a small row of presses below. Writes go through CarAdapter's press / setTemp /
+ * setFan only. Closes after 8 s without input or on a tap outside the card.
+ */
+public class ClimatePopupActivity extends Activity {
+    static final long POLL_MS = 250, IDLE_CLOSE_MS = 8000;
+
+    enum Action { TEMP_UP, TEMP_DOWN, FAN_DOWN, FAN_UP, AUTO, POWER, AC, ECO, RECIRC, FRONT, REAR, CLOSE }
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private HandlerThread thread;
+    private Handler bg;
+    private CarAdapter adapter;
+    private ClimatePopupView view;
+    private volatile CarAdapter.Climate climate = new CarAdapter.Climate();
+    private long lastInput;                    // main thread
+
+    private final Runnable poll = new Runnable() {
+        @Override public void run() {
+            CarAdapter.Climate c = adapter.readClimate();
+            climate = c;
+            ui.post(() -> view.show(c));
+            bg.postDelayed(this, POLL_MS);
+        }
+    };
+
+    private final Runnable idle = new Runnable() {
+        @Override public void run() {
+            if (SystemClock.uptimeMillis() - lastInput > IDLE_CLOSE_MS) { finish(); return; }
+            ui.postDelayed(this, 500);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        view = new ClimatePopupView(this, blurredScreen());   // before our window is drawn
+        view.onAction = this::act;
+        setContentView(view);
+        thread = new HandlerThread("climate");
+        thread.start();
+        bg = new Handler(thread.getLooper());
+        adapter = new CarAdapter(this);
+        adapter.bind();
+        lastInput = SystemClock.uptimeMillis();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        bg.post(poll);
+        ui.post(idle);
+    }
+
+    @Override protected void onStop() {
+        bg.removeCallbacks(poll);
+        ui.removeCallbacks(idle);
+        super.onStop();
+        finish();                              // a popup: gone once covered or left
+    }
+
+    @Override protected void onDestroy() {
+        bg.removeCallbacksAndMessages(null);
+        thread.quitSafely();
+        adapter.unbind();
+        super.onDestroy();
+    }
+
+    /** ★ pressed again while open: close. */
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        finish();
+    }
+
+    /** The wheel joystick, if its keys reach us: logged (to learn the codes) and mapped like the cross. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) Logbook.i("popup key " + e.getKeyCode());
+        Action a;
+        switch (e.getKeyCode()) {
+            case KeyEvent.KEYCODE_DPAD_UP: case 297: a = Action.TEMP_UP; break;
+            case KeyEvent.KEYCODE_DPAD_DOWN: case 298: a = Action.TEMP_DOWN; break;
+            case KeyEvent.KEYCODE_DPAD_LEFT: case 299: a = Action.FAN_DOWN; break;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: case 300: a = Action.FAN_UP; break;
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case 301: a = Action.AUTO; break;
+            default: return super.dispatchKeyEvent(e);
+        }
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) act(a);
+        return true;
+    }
+
+    private void act(Action a) {
+        lastInput = SystemClock.uptimeMillis();
+        if (a == Action.CLOSE) { finish(); return; }
+        bg.post(() -> {
+            CarAdapter.Climate c = climate;
+            switch (a) {
+                case TEMP_UP: case TEMP_DOWN: {
+                    Float t = Values.nextTemp(c.set, a == Action.TEMP_UP);
+                    if (t != null) adapter.setTemp(t);
+                    break;
+                }
+                case FAN_UP: case FAN_DOWN:
+                    adapter.setFan(Values.nextFan(c.fan, c.auto, a == Action.FAN_UP));
+                    break;
+                case AUTO: adapter.press(CarAdapter.PRESS_AUTO); break;
+                case POWER: adapter.press(CarAdapter.PRESS_POWER); break;
+                case AC: adapter.press(CarAdapter.PRESS_AC); break;
+                case ECO: adapter.press(CarAdapter.PRESS_ECO); break;
+                case RECIRC: adapter.press(CarAdapter.PRESS_LOOP); break;
+                case FRONT: adapter.press(CarAdapter.PRESS_FRONT_DEFROST); break;
+                case REAR: adapter.press(CarAdapter.PRESS_REAR_DEFROST); break;
+                default: break;
+            }
+            Logbook.i("climate popup: " + a);
+            bg.removeCallbacks(poll);
+            bg.postDelayed(poll, 300);         // show the car's answer quickly
+        });
+    }
+
+    /**
+     * The screen under us, small and blurred, for the background. Android 9 can't blur another app live, so this
+     * is a snapshot (system uid: SurfaceControl.screenshot) taken as we open; null → plain dark background.
+     */
+    @SuppressWarnings("deprecation")
+    private Bitmap blurredScreen() {
+        try {
+            android.util.DisplayMetrics m = getResources().getDisplayMetrics();
+            int w = Math.max(1, m.widthPixels / 8), h = Math.max(1, m.heightPixels / 8);
+            Bitmap shot = (Bitmap) Class.forName("android.view.SurfaceControl")
+                    .getMethod("screenshot", Rect.class, int.class, int.class, int.class)
+                    .invoke(null, new Rect(), w, h, 0);
+            if (shot == null) return null;
+            Bitmap in = shot.copy(Bitmap.Config.ARGB_8888, false), out = in.copy(Bitmap.Config.ARGB_8888, true);
+            android.renderscript.RenderScript rs = android.renderscript.RenderScript.create(this);
+            android.renderscript.Allocation ai = android.renderscript.Allocation.createFromBitmap(rs, in);
+            android.renderscript.Allocation ao = android.renderscript.Allocation.createFromBitmap(rs, out);
+            android.renderscript.ScriptIntrinsicBlur blur =
+                    android.renderscript.ScriptIntrinsicBlur.create(rs, android.renderscript.Element.U8_4(rs));
+            blur.setRadius(4f);                // on a 1/8 image: about 32 px on screen
+            blur.setInput(ai);
+            blur.forEach(ao);
+            ao.copyTo(out);
+            rs.destroy();
+            return out;
+        } catch (Throwable t) {
+            Logbook.w("popup: no screen snapshot, plain background", t);
+            return null;
+        }
+    }
+}

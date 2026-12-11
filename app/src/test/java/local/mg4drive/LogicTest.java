@@ -106,4 +106,19 @@ public class LogicTest {
         assertTrue(Values.reconnectDue(15_000, 0, 0));
         assertFalse(Values.reconnectDue(181_000, 0, 165_000));    // window closed
     }
+
+    @Test public void climatePopupSteps() {
+        assertEquals(23f, Values.nextTemp(22.5f, true), 0);     // a half degree rounds to the next whole one
+        assertEquals(21f, Values.nextTemp(22f, false), 0);
+        assertEquals(22f, Values.nextTemp(22.5f, false), 0);
+        assertEquals(30.5f, Values.nextTemp(30f, true), 0);    // HI
+        assertEquals(30f, Values.nextTemp(30.5f, false), 0);
+        assertEquals(15.5f, Values.nextTemp(16f, false), 0);   // LO
+        assertEquals(16f, Values.nextTemp(15.5f, true), 0);
+        assertNull(Values.nextTemp(null, true));
+        assertEquals(4, Values.nextFan(15, false, true));       // fan in its own auto
+        assertEquals(2, Values.nextFan(0, true, false));        // AUTO
+        assertEquals(5, Values.nextFan(4, false, true));
+        assertEquals(1, Values.nextFan(1, false, false));       // never off from the fan arrows
+    }
 }

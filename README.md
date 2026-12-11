@@ -15,20 +15,24 @@ Built for one car (SWI131 firmware, left-hand drive) and tested in it; other A9-
 - **Phone** over Bluetooth: signal, battery and name; the name is white while the phone's audio is the
   media source.
 - **Rear fog light** button, shown while the lights are on.
+- **Climate popup** ("Climate" in the app list, made for the steering wheel's ★ key): temperature, fan,
+  AUTO and the climate buttons, laid out like the wheel joystick.
 
 Everything refreshes 10 times a second (the rate the car updates speed and battery current).
 The layout is a 12-column grid on 1920 × 720; see [design/SPEC.md](design/SPEC.md).
 
 ## What it does to the car
 
-It reads, and changes exactly two things:
+It reads, and changes only these:
 
 1. **Rear fog light**: a tap on its button sends one press (`0x21409333`), the same command as SAIC's own button.
    The car ignores it without dipped beam; the button then flashes three times.
 2. **Bluetooth**: after start-up it asks the last connected phone to reconnect (every 15 s for 3 minutes),
    because the head unit doesn't do it by itself. A phone you disconnect on purpose is left alone.
 
-Drive mode, regen, climate and everything else are display only.
+3. **Climate**, from the climate popup only: the same presses and settings as SAIC's climate screen.
+
+Drive mode, regen and everything else are display only.
 
 ## Gestures
 

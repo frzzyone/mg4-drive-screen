@@ -50,6 +50,25 @@ final class Values {
         return now - windowStart <= 180_000 && now - lastTry >= 15_000;
     }
 
+    /**
+     * Climate popup, temperature step of 1°: 16..30 in whole degrees, LO (15.5) below and HI (30.5) above,
+     * the car's end stops on SWI131. null = no reading yet.
+     */
+    static Float nextTemp(Float raw, boolean up) {
+        if (raw == null || raw.isNaN() || raw <= 0) return null;
+        if (raw <= 15.51f) return up ? 16f : 15.5f;
+        if (raw >= 30.49f) return up ? 30.5f : 30f;
+        int next = up ? (int) Math.floor(raw) + 1 : (int) Math.ceil(raw) - 1;   // next whole degree that way
+        return next < 16 ? 15.5f : next > 30 ? 30.5f : (float) next;
+    }
+
+    /** Climate popup, fan step: from AUTO (or unknown) left starts at 2, right at 4; never below 1. */
+    static int nextFan(Integer level, Boolean auto, boolean up) {
+        boolean manual = level != null && level > 0 && level != 15 && !(auto != null && auto);
+        if (!manual) return up ? 4 : 2;
+        return Math.max(1, level + (up ? 1 : -1));
+    }
+
     static boolean moving(Integer gear) {
         return gear != null && (gear == 8 || gear == 2);
     }

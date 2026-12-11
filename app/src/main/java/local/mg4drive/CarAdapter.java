@@ -13,7 +13,8 @@ import android.os.RemoteException;
  * ICarHvacService (same calls as HVAC-Clima-MG4's CarAdapterBackend) and the vehicle-settings client
  * (drive mode, Custom-mode settings; as MG4Control's Katman4 SWI69).
  *
- * READ ONLY: only getter transaction codes are defined. The odd codes next to them are mostly toggles
+ * Reads for the driving screen. WRITES only through press / setTemp / setFan below, used by the climate popup
+ * (ClimatePopupActivity) and nowhere else. The driving screen's reads: only getter transaction codes are defined. The odd codes next to them are mostly toggles
  * ("press the button") and must never be added here. 25 is the exception: the outside-temperature getter
  * (HVAC-Clima-MG4 CarAdapterBackend; it returns the outside temperature on SWI131).
  */
@@ -172,6 +173,48 @@ final class CarAdapter {
         }
         clients.put(className, null);                // in neither package: never on this car
         return null;
+    }
+
+    // ---- writes: the climate popup only (same calls as SAIC's climate screen, HVAC-Clima-MG4 CarAdapterBackend) ----
+    static final int PRESS_POWER = 5, PRESS_AC = 7, PRESS_AUTO = 9, PRESS_ECO = 13, PRESS_LOOP = 15,
+            PRESS_FRONT_DEFROST = 27, PRESS_REAR_DEFROST = 29;
+    private static final int SET_FAN = 19, SET_TEMP = 21;
+    private static final java.util.Set<Integer> PRESSES = new java.util.HashSet<>(java.util.Arrays.asList(
+            PRESS_POWER, PRESS_AC, PRESS_AUTO, PRESS_ECO, PRESS_LOOP, PRESS_FRONT_DEFROST, PRESS_REAR_DEFROST));
+
+    /** One "press" of a climate button (a toggle; the car decides the new state). */
+    boolean press(int code) {
+        if (!PRESSES.contains(code)) throw new IllegalArgumentException("not a climate press: " + code);
+        return write(code, null);
+    }
+
+    /** Set temperature in °C (15.5 = LO, 30.5 = HI on SWI131). */
+    boolean setTemp(float celsius) {
+        return write(SET_TEMP, p -> p.writeFloat(celsius));
+    }
+
+    /** Manual fan level (leaves AUTO). */
+    boolean setFan(int level) {
+        return write(SET_FAN, p -> p.writeInt(level));
+    }
+
+    private boolean write(int code, java.util.function.Consumer<Parcel> args) {
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            IBinder b = hvac();
+            if (b == null) return false;
+            data.writeInterfaceToken(HVAC);
+            if (args != null) args.accept(data);
+            transact(b, code, data, reply);
+            return true;
+        } catch (Exception e) {
+            hvac = null;
+            Logbook.w("climate write " + code + " failed", e);
+            return false;
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
     }
 
     private IBinder hvac() throws RemoteException {
