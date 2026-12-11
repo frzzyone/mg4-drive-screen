@@ -150,6 +150,7 @@ public class MainActivity extends Activity {
         phone.connect(this);
         if (getIntent().getBooleanExtra("measure", false)) bg.postDelayed(this::measureRates, 3000);
         if (getIntent().getBooleanExtra("probe", false)) bg.postDelayed(this::probeLights, 3000);
+        if ("parking".equals(getIntent().getStringExtra("probe"))) bg.postDelayed(this::probeParking, 3000);
     }
 
     // Poll only while the screen is visible.
@@ -251,7 +252,8 @@ public class MainActivity extends Activity {
         boolean write = demo == null;                      // the demo shows the card but never writes to the car
         CarAdapter.Climate c = climate;
         if (steps == 0) {                                  // slide began: start from the car's values
-            tempTarget = temps.target() != null ? temps.target() : c.set;
+            Float fresh = kind == ScreenView.Slide.TEMP && write ? adapter.readSetTemp() : null;
+            tempTarget = temps.target() != null ? temps.target() : fresh != null ? fresh : c.set;
             fanTarget = c.fan != null && c.fan > 0 && c.fan != 15 && !Boolean.TRUE.equals(c.auto) ? c.fan : null;
             volume = kind != ScreenView.Slide.VOLUME ? volume : write ? adapter.volume() : new int[]{14, 32};
             if (!write && kind == ScreenView.Slide.TEMP && tempTarget == null) tempTarget = 22f;
@@ -265,7 +267,8 @@ public class MainActivity extends Activity {
                 String set = tempTarget == null ? "–" : Values.isLo(tempTarget) ? "LO" : Values.isHi(tempTarget) ? "HI"
                         : String.valueOf(Math.round(tempTarget));
                 int span = Values.TEMP_MAX - Values.TEMP_MIN + 1;   // 18..32: 15 segments, none at LO, all at HI
-                int lit = tempTarget == null ? 0 : Math.max(0, Math.min(span, Math.round(tempTarget) - Values.TEMP_MIN + 1));
+                int lit = tempTarget == null || Values.isLo(tempTarget) ? 0
+                        : Math.max(0, Math.min(span, Math.round(tempTarget) - Values.TEMP_MIN + 1));
                 ui.post(() -> screen.hud(kind, set, "°C", lit, span));
                 break;
             case FAN:
@@ -287,6 +290,46 @@ public class MainActivity extends Activity {
             }
         }
         if (steps != 0) Logbook.i("slide " + kind + " " + (steps > 0 ? "+" : "") + steps);
+    }
+
+    /**
+     * Parking sensors: which properties follow an obstacle behind the car. SAIC's names (SystemUI), as candidates:
+     * per sensor FL FLM FRM FR RL RLM RRM RR 0x2140156F..0x21401576, closest front / rear 0x21401577 / 0x21401578;
+     * CarParkingAssistanceManager: closest front / rear 0x2140B47A / 0x2140B47B, PDC status 0x2140B470 (0 off,
+     * 1 rear, 2 front+rear, 3 n/a), sensor count 0x2140B471. Plus every property of those two groups (0x15xx, 0xB4xx).
+     * Read only; 4 Hz for 60 s; logs each change with the gear. Pauses the normal poll (same thread).
+     * adb shell am start -S -n local.mg4drive/.MainActivity --es probe parking
+     */
+    private void probeParking() {
+        java.util.Set<Integer> ids = new java.util.TreeSet<>();
+        for (int id = 0x2140156E; id <= 0x21401578; id++) ids.add(id);
+        for (int id = 0x2140B470; id <= 0x2140B47B; id++) ids.add(id);
+        for (int id : car.propertyIds()) {
+            int group = (id >> 8) & 0xff;
+            if (group == 0x15 || group == 0xb4) ids.add(id);
+        }
+        java.util.Map<Integer, Object> last = new java.util.HashMap<>();
+        StringBuilder first = new StringBuilder();
+        for (int id : ids) {
+            Object v = car.readAny(id);
+            last.put(id, v);
+            if (v != null) first.append(' ').append(Integer.toHexString(id)).append('=').append(v);
+        }
+        Logbook.i("parking probe: " + ids.size() + " properties");
+        android.util.Log.i(Logbook.TAG, "parking probe start:" + first);
+        long end = android.os.SystemClock.uptimeMillis() + 60_000;
+        while (android.os.SystemClock.uptimeMillis() < end) {
+            android.os.SystemClock.sleep(250);
+            String gear = Values.gearName(Values.saicGear(adapter.gearState()));
+            for (int id : ids) {
+                Object v = car.readAny(id);
+                if (!java.util.Objects.equals(v, last.get(id))) {
+                    android.util.Log.i(Logbook.TAG, "parking 0x" + Integer.toHexString(id) + ": " + last.get(id) + " -> " + v + " (gear " + gear + ")");
+                    last.put(id, v);
+                }
+            }
+        }
+        Logbook.i("parking probe done");
     }
 
     private void startPolling() {

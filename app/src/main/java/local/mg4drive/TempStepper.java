@@ -48,12 +48,17 @@ final class TempStepper {
     /** The target of the walk under way, or null when idle. */
     Float target() { return target; }
 
-    /** Heads for t, clamped to LO..HI. */
-    void to(float t) {
+    /** Heads for t, clamped to LO..HI. Called from several threads (popup, driving screen). */
+    synchronized void to(float t) {
         target = Math.max(Values.TEMP_LO, Math.min(Values.TEMP_HI, t));
         generation++;
         h.removeCallbacks(walk);
         h.post(walk);
+    }
+
+    /** Forgets the target if no newer one came during this walk; atomic with to(), so no press is lost between. */
+    private synchronized void idle(int walkGeneration) {
+        if (generation == walkGeneration) target = null;
     }
 
     private final Runnable walk = this::walk;
@@ -79,8 +84,7 @@ final class TempStepper {
             }
         } finally {
             if (!why.startsWith("reached")) Logbook.i("temperature walk stopped: " + why);
-            if (generation == mine) target = null;          // idle: forget, unless a newer target came meanwhile
-                                                             // (Handler.hasCallbacks is API 29: not on this car)
+            idle(mine);                                      // (Handler.hasCallbacks is API 29: not on this car)
         }
     }
 
