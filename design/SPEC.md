@@ -44,7 +44,7 @@ Baseline of all readouts: y 320 (bottom of the D plate).
 
 ## Climate row (plates y 600–664, value baseline y 664)
 - Columns 1–6: AUTO · A/C · ECO · Recirc · front demist · rear demist plates, 140 × 64, lit when on.
-- Columns 7–8 `out` (outside temp), 9–10 `set` (LO/HI/Off or °), 11–12 `fan` (1–12, A = auto: raw 15, or 0 under AUTO), 80 px.
+- Columns 7–8 `out` (outside temp), 9–10 `set` (LO/HI/Off or °), 11–12 `fan` (1–11, A = auto: raw 15, or 0 under AUTO), 80 px.
 - Unreadable value = grey dash; unreadable plate = dim.
 
 ## Data sources (SWI131 / A9 family)
