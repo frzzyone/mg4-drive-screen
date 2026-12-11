@@ -52,11 +52,12 @@ final class Values {
 
     /**
      * This MG4's set-temperature range (SWI131, the car's climate screen): LO, 18..32, HI. LO / HI are written as
-     * 17 / 33 (HVAC-Clima-MG4 lists 17 / 33 for some A9 cars; to confirm on this one) and read as anything at or
-     * below 17.5 / at or above 32.5.
+     * 17.5 / 32.5, as SAIC's own climate app does (HvacManager.setDriverTemperature clamps to getMinTemp / getMaxTemp,
+     * 17.5 / 32.5 when the car's maximum is 33); the car reads LO back as 17.0. Read as at or below 17.5 / at or
+     * above 32.5.
      */
     static final int TEMP_MIN = 18, TEMP_MAX = 32;
-    static final float TEMP_LO = 17f, TEMP_HI = 33f;
+    static final float TEMP_LO = 17.5f, TEMP_HI = 32.5f;
 
     static boolean isLo(float raw) { return raw <= TEMP_MIN - 0.5f; }
 

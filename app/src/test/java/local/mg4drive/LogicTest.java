@@ -49,8 +49,9 @@ public class LogicTest {
 
     @Test public void climateTexts() {
         assertEquals("Off", Values.setTemp(21f, false));
-        assertEquals("LO", Values.setTemp(17f, true));        // this car: LO, 18..32, HI
-        assertEquals("HI", Values.setTemp(33f, true));
+        assertEquals("LO", Values.setTemp(17f, true));        // this car: LO (reads back 17.0), 18..32, HI
+        assertEquals("LO", Values.setTemp(17.5f, true));
+        assertEquals("HI", Values.setTemp(32.5f, true));
         assertEquals("18°", Values.setTemp(18f, true));
         assertEquals("32°", Values.setTemp(32f, true));
         assertEquals("21°", Values.setTemp(21f, true));
@@ -113,12 +114,11 @@ public class LogicTest {
         assertEquals(23f, Values.nextTemp(22.5f, true), 0);     // a half degree rounds to the next whole one
         assertEquals(21f, Values.nextTemp(22f, false), 0);
         assertEquals(22f, Values.nextTemp(22.5f, false), 0);
-        assertEquals(33f, Values.nextTemp(32f, true), 0);      // HI
-        assertEquals(32f, Values.nextTemp(33f, false), 0);
-        assertEquals(17f, Values.nextTemp(18f, false), 0);     // LO
-        assertEquals(18f, Values.nextTemp(17f, true), 0);
-        assertEquals(17f, Values.nextTemp(17f, false), 0);     // stays LO
-        assertEquals(18f, Values.nextTemp(15.5f, true), 0);    // an old-style LO still steps to 18
+        assertEquals(32.5f, Values.nextTemp(32f, true), 0);    // HI, written as SAIC writes it
+        assertEquals(32f, Values.nextTemp(32.5f, false), 0);
+        assertEquals(17.5f, Values.nextTemp(18f, false), 0);   // LO, written as SAIC writes it
+        assertEquals(18f, Values.nextTemp(17f, true), 0);      // the car reads LO back as 17.0
+        assertEquals(17.5f, Values.nextTemp(17f, false), 0);   // stays LO
         assertNull(Values.nextTemp(null, true));
         assertEquals(4, Values.nextFan(15, false, true));       // fan in its own auto
         assertEquals(2, Values.nextFan(0, true, false));        // AUTO
@@ -135,4 +135,11 @@ public class LogicTest {
         assertEquals("a/b:" + us, Values.withService("a/b:" + us, us));   // already there: unchanged
     }
 
+
+    @Test public void endStopsCountAsReachedByTheirReading() {
+        assertTrue(TempStepper.reached(17f, 17.5f));   // wrote LO 17.5, the car reads LO as 17.0
+        assertTrue(TempStepper.reached(32.5f, 32.5f));
+        assertFalse(TempStepper.reached(18f, 17.5f));  // still 18: LO not taken
+        assertFalse(TempStepper.reached(23f, 22f));
+    }
 }

@@ -258,8 +258,8 @@ public class MainActivity extends Activity {
         }
         switch (kind) {
             case TEMP:
-                if (tempTarget != null) {               // whole degrees, 18..32 (no LO / HI writes yet)
-                    tempTarget = (float) Math.max(Values.TEMP_MIN, Math.min(Values.TEMP_MAX, Math.round(tempTarget) + steps));
+                for (int i = 0; i < Math.abs(steps) && tempTarget != null; i++) {   // 18..32, LO / HI at the ends
+                    tempTarget = Values.nextTemp(tempTarget, steps > 0);
                 }
                 if (write && steps != 0 && tempTarget != null) temps.to(tempTarget);   // one degree at a time
                 String set = tempTarget == null ? "–" : Values.isLo(tempTarget) ? "LO" : Values.isHi(tempTarget) ? "HI"

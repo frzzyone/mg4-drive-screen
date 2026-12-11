@@ -163,8 +163,8 @@ public class ClimatePopupActivity extends Activity {
             switch (a) {
                 case TEMP_UP: case TEMP_DOWN: {
                     Float from = temps.target() != null ? temps.target() : c.set;   // quick presses build on each other
-                    if (from == null) break;
-                    float t = Math.round(from) + (a == Action.TEMP_UP ? 1 : -1);
+                    Float t = Values.nextTemp(from, a == Action.TEMP_UP);   // 18..32, LO / HI at the ends
+                    if (t == null) break;
                     temps.to(t);
                     c.set = temps.target();
                     break;

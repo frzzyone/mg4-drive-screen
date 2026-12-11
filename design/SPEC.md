@@ -63,7 +63,7 @@ Baseline of all readouts: y 320 (bottom of the D plate).
 Opened by the link `mg4drive://climate` (MG4Control: custom shortcut of type Link on the right ★) or the app
 list entry "Climate"; ★ again, a tap outside the card or
 8 s idle closes it. Card = columns 4–9 (+32 px padding), y 64–576, over a blurred snapshot of the screen.
-- Cross like the wheel joystick: ▲ (amber) / ▼ (blue) temperature ±1° (LO, 18–32, HI; written as 17 / 33) in columns 5–6;
+- Cross like the wheel joystick: ▲ (amber) / ▼ (blue) temperature ±1° (LO, 18–32, HI; written as 17.5 / 32.5, as SAIC does) in columns 5–6;
   ◀ / ▶ fan −/+ in columns 4 / 7 (from AUTO: 2 / 4; 1..11 as on the car, never 15 = auto); AUTO in the centre (columns 5–6).
   Rows y 96 / 224 / 352, 112 px tall.
 - Values right-aligned on column 9: set temperature (°C) level with ▲, fan level with ▼.
@@ -85,7 +85,7 @@ list entry "Climate"; ★ again, a tap outside the card or
   its unit top right, digit tops on the title's line; segmented bar along the bottom; dims the screen lightly;
   fades 1 s after the last change. The demo shows it but never writes.
 - Temperature writes go through TempStepper (one per process): one degree at a time, each step waits up to 2 s for
-  the car to move; the SWI69-family climate ignores jumps (25 → 17 stays 25). Whole degrees 18–32 only: LO reads back
-  as 17.0 but 17 written is refused, and probing other values moved the car to unrelated temperatures (35 → 19), so
-  LO / HI wait for SAIC's real values. Idle = no target: presses start from the car; displays show the target while
+  the car to move; the SWI69-family climate ignores jumps (25 → 17 stays 25). LO / HI are written as 17.5 / 32.5,
+  exactly as SAIC's climate app (HvacManager.setDriverTemperature clamps to 17.5 / 32.5 when the car's max is 33);
+  LO reads back as 17.0. No other values: probing moved the car to unrelated temperatures (35 → 19). Idle = no target: presses start from the car; displays show the target while
   walking.
