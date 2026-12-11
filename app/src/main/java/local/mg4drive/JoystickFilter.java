@@ -15,6 +15,7 @@ import android.view.accessibility.AccessibilityEvent;
  */
 public class JoystickFilter extends AccessibilityService {
     static final String COMPONENT = "local.mg4drive/local.mg4drive.JoystickFilter";
+    private int swallowed;                                // joystick keys whose down we took (bit per key 297-301)
 
     @Override protected void onServiceConnected() {
         AccessibilityServiceInfo info = getServiceInfo();
@@ -27,13 +28,21 @@ public class JoystickFilter extends AccessibilityService {
 
     @Override protected boolean onKeyEvent(KeyEvent e) {
         try {
-            if (e.getKeyCode() >= 297 && e.getKeyCode() <= 301 && e.getAction() == KeyEvent.ACTION_DOWN) {
-                android.util.Log.i(Logbook.TAG, "filter saw key " + e.getKeyCode() + ", popup " + (ClimatePopupActivity.open != null));
+            int code = e.getKeyCode();
+            if (code < 297 || code > 301) return false;
+            int bit = 1 << (code - 297);
+            if (e.getAction() == KeyEvent.ACTION_UP) {
+                // A key is swallowed whole or not at all: its up follows its down, even if the popup closed meanwhile.
+                boolean ours = (swallowed & bit) != 0;
+                swallowed &= ~bit;
+                return ours;
             }
+            if (e.getRepeatCount() > 0) return (swallowed & bit) != 0;
             ClimatePopupActivity popup = ClimatePopupActivity.open;
-            if (popup == null || ClimatePopupActivity.forKey(e.getKeyCode()) == null || e.getKeyCode() < 297) return false;
-            if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) popup.joystick(e.getKeyCode());
-            return true;                                  // swallow down and up: the media never sees it
+            if (popup == null) return false;
+            swallowed |= bit;
+            popup.joystick(code);
+            return true;                                  // the media never sees it
         } catch (RuntimeException ex) {
             return false;                                 // never swallow a key by accident
         }

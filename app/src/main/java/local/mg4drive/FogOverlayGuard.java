@@ -7,8 +7,9 @@ import android.os.IBinder;
 /**
  * Safety net for overlay/ ("Hide Fog Button"): it keeps SystemUI's fog-button view ids 0x7f0800ae / 0x7f0800b0
  * (SWI131). If a firmware update renumbers them, SystemUI can't find its views and may crash at every boot. So at
- * each boot, compare SystemUI's real ids and switch the overlay off on any mismatch; SAIC's button comes back.
- * Boot completes in system_server even while SystemUI is crashing, so this still runs in the bad case.
+ * each boot, compare SystemUI's real ids and switch the overlay off on any mismatch; SAIC's button comes back from
+ * SystemUI's next start (this runs after SystemUI has started, so a crash at that boot can't be prevented, only the
+ * following ones). Unreadable ids are never treated as a mismatch: one passing failure must not disable it for good.
  */
 final class FogOverlayGuard {
     static final String OVERLAY = "local.mg4drive.overlay.nofog";
@@ -30,7 +31,8 @@ final class FogOverlayGuard {
             rear = r.getIdentifier("img_rear_lamp", "id", SYSTEMUI);
             layout = r.getIdentifier("layout_ball", "layout", SYSTEMUI);
         } catch (Exception e) {
-            Logbook.w("fog overlay guard: SystemUI unreadable", e);   // can't tell: switch off to be safe
+            Logbook.w("fog overlay guard: SystemUI unreadable, overlay left as it is", e);
+            return;
         }
         String ids = "front 0x" + Integer.toHexString(front) + " rear 0x" + Integer.toHexString(rear);
         if (front == FRONT_LAMP && rear == REAR_LAMP && layout > 0) {
@@ -44,7 +46,8 @@ final class FogOverlayGuard {
                     .invoke(null, b);
             Object done = om.getClass().getMethod("setEnabled", String.class, boolean.class, int.class)
                     .invoke(om, OVERLAY, false, 0);
-            Logbook.i("fog overlay guard: SystemUI ids changed (" + ids + "), overlay switched off: " + done);
+            if (Boolean.TRUE.equals(done)) Logbook.i("fog overlay guard: SystemUI ids changed (" + ids + "), overlay switched off");
+            else Logbook.i("fog overlay guard: SystemUI ids changed (" + ids + "), overlay already off");
         } catch (Exception e) {
             Logbook.w("fog overlay guard: could not switch the overlay off (" + ids + ")", e);
         }

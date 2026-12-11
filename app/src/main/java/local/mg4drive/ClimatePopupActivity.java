@@ -29,15 +29,17 @@ public class ClimatePopupActivity extends Activity {
     private ClimatePopupView view;
     private volatile CarAdapter.Climate climate = new CarAdapter.Climate();
     private long lastInput;                    // main thread
-    /** The open popup, for JoystickFilter; null when closed. */
+    /** The open popup, for JoystickFilter; null when closed or closing (set in onResume, cleared at close / pause). */
     static volatile ClimatePopupActivity open;
+    private volatile boolean running;          // the poll re-posts itself only while true
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
+            if (!running) return;
             CarAdapter.Climate c = adapter.readClimate();
             climate = c;
             ui.post(() -> view.show(c));
-            bg.postDelayed(this, POLL_MS);
+            if (running) bg.postDelayed(this, POLL_MS);
         }
     };
 
@@ -53,6 +55,7 @@ public class ClimatePopupActivity extends Activity {
         super.onCreate(saved);
         view = new ClimatePopupView(this, blurredScreen());   // before our window is drawn
         view.onAction = this::act;
+        view.onTouched = () -> lastInput = SystemClock.uptimeMillis();   // any touch, even in the card's gaps
         setContentView(view);
         thread = new HandlerThread("climate");
         thread.start();
@@ -64,13 +67,24 @@ public class ClimatePopupActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
-        open = this;
+        running = true;
         bg.post(poll);
         ui.post(idle);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (!closing) open = this;
+    }
+
+    @Override protected void onPause() {
+        if (open == this) open = null;         // the joystick goes back to the media at once
+        super.onPause();
+    }
+
     @Override protected void onStop() {
         if (open == this) open = null;
+        running = false;
         bg.removeCallbacks(poll);
         ui.removeCallbacks(idle);
         super.onStop();
@@ -99,6 +113,7 @@ public class ClimatePopupActivity extends Activity {
     private void close() {
         if (closing) return;
         closing = true;
+        if (open == this) open = null;         // no joystick or press may act during the fade
         view.animate().alpha(0f).scaleX(0.98f).scaleY(0.98f).setDuration(120)
                 .withEndAction(() -> { finish(); overridePendingTransition(0, 0); }).start();
     }
@@ -134,20 +149,24 @@ public class ClimatePopupActivity extends Activity {
     }
 
     private void act(Action a) {
+        if (closing) return;
         lastInput = SystemClock.uptimeMillis();
         if (a == Action.CLOSE) { close(); return; }
-        view.flash(a);                         // feedback first, before the car answers
+        if (climate.on != null) view.flash(a);  // feedback only when the car's climate answers at all
         bg.post(() -> {
+            if (!running) return;
             CarAdapter.Climate c = climate;
             switch (a) {
                 case TEMP_UP: case TEMP_DOWN: {
                     Float t = Values.nextTemp(c.set, a == Action.TEMP_UP);
-                    if (t != null) adapter.setTemp(t);
+                    if (t != null && adapter.setTemp(t)) c.set = t;   // quick presses build on each other
                     break;
                 }
-                case FAN_UP: case FAN_DOWN:
-                    adapter.setFan(Values.nextFan(c.fan, c.auto, a == Action.FAN_UP));
+                case FAN_UP: case FAN_DOWN: {
+                    int level = Values.nextFan(c.fan, c.auto, a == Action.FAN_UP);
+                    if (adapter.setFan(level)) { c.fan = level; c.auto = false; }
                     break;
+                }
                 case AUTO: adapter.press(CarAdapter.PRESS_AUTO); break;
                 case POWER: adapter.press(CarAdapter.PRESS_POWER); break;
                 case AC: adapter.press(CarAdapter.PRESS_AC); break;
@@ -159,7 +178,7 @@ public class ClimatePopupActivity extends Activity {
             }
             Logbook.i("climate popup: " + a);
             bg.removeCallbacks(poll);
-            bg.postDelayed(poll, 300);         // show the car's answer quickly
+            if (running) bg.postDelayed(poll, 300);   // show the car's answer quickly
         });
     }
 
@@ -177,16 +196,21 @@ public class ClimatePopupActivity extends Activity {
                     .invoke(null, new Rect(), w, h, 0);
             if (shot == null) return null;
             Bitmap in = shot.copy(Bitmap.Config.ARGB_8888, false), out = in.copy(Bitmap.Config.ARGB_8888, true);
+            shot.recycle();
             android.renderscript.RenderScript rs = android.renderscript.RenderScript.create(this);
-            android.renderscript.Allocation ai = android.renderscript.Allocation.createFromBitmap(rs, in);
-            android.renderscript.Allocation ao = android.renderscript.Allocation.createFromBitmap(rs, out);
-            android.renderscript.ScriptIntrinsicBlur blur =
-                    android.renderscript.ScriptIntrinsicBlur.create(rs, android.renderscript.Element.U8_4(rs));
-            blur.setRadius(4f);                // on a 1/8 image: about 32 px on screen
-            blur.setInput(ai);
-            blur.forEach(ao);
-            ao.copyTo(out);
-            rs.destroy();
+            try {
+                android.renderscript.Allocation ai = android.renderscript.Allocation.createFromBitmap(rs, in);
+                android.renderscript.Allocation ao = android.renderscript.Allocation.createFromBitmap(rs, out);
+                android.renderscript.ScriptIntrinsicBlur blur =
+                        android.renderscript.ScriptIntrinsicBlur.create(rs, android.renderscript.Element.U8_4(rs));
+                blur.setRadius(4f);            // on a 1/8 image: about 32 px on screen
+                blur.setInput(ai);
+                blur.forEach(ao);
+                ao.copyTo(out);
+            } finally {
+                rs.destroy();
+                in.recycle();
+            }
             return out;
         } catch (Throwable t) {
             Logbook.w("popup: no screen snapshot, plain background", t);

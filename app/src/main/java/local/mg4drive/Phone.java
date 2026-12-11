@@ -31,14 +31,14 @@ final class Phone {
     private boolean agEventsFailed, sessionsFailed;
     private Context ctx;
     private android.content.SharedPreferences prefs;
-    // background thread only: the reconnect window, opened once at start-up (boot opens the app)
+    // background thread only: the reconnect window = the first 3 minutes after boot (windowStart 0 = boot, in
+    // elapsedRealtime), closed for good once a phone has connected; reopening the app never reopens it.
     private long windowStart, lastTry = -100_000;
-    private boolean loggedTry;
+    private boolean loggedTry, seenConnected;
 
     void connect(Context ctx) {
         this.ctx = ctx.getApplicationContext();
         prefs = ctx.getSharedPreferences("phone", Context.MODE_PRIVATE);
-        windowStart = android.os.SystemClock.elapsedRealtime();
         BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
         if (a == null) return;
         try {
@@ -79,6 +79,7 @@ final class Phone {
             return st;
         }
         BluetoothDevice d = devices.get(0);
+        seenConnected = true;
         if (!d.getAddress().equals(prefs.getString("last", null))) prefs.edit().putString("last", d.getAddress()).apply();
         st.connected = true;
         st.name = d.getName();
@@ -116,7 +117,7 @@ final class Phone {
     /** Asks the last phone to connect (calls and music), every 15 s while the window is open. */
     private void reconnect(BluetoothAdapter a, BluetoothProfile calls) {
         long now = android.os.SystemClock.elapsedRealtime();
-        if (!Values.reconnectDue(now, windowStart, lastTry)) return;
+        if (seenConnected || !Values.reconnectDue(now, windowStart, lastTry)) return;
         lastTry = now;
         String address = prefs.getString("last", null);
         if (address == null) return;

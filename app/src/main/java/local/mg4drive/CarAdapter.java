@@ -13,10 +13,10 @@ import android.os.RemoteException;
  * ICarHvacService (same calls as HVAC-Clima-MG4's CarAdapterBackend) and the vehicle-settings client
  * (drive mode, Custom-mode settings; as MG4Control's Katman4 SWI69).
  *
- * Reads for the driving screen. WRITES only through press / setTemp / setFan below, used by the climate popup
- * (ClimatePopupActivity) and nowhere else. The driving screen's reads: only getter transaction codes are defined. The odd codes next to them are mostly toggles
- * ("press the button") and must never be added here. 25 is the exception: the outside-temperature getter
- * (HVAC-Clima-MG4 CarAdapterBackend; it returns the outside temperature on SWI131).
+ * Reads for the driving screen; WRITES only through press / setTemp / setFan below, used by the climate popup
+ * (ClimatePopupActivity) and nowhere else. The read path uses getter codes only: the odd codes next to them are
+ * mostly toggles ("press the button"), so they live only in the write section, behind an allow-list. 25 is the
+ * exception: the outside-temperature getter (HVAC-Clima-MG4 CarAdapterBackend; it reads correctly on SWI131).
  */
 final class CarAdapter {
     private static final String PKG = "com.saicmotor.caradapter";

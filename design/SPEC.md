@@ -64,7 +64,7 @@ Opened by the link `mg4drive://climate` (MG4Control: custom shortcut of type Lin
 list entry "Climate"; ★ again, a tap outside the card or
 8 s idle closes it. Card = columns 4–9 (+32 px padding), y 64–576, over a blurred snapshot of the screen.
 - Cross like the wheel joystick: ▲ (amber) / ▼ (blue) temperature ±1° (16–30, LO 15.5 / HI 30.5) in columns 5–6;
-  ◀ / ▶ fan −/+ in columns 4 / 7 (from AUTO: 2 / 4; never below 1); AUTO in the centre (columns 5–6).
+  ◀ / ▶ fan −/+ in columns 4 / 7 (from AUTO: 2 / 4; 1..12, never 15 = auto); AUTO in the centre (columns 5–6).
   Rows y 96 / 224 / 352, 112 px tall.
 - Values right-aligned on column 9: set temperature (°C) level with ▲, fan level with ▼.
 - Small row y 488–544, columns 4–9: On/Off, A/C, ECO, recirculation, front demist, rear demist (presses).

@@ -120,6 +120,7 @@ public class LogicTest {
         assertEquals(2, Values.nextFan(0, true, false));        // AUTO
         assertEquals(5, Values.nextFan(4, false, true));
         assertEquals(1, Values.nextFan(1, false, false));       // never off from the fan arrows
+        assertEquals(Values.FAN_MAX, Values.nextFan(Values.FAN_MAX, false, true));   // never 15 (= auto)
     }
 
     @Test public void accessibilityListKeepsOthers() {

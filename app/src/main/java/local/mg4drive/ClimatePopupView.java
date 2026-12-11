@@ -36,6 +36,8 @@ final class ClimatePopupView extends View {
     private final Bitmap backdrop;                         // blurred snapshot, or null
     private CarAdapter.Climate c = new CarAdapter.Climate();
     java.util.function.Consumer<ClimatePopupActivity.Action> onAction = a -> { };
+    Runnable onTouched = () -> { };
+    private ClimatePopupActivity.Action downOn;            // what the finger went down on
     static final long FLASH_MS = 180;
     private ClimatePopupActivity.Action flashed;          // the plate pressed last (touch or joystick)
     private long flashedAt;
@@ -104,7 +106,8 @@ final class ClimatePopupView extends View {
 
         // Values, right-aligned on column 9 like the driving screen's readouts.
         String set = Values.setTemp(c.set, c.on);
-        valueUnit(cv, set == null ? null : set.replace("°", ""), "°C", R1 + PH);
+        boolean degrees = set != null && set.endsWith("°");            // not LO / HI / Off
+        valueUnit(cv, set == null ? null : set.replace("°", ""), degrees || set == null ? "°C" : "", R1 + PH);
         valueUnit(cv, Values.fan(c.fan, c.auto, c.on), "fan", R3 + PH);
 
         // Small row: power, A/C, ECO, recirculation, front and rear demist.
@@ -122,11 +125,14 @@ final class ClimatePopupView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (e.getAction() != MotionEvent.ACTION_UP) return true;
+        onTouched.run();
         float k = Math.min(getWidth() / W, getHeight() / H);
         float x = (e.getX() - (getWidth() - W * k) / 2) / k, y = (e.getY() - (getHeight() - H * k) / 2) / k;
         ClimatePopupActivity.Action a = hit(x, y);
-        if (a != null) onAction.accept(a);
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) downOn = a;
+        // A press counts only if it ends where it began: sliding from ▲ onto Off must not switch the climate off.
+        if (e.getActionMasked() == MotionEvent.ACTION_UP && a != null && a == downOn) onAction.accept(a);
+        if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL) downOn = null;
         return true;
     }
 

@@ -62,11 +62,14 @@ final class Values {
         return next < 16 ? 15.5f : next > 30 ? 30.5f : (float) next;
     }
 
-    /** Climate popup, fan step: from AUTO (or unknown) left starts at 2, right at 4; never below 1. */
+    // ponytail: assumed top fan level (SAIC reports 15 for fan-auto, so it must never be sent); check on the car.
+    static final int FAN_MAX = 12;
+
+    /** Climate popup, fan step: from AUTO (or unknown) left starts at 2, right at 4; 1..FAN_MAX. */
     static int nextFan(Integer level, Boolean auto, boolean up) {
         boolean manual = level != null && level > 0 && level != 15 && !(auto != null && auto);
         if (!manual) return up ? 4 : 2;
-        return Math.max(1, level + (up ? 1 : -1));
+        return Math.max(1, Math.min(FAN_MAX, level + (up ? 1 : -1)));
     }
 
     /** Settings.Secure enabled_accessibility_services ("a/b:c/d") with [component] added once; others kept. */

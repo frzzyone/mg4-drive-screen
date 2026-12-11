@@ -14,7 +14,8 @@ public class BootReceiver extends BroadcastReceiver {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
         FogOverlayGuard.check(ctx);   // first: a bad overlay can crash SystemUI
         Logbook.i("boot completed after " + android.os.SystemClock.elapsedRealtime() / 1000 + " s: opening");
-        Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
-        if (open != null) ctx.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        // Explicit: the climate popup is in the app list too, so "the launch intent" could pick the wrong screen.
+        ctx.startActivity(new Intent(ctx, MainActivity.class).setAction(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 }

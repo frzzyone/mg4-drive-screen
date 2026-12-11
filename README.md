@@ -15,11 +15,36 @@ Built for one car (SWI131 firmware, left-hand drive) and tested in it; other A9-
 - **Phone** over Bluetooth: signal, battery and name; the name is white while the phone's audio is the
   media source.
 - **Rear fog light** button, shown while the lights are on.
-- **Climate popup** (link `mg4drive://climate`, or "Climate" in the app list; made for the steering wheel's ★ key): temperature, fan,
-  AUTO and the climate buttons, laid out like the wheel joystick.
+
+Every touchable control gives feedback: the pressed plate flashes briefly, with the system click if touch sounds are on.
 
 Everything refreshes 10 times a second (the rate the car updates speed and battery current).
 The layout is a 12-column grid on 1920 × 720; see [design/SPEC.md](design/SPEC.md).
+
+## Climate popup
+
+![Climate popup](design/climate_pop2_manual.png)
+
+A popup card over whatever is on screen, for the steering wheel's **right ★ key**, laid out like the wheel joystick:
+
+- **▲ / ▼**: set temperature ±1° (16–30, LO and HI at the ends).
+- **◀ / ▶**: fan down / up (from AUTO, ◀ starts at 2 and ▶ at 4).
+- **Centre**: AUTO.
+- **Bottom row**: climate on/off, A/C, ECO, recirculation, front and rear demist.
+
+Touch it, or use the **right joystick** while it's open. It closes on ★ again, a tap outside the card, or after 8 s
+without input.
+
+**Set-up** (with [MG4Control](https://github.com/SliDeeN/MG4Control) catching the key):
+
+1. In the car's settings, set the right ★ to something other than climate, so SAIC's own climate popup stays away.
+2. In MG4Control: *Shortcuts* › new custom shortcut of type **Link**, address `mg4drive://climate`.
+3. *Shortcuts* › *Hardware buttons* › right ★ → that shortcut. ("Open app" won't do: it only opens an app's main screen.)
+
+While the popup is open, the joystick would also skip tracks and change the volume. To stop that, MG4 Drive Screen
+switches on its own accessibility service, **MG4 Drive Screen joystick**, a key filter that takes the right joystick
+(keys 297–301) **only while the popup is open** and lets every other key through. It is added next to any other
+accessibility services already enabled (MG4Control's, for example), which keep working.
 
 ## What it does to the car
 
@@ -27,17 +52,17 @@ It reads, and changes only these:
 
 1. **Rear fog light**: a tap on its button sends one press (`0x21409333`), the same command as SAIC's own button.
    The car ignores it without dipped beam; the button then flashes three times.
-2. **Bluetooth**: after start-up it asks the last connected phone to reconnect (every 15 s for 3 minutes),
+2. **Climate**, from the climate popup only: the same presses and settings as SAIC's climate screen.
+3. **Bluetooth**: after start-up it asks the last connected phone to reconnect (every 15 s for 3 minutes),
    because the head unit doesn't do it by itself. A phone you disconnect on purpose is left alone.
-
-3. **Climate**, from the climate popup only: the same presses and settings as SAIC's climate screen.
 
 Drive mode, regen and everything else are display only.
 
 ## Gestures
 
-- **Double-tap**: close (brings the car's bars back).
+- **Double-tap**: close (brings the car's bars back). A double-tap on the fog button never closes.
 - **Long-press**: show the diagnostic log and take a snapshot of the raw values.
+- **Tap the fog button**: rear fog on / off.
 
 ## Build and install
 
@@ -52,8 +77,12 @@ Copy `mg4drive.apk` to a USB stick and install it with the car's Files app. The 
 (`sharedUserId android.uid.system`); that is how sideloaded apps work on this head unit. It opens by itself
 when the head unit boots.
 
-To go full screen it adds itself to Android's `policy_control` setting (`immersive.full=local.mg4drive`), the
-same rule MG4Control and MG4Dash use. That entry stays after uninstalling; it is harmless.
+It changes two Android settings for itself, keeping what other apps put there:
+
+- `policy_control`: adds `immersive.full=local.mg4drive` to go full screen (the same rule MG4Control and MG4Dash use).
+- Accessibility: enables its joystick key filter (see *Climate popup*).
+
+The `policy_control` entry stays after uninstalling; it is harmless.
 
 ## Optional: hide SAIC's floating fog button
 
@@ -69,11 +98,13 @@ sh overlay/build.sh                                                   # → mg4d
 Install `mg4drive-nofog.apk`, then `adb shell cmd overlay enable local.mg4drive.overlay.nofog` and restart the
 head unit. Undo: `cmd overlay disable local.mg4drive.overlay.nofog` and restart. **Disable the overlay before a
 firmware update** and re-check the ids afterwards. As a safety net, MG4 Drive Screen compares SystemUI's ids at
-every boot and switches the overlay off by itself if they changed.
+every boot and switches the overlay off by itself if they changed. That only protects the *following* starts (the
+check runs once SystemUI is already up), so disabling it before an update is still the real protection.
 
 ## Debugging
 
 - `adb shell am start -S -n local.mg4drive/.MainActivity --es demo cycle` — demo states without a car.
+- `adb shell am start -a android.intent.action.VIEW -d mg4drive://climate` — open / close the climate popup.
 - `--ez measure true` — measures how often the car updates speed / voltage / current.
 - `adb logcat -s MG4Drive` — the app's log.
 
