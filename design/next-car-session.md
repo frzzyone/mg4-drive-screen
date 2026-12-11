@@ -45,4 +45,5 @@ closest front / rear `0x21401577` / `0x21401578`; and CarParkingAssistanceManage
 Replacing the launcher is ruled out (firmware R27, checked 2026-12-11): Home is stock AOSP (MAIN + HOME, no
 package pinned), but SAIC's launcher is a priv-app with HOME priority 2, and Android picks a higher priority
 *before* looking at the default Home app; our app, installed in /data, is capped at priority 0 (tested on the
-emulator). The only ways round it are disabling SAIC's launcher or installing into /system: both too risky.
+emulator). MG4Dash works round it by disabling only SAIC's home *activity* (system uid), with a crash guard and a separate
+rescue app, because `adb shell pm enable` is refused on the car: only a system-uid app can undo it.
