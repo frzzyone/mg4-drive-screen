@@ -63,7 +63,7 @@ public class ClimatePopupActivity extends Activity {
         bg = new Handler(thread.getLooper());
         adapter = new CarAdapter(this);
         adapter.bind();
-        temps = new TempStepper(adapter);
+        temps = TempStepper.get(this);         // shared: keeps walking after the popup closes
         lastInput = SystemClock.uptimeMillis();
     }
 
@@ -96,7 +96,6 @@ public class ClimatePopupActivity extends Activity {
     @Override protected void onDestroy() {
         bg.removeCallbacksAndMessages(null);
         thread.quitSafely();
-        temps.quit();
         adapter.unbind();
         super.onDestroy();
     }

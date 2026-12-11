@@ -134,4 +134,12 @@ public class LogicTest {
                 Values.withService("com.mg4.control.offline/com.mg4.control.accessibility.KeyCaptureService", us));
         assertEquals("a/b:" + us, Values.withService("a/b:" + us, us));   // already there: unchanged
     }
+
+    @Test public void endStopsCountAsReachedByTheirReading() {
+        assertTrue(TempStepper.reached(17f, 16f));     // wrote 16 for LO, the car reads LO as 17.0
+        assertTrue(TempStepper.reached(33f, 34f));     // HI likewise
+        assertFalse(TempStepper.reached(18f, 17f));    // still 18: LO not taken
+        assertTrue(TempStepper.reached(22f, 22f));
+        assertFalse(TempStepper.reached(23f, 22f));
+    }
 }

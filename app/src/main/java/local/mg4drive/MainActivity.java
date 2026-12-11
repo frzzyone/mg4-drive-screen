@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         bg = new Handler(thread.getLooper());
         adapter = new CarAdapter(this);
         adapter.bind();
-        temps = new TempStepper(adapter);
+        temps = TempStepper.get(this);
         car.connect(this, () -> Logbook.i("android.car ready"));   // polling doesn't wait for it
         phone.connect(this);
         if (getIntent().getBooleanExtra("measure", false)) bg.postDelayed(this::measureRates, 3000);
@@ -175,7 +175,6 @@ public class MainActivity extends Activity {
         bg.removeCallbacksAndMessages(null);
         thread.quitSafely();
         adapter.unbind();
-        temps.quit();
         phone.disconnect();
         car.disconnect();
         super.onDestroy();
