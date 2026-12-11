@@ -51,15 +51,24 @@ final class Values {
     }
 
     /**
-     * Climate popup, temperature step of 1°: 16..30 in whole degrees, LO (15.5) below and HI (30.5) above,
-     * the car's end stops on SWI131. null = no reading yet.
+     * This MG4's set-temperature range (SWI131, the car's climate screen): LO, 18..32, HI. LO / HI are written as
+     * 17 / 33 (HVAC-Clima-MG4 lists 17 / 33 for some A9 cars; to confirm on this one) and read as anything at or
+     * below 17.5 / at or above 32.5.
      */
+    static final int TEMP_MIN = 18, TEMP_MAX = 32;
+    static final float TEMP_LO = 17f, TEMP_HI = 33f;
+
+    static boolean isLo(float raw) { return raw <= TEMP_MIN - 0.5f; }
+
+    static boolean isHi(float raw) { return raw >= TEMP_MAX + 0.5f; }
+
+    /** One step of 1° from raw: TEMP_MIN..TEMP_MAX in whole degrees, LO below, HI above; null = no reading yet. */
     static Float nextTemp(Float raw, boolean up) {
         if (raw == null || raw.isNaN() || raw <= 0) return null;
-        if (raw <= 15.51f) return up ? 16f : 15.5f;
-        if (raw >= 30.49f) return up ? 30.5f : 30f;
+        if (isLo(raw)) return up ? (float) TEMP_MIN : TEMP_LO;
+        if (isHi(raw)) return up ? TEMP_HI : (float) TEMP_MAX;
         int next = up ? (int) Math.floor(raw) + 1 : (int) Math.ceil(raw) - 1;   // next whole degree that way
-        return next < 16 ? 15.5f : next > 30 ? 30.5f : (float) next;
+        return next < TEMP_MIN ? TEMP_LO : next > TEMP_MAX ? TEMP_HI : (float) next;
     }
 
     /** Top fan level: 11 on this MG4 (SWI131, the car's climate screen shows 1-11); 15 would mean fan-auto. */
@@ -134,14 +143,13 @@ final class Values {
         return (d < 0 ? "−" + -d : String.valueOf(d)) + "°";   // typographic minus, as in the design
     }
 
-    /** Set temperature: Off when climate is off; LO / HI at the car's 15.5 / 30.5 end stops. */
-    // ponytail: fixed LO/HI thresholds; some SWI69 builds use 17/33 (MG4 Clima calibrates). Add that if LO shows as "17°".
+    /** Set temperature: Off when climate is off; LO / HI beyond the car's 18..32. */
     static String setTemp(Float raw, Boolean on) {
         if (on == null) return null;
         if (!on) return "Off";
         if (raw == null || raw.isNaN() || raw <= 0) return null;
-        if (raw <= 15.51f) return "LO";
-        if (raw >= 30.49f) return "HI";
+        if (isLo(raw)) return "LO";
+        if (isHi(raw)) return "HI";
         return Math.round(raw) + "°";
     }
 

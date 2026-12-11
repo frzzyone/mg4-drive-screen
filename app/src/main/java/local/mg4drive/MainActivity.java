@@ -118,6 +118,7 @@ public class MainActivity extends Activity {
         screen = new ScreenView(this);
         screen.onExit = this::finish;
         screen.onLogShown = () -> snapshotWanted = true;
+        screen.onSlide = (kind, steps) -> bg.post(() -> slide(kind, steps));
         screen.onFogTap = () -> bg.post(() -> {
             if (demo != null) return;                   // the demo's fog plate must never press the real light
             long now = android.os.SystemClock.uptimeMillis();
@@ -237,6 +238,55 @@ public class MainActivity extends Activity {
             }
         }
         Logbook.i("probe done");
+    }
+
+    // ---- driving-screen slides (background thread): targets kept during a slide, so quick steps add up ----
+    private Float tempTarget;
+    private Integer fanTarget;
+    private int[] volume;                                  // {level, max}
+
+    private void slide(ScreenView.Slide kind, int steps) {
+        boolean write = demo == null;                      // the demo shows the card but never writes to the car
+        CarAdapter.Climate c = climate;
+        if (steps == 0) {                                  // slide began: start from the car's values
+            tempTarget = c.set;
+            fanTarget = c.fan != null && c.fan > 0 && c.fan != 15 && !Boolean.TRUE.equals(c.auto) ? c.fan : null;
+            volume = kind != ScreenView.Slide.VOLUME ? volume : write ? adapter.volume() : new int[]{14, 32};
+            if (!write && kind == ScreenView.Slide.TEMP && tempTarget == null) tempTarget = 22f;
+        }
+        switch (kind) {
+            case TEMP:
+                for (int i = 0; i < Math.abs(steps); i++) {
+                    Float t = Values.nextTemp(tempTarget, steps > 0);
+                    if (t != null) tempTarget = t;
+                }
+                if (write && steps != 0 && tempTarget != null) adapter.setTemp(tempTarget);
+                String set = tempTarget == null ? "–" : Values.isLo(tempTarget) ? "LO" : Values.isHi(tempTarget) ? "HI"
+                        : String.valueOf(Math.round(tempTarget));
+                int span = Values.TEMP_MAX - Values.TEMP_MIN + 1;   // 18..32: 15 segments, none at LO, all at HI
+                int lit = tempTarget == null ? 0 : Math.max(0, Math.min(span, Math.round(tempTarget) - Values.TEMP_MIN + 1));
+                boolean number = tempTarget != null && !Values.isLo(tempTarget) && !Values.isHi(tempTarget);
+                ui.post(() -> screen.hud(kind, set, number ? "°C" : "", lit, span));
+                break;
+            case FAN:
+                for (int i = 0; i < Math.abs(steps); i++) fanTarget = Values.nextFan(fanTarget, fanTarget == null, steps > 0);
+                if (write && steps != 0 && fanTarget != null) adapter.setFan(fanTarget);
+                String f = fanTarget == null ? "A" : String.valueOf(fanTarget);
+                int fl = fanTarget == null ? 0 : fanTarget;
+                ui.post(() -> screen.hud(kind, f, "", fl, Values.FAN_MAX));
+                break;
+            default: {                                     // VOLUME
+                int[] v = volume;
+                if (v == null) { ui.post(() -> screen.hud(kind, "–", "", 0, 1)); return; }
+                if (steps != 0) {
+                    v[0] = Math.max(0, Math.min(v[1], v[0] + steps));
+                    if (write) adapter.setVolume(v[0]);
+                }
+                int level = v[0], max = v[1];
+                ui.post(() -> screen.hud(kind, String.valueOf(level), "/ " + max, level, max));
+            }
+        }
+        if (steps != 0) Logbook.i("slide " + kind + " " + (steps > 0 ? "+" : "") + steps);
     }
 
     private void startPolling() {

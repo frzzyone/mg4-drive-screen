@@ -18,6 +18,12 @@ Built for one car (SWI131 firmware, left-hand drive) and tested in it; other A9-
 
 Every touchable control gives feedback: the pressed plate flashes briefly, with the system click if touch sounds are on.
 
+**Slides on the driving screen** (a card shows the value while you slide):
+
+- Two fingers up / down: set temperature ±1° (18–32, LO / HI).
+- Two fingers left / right: fan ±1 (1–11).
+- One finger left / right: media volume (0–32).
+
 Everything refreshes 10 times a second (the rate the car updates speed and battery current).
 The layout is a 12-column grid on 1920 × 720; see [design/SPEC.md](design/SPEC.md).
 
@@ -27,7 +33,7 @@ The layout is a 12-column grid on 1920 × 720; see [design/SPEC.md](design/SPEC.
 
 A popup card over whatever is on screen, for the steering wheel's **right ★ key**, laid out like the wheel joystick:
 
-- **▲ / ▼**: set temperature ±1° (16–30, LO and HI at the ends).
+- **▲ / ▼**: set temperature ±1° (18–32, LO and HI at the ends, as on this MG4).
 - **◀ / ▶**: fan down / up (from AUTO, ◀ starts at 2 and ▶ at 4).
 - **Centre**: AUTO.
 - **Bottom row**: climate on/off, A/C, ECO, recirculation, front and rear demist.

@@ -63,7 +63,7 @@ Baseline of all readouts: y 320 (bottom of the D plate).
 Opened by the link `mg4drive://climate` (MG4Control: custom shortcut of type Link on the right ★) or the app
 list entry "Climate"; ★ again, a tap outside the card or
 8 s idle closes it. Card = columns 4–9 (+32 px padding), y 64–576, over a blurred snapshot of the screen.
-- Cross like the wheel joystick: ▲ (amber) / ▼ (blue) temperature ±1° (16–30, LO 15.5 / HI 30.5) in columns 5–6;
+- Cross like the wheel joystick: ▲ (amber) / ▼ (blue) temperature ±1° (LO, 18–32, HI; written as 17 / 33) in columns 5–6;
   ◀ / ▶ fan −/+ in columns 4 / 7 (from AUTO: 2 / 4; 1..11 as on the car, never 15 = auto); AUTO in the centre (columns 5–6).
   Rows y 96 / 224 / 352, 112 px tall.
 - Values right-aligned on column 9: set temperature (°C) level with ▲, fan level with ▼.
@@ -75,3 +75,10 @@ list entry "Climate"; ★ again, a tap outside the card or
 - Writes (caradapter ICarHvacService): presses 5 / 7 / 9 / 13 / 15 / 27 / 29, set temp 21 (float), fan 19 (int).
 - Press feedback on every touchable object (popup plates, small row, joystick presses, the driving screen's fog plate):
   the plate flashes for 180 ms (unlit → #4A525C, lit white → #C9CCC4) with the system click (only if touch sounds are on).
+
+## Slides on the driving screen (2026-12-11, v3.8)
+- Two fingers ▲▼: set temperature ±1° per 100 design px; two fingers ◀▶: fan ±1 per 100 px; one finger ◀▶: media
+  volume ±1 per 40 px (SAIC audio helper, queryClient 10: get max 5, get 6, set 7(type 0, level, 0); 0–32 here).
+  The finger count and the first 24 px of movement decide; a slide cancels tap / double-tap / long-press.
+- Feedback card, columns 5–8, y 176–544: label, gesture hint, value (160 px), segmented bar; dims the screen lightly;
+  fades 1 s after the last change. The demo shows it but never writes.

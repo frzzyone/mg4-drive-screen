@@ -70,6 +70,7 @@ final class ScreenView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (slide(e)) return true;                         // a slide owns the touch: no tap, double-tap or long-press
         return gestures.onTouchEvent(e) || super.onTouchEvent(e);
     }
 
@@ -94,6 +95,7 @@ final class ScreenView extends View {
         drawBar(c);
         drawDriveRow(c);
         drawClimate(c);
+        drawHud(c);
         if (showLog) drawLog(c);
     }
 
@@ -153,6 +155,112 @@ final class ScreenView extends View {
         num.setTextAlign(Paint.Align.LEFT);
         drawPhone(c, colEnd(12) - num.measureText("00:00") - 48);   // widest clock: the name never moves with the time
         drawFog(c);
+    }
+
+    // ---- slides: two fingers ▲▼ temperature, two fingers ◀▶ fan, one finger ◀▶ volume (design px per step) ----
+    enum Slide { TEMP, FAN, VOLUME }
+    static final float SLIDE_START = 24, STEP_CLIMATE = 100, STEP_VOLUME = 40;
+    /** (kind, steps): steps 0 = the slide just began; otherwise +/- steps since the last call. */
+    java.util.function.BiConsumer<Slide, Integer> onSlide = (k, n) -> { };
+    private Slide sliding;
+    private boolean slideDecided;
+    private float slideX, slideY;                          // start, in design px (centroid of the fingers)
+    private int slideSteps, slideFingers;
+
+    private boolean slide(MotionEvent e) {
+        float k = Math.min(getWidth() / W, getHeight() / H);
+        float x = 0, y = 0;
+        int n = e.getPointerCount();
+        for (int i = 0; i < n; i++) { x += e.getX(i); y += e.getY(i); }
+        x = x / n / k;
+        y = y / n / k;
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                sliding = null; slideDecided = false; slideFingers = 1; slideX = x; slideY = y;
+                return false;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (!slideDecided) { slideFingers = Math.max(slideFingers, n); slideX = x; slideY = y; }
+                return slideDecided;
+            case MotionEvent.ACTION_MOVE: {
+                float dx = x - slideX, dy = y - slideY;
+                if (!slideDecided) {
+                    if (Math.abs(dx) < SLIDE_START && Math.abs(dy) < SLIDE_START) return false;
+                    slideDecided = true;
+                    boolean horizontal = Math.abs(dx) > Math.abs(dy);
+                    sliding = slideFingers >= 2 ? (horizontal ? Slide.FAN : Slide.TEMP) : (horizontal ? Slide.VOLUME : null);
+                    if (sliding == null) return false;     // one finger up/down: nothing
+                    MotionEvent cancel = MotionEvent.obtain(e);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    gestures.onTouchEvent(cancel);         // no long-press / tap from this touch
+                    cancel.recycle();
+                    slideSteps = 0;
+                    onSlide.accept(sliding, 0);
+                }
+                if (sliding == null) return false;
+                float d = sliding == Slide.TEMP ? -dy : dx;   // up = warmer, right = more
+                int steps = (int) (d / (sliding == Slide.VOLUME ? STEP_VOLUME : STEP_CLIMATE));
+                if (steps != slideSteps) { onSlide.accept(sliding, steps - slideSteps); slideSteps = steps; }
+                return true;
+            }
+            case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL: {
+                boolean was = sliding != null;
+                sliding = null;
+                return was;
+            }
+            default:
+                return sliding != null;
+        }
+    }
+
+    // ---- slide feedback card: columns 5-8, fades 1 s after the last change ----
+    private String hudLabel, hudHint, hudValue, hudUnit;
+    private int hudLit, hudCount;
+    private long hudAt = -10_000;
+
+    void hud(Slide kind, String value, String unit, int lit, int count) {
+        hudLabel = kind == Slide.TEMP ? "Temperature" : kind == Slide.FAN ? "Fan" : "Volume";
+        hudHint = kind == Slide.VOLUME ? "one finger ◀▶" : kind == Slide.FAN ? "two fingers ◀▶" : "two fingers ▲▼";
+        hudValue = value;
+        hudUnit = unit;
+        hudLit = lit;
+        hudCount = count;
+        hudAt = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    private void drawHud(Canvas c) {
+        long t = android.os.SystemClock.uptimeMillis() - hudAt;
+        if (hudLabel == null || t > 1250) return;
+        postInvalidateOnAnimation();
+        int a = t < 1000 ? 255 : (int) (255 * (1250 - t) / 250f);   // fade over the last 250 ms
+        int save = c.saveLayerAlpha(0, 0, W, H, a);
+        fill.setColor(0x731A1D21);
+        c.drawRect(0, 0, W, H, fill);
+        float l = colStart(5) - 32, rt = colEnd(8) + 32;
+        fill.setColor(ASPHALT);
+        r.set(l, 176, rt, 544);
+        c.drawRoundRect(r, 28, 28, fill);
+        stroke.setColor(TICK);
+        stroke.setStrokeWidth(2);
+        c.drawRoundRect(r, 28, 28, stroke);
+        c.drawText(hudLabel, colStart(5), 240, label);
+        label.setTextAlign(Paint.Align.RIGHT);
+        c.drawText(hudHint, colEnd(8), 240, label);
+        float uw = label.measureText(hudUnit);
+        c.drawText(hudUnit, colEnd(8), 424, label);
+        label.setTextAlign(Paint.Align.LEFT);
+        num.setTextSize(160);
+        num.setColor(WHITE);
+        num.setTextAlign(Paint.Align.RIGHT);
+        c.drawText(hudValue, colEnd(8) - (uw > 0 ? uw + 12 : 0), 424, num);
+        num.setTextAlign(Paint.Align.LEFT);
+        float x0 = colStart(5), w = (colEnd(8) - x0 - (hudCount - 1) * 6) / hudCount;
+        for (int i = 0; i < hudCount; i++) {
+            fill.setColor(i < hudLit ? WHITE : TICK);
+            r.set(x0 + i * (w + 6), 472, x0 + i * (w + 6) + w, 496);
+            c.drawRoundRect(r, 4, 4, fill);
+        }
+        c.restoreToCount(save);
     }
 
     // ---- rear fog: column 6 of the top band, bottom on y 120; shown with dipped beam on (or fog on) ----

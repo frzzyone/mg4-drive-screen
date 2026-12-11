@@ -188,7 +188,7 @@ final class CarAdapter {
         return write(code, null);
     }
 
-    /** Set temperature in °C (15.5 = LO, 30.5 = HI on SWI131). */
+    /** Set temperature in °C (Values.TEMP_LO 17 = LO, TEMP_HI 33 = HI on this car). */
     boolean setTemp(float celsius) {
         return write(SET_TEMP, p -> p.writeFloat(celsius));
     }
@@ -211,6 +211,71 @@ final class CarAdapter {
             hvac = null;
             Logbook.w("climate write " + code + " failed", e);
             return false;
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
+    }
+
+    // ---- media volume (driving-screen gesture): SAIC's audio helper, queryClient(10), as MG4Control's A9 path ----
+    private static final int CLIENT_AUDIO = 10, AUDIO_GET_MAX = 5, AUDIO_GET = 6, AUDIO_SET = 7, VOLUME_MEDIA = 0;
+    private volatile IBinder audio;
+    private volatile String audioDescriptor;
+
+    /** {current, max} media volume (0..max, 32 on SWI131), or null if the helper doesn't answer. */
+    int[] volume() {
+        try {
+            IBinder b = audio();
+            if (b == null) return null;
+            int max = audioInt(b, AUDIO_GET_MAX), now = audioInt(b, AUDIO_GET);
+            return max > 0 && now >= 0 ? new int[]{now, max} : null;
+        } catch (Exception e) {
+            audio = null;
+            lastError = "volume: " + e;
+            return null;
+        }
+    }
+
+    boolean setVolume(int level) {
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            IBinder b = audio();
+            if (b == null) return false;
+            data.writeInterfaceToken(audioDescriptor);
+            data.writeInt(VOLUME_MEDIA);
+            data.writeInt(level);
+            data.writeInt(0);
+            transact(b, AUDIO_SET, data, reply);
+            return true;
+        } catch (Exception e) {
+            audio = null;
+            Logbook.w("volume write failed", e);
+            return false;
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
+    }
+
+    private IBinder audio() throws RemoteException {
+        IBinder b = audio;
+        if (b != null && b.isBinderAlive()) return b;
+        IBinder h = hub;
+        if (h == null) return null;
+        b = callBinder(h, CLIENT_AUDIO);
+        if (b == null) return null;
+        audioDescriptor = b.getInterfaceDescriptor();
+        audio = b;
+        return b;
+    }
+
+    private int audioInt(IBinder b, int code) throws RemoteException {
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(audioDescriptor);
+            data.writeInt(VOLUME_MEDIA);
+            transact(b, code, data, reply);
+            return reply.readInt();
         } finally {
             reply.recycle();
             data.recycle();
