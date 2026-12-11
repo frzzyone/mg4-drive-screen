@@ -1,0 +1,234 @@
+package local.mg4drive;
+
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.os.IBinder;
+import android.os.Parcel;
+import android.os.RemoteException;
+
+/**
+ * SAIC's caradapter service on the A9 firmwares (SWI69 / SWI131 / SWI132): climate through
+ * ICarHvacService (same calls as HVAC-Clima-MG4's CarAdapterBackend) and the vehicle-settings client
+ * (drive mode, Custom-mode settings; as MG4Control's Katman4 SWI69).
+ *
+ * READ ONLY: only getter transaction codes are defined. The odd codes next to them are mostly toggles
+ * ("press the button") and must never be added here. 25 is the exception: the outside-temperature getter
+ * (HVAC-Clima-MG4 CarAdapterBackend; it returns the outside temperature on SWI131).
+ */
+final class CarAdapter {
+    private static final String PKG = "com.saicmotor.caradapter";
+    private static final String ACTION = "com.saicmotor.caradapter.CarAdapterService";
+    private static final String HUB = "com.saicmotor.carapi.ICarAdapterService";
+    private static final String HVAC = "com.saicmotor.carapi.hvac.ICarHvacService";
+    private static final int QUERY_CLIENT = 1, CLIENT_HVAC = 7, CLIENT_SETTINGS = 8, CLIENT_STATE = 0xb;
+    private static final int GET_POWER = 6, GET_AC = 8, GET_AUTO = 10, GET_ECO = 14, GET_LOOP = 16,
+            GET_FAN = 20, GET_TEMP = 22, GET_OUT_TEMP = 25, GET_FRONT_DEFROST = 28, GET_REAR_DEFROST = 30;
+    // MG4Control finds the carapi classes in the launcher, and on SWI131 in vehicle settings ("VS").
+    private static final String[] SETTINGS_PACKAGES = {"com.saicmotor.launcher", "com.saicmotor.vehiclesetting"};
+    private static final String SETTINGS_CLASS = "com.saicmotor.carapi.client.CarVehicleSettingClient";
+    private static final String STATE_CLASS = "com.saicmotor.carapi.client.CarStateClient";
+
+    /** One climate reading; null = unreadable. */
+    static final class Climate {
+        Boolean on, auto, ac, eco, recirc, front, rear;
+        Float set, out;
+        Integer fan;
+    }
+
+    private final Context ctx;
+    private volatile IBinder hub, hvac;
+    // SAIC's own client classes built on our binders, background thread only; a missing class stays null.
+    private final java.util.Map<String, Object> clients = new java.util.HashMap<>();
+    private volatile boolean clientsStale;
+    private boolean bound;
+    String lastError;                   // for the first-run snapshot
+
+    CarAdapter(Context ctx) {
+        this.ctx = ctx.getApplicationContext();
+    }
+
+    private final ServiceConnection conn = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName n, IBinder service) {
+            try {
+                if (!HUB.equals(service.getInterfaceDescriptor())) {
+                    Logbook.w("caradapter: unexpected interface " + service.getInterfaceDescriptor(), null);
+                    return;
+                }
+            } catch (RemoteException e) {
+                return;
+            }
+            hub = service;
+            hvac = null;
+            clientsStale = true;                    // SAIC's clients hold binders of the old service
+            Logbook.i("caradapter connected");
+        }
+        @Override public void onServiceDisconnected(ComponentName n) {
+            hub = null;
+            hvac = null;
+        }
+    };
+
+    void bind() {
+        try {
+            bound = ctx.bindService(new Intent(ACTION).setPackage(PKG), conn, Context.BIND_AUTO_CREATE);
+            if (!bound) Logbook.w("caradapter: bindService refused", null);
+        } catch (Exception e) {
+            Logbook.w("caradapter: bind failed", e);
+        }
+    }
+
+    void unbind() {
+        if (bound) {
+            try { ctx.unbindService(conn); } catch (Exception ignored) { }
+        }
+        bound = false;
+        hub = hvac = null;
+    }
+
+    /** Climate answers only while the car is on (MG4 Clima). Fields stay null when it doesn't. */
+    Climate readClimate() {
+        Climate c = new Climate();
+        try {
+            IBinder b = hvac();
+            if (b == null) return c;
+            c.on = callInt(b, HVAC, GET_POWER) != 0;
+            c.auto = callInt(b, HVAC, GET_AUTO) != 0;
+            c.ac = callInt(b, HVAC, GET_AC) != 0;
+            c.eco = callInt(b, HVAC, GET_ECO) != 0;
+            int loop = callInt(b, HVAC, GET_LOOP);
+            c.recirc = loop == 0 || loop == 2;          // 0 inside air, 2 auto recirculation, else fresh
+            c.fan = callInt(b, HVAC, GET_FAN);
+            c.set = callFloat(b, HVAC, GET_TEMP);
+            c.out = Values.valid(callFloat(b, HVAC, GET_OUT_TEMP), -60, 70);
+            c.front = callInt(b, HVAC, GET_FRONT_DEFROST) != 0;
+            c.rear = callInt(b, HVAC, GET_REAR_DEFROST) != 0;
+        } catch (Exception e) {
+            hvac = null;
+            lastError = "climate: " + e;
+        }
+        return c;
+    }
+
+    /** Drive mode through the vehicle-settings client, for when property 0x2140a17c doesn't answer. */
+    Integer driveMode() {
+        return setting("getDrivingMode");
+    }
+
+    /** Raw Custom-mode values {power, steering, pedal}; only meaningful while the car is in Custom. */
+    Integer[] custom() {
+        return new Integer[]{setting("getDrivingPowerTrainMode"), setting("getSteeringMode"), setting("getBrakePedalMode")};
+    }
+
+    /** Gear in SAIC's numbering (P1 R2 N3 D4), as MG4Dash / MG4Control read it on the A9 firmwares. */
+    Integer gearState() {
+        return get(CLIENT_STATE, STATE_CLASS, "getGearState");
+    }
+
+    private Integer setting(String method) {
+        return get(CLIENT_SETTINGS, SETTINGS_CLASS, method);
+    }
+
+    private Integer get(int code, String className, String method) {
+        Object client = client(code, className);
+        if (client == null) return null;
+        try {
+            Object v = client.getClass().getMethod(method).invoke(client);
+            return v instanceof Integer && (Integer) v >= 0 ? (Integer) v : null;   // -1 = "don't know"
+        } catch (Exception e) {
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            if (cause instanceof android.os.DeadObjectException) clients.remove(className);   // service restarted: rebuild
+            lastError = method + ": " + cause;
+            return null;
+        }
+    }
+
+    /** The launcher's own client class, built on our binder (the transaction codes aren't known). */
+    private Object client(int code, String className) {
+        if (clientsStale) { clients.clear(); clientsStale = false; }
+        if (clients.containsKey(className)) return clients.get(className);
+        IBinder h = hub;
+        if (h == null) return null;
+        IBinder b;
+        try {
+            b = callBinder(h, code);
+        } catch (RemoteException e) {
+            lastError = className + " binder: " + e;   // hub not ready yet: retry next time
+            return null;
+        }
+        if (b == null) return null;
+        for (String pkg : SETTINGS_PACKAGES) {
+            try {
+                Context pkgCtx = ctx.createPackageContext(pkg,
+                        Context.CONTEXT_INCLUDE_CODE | Context.CONTEXT_IGNORE_SECURITY);
+                Object c = pkgCtx.getClassLoader().loadClass(className).getConstructor(IBinder.class).newInstance(b);
+                clients.put(className, c);
+                Logbook.i(className.substring(className.lastIndexOf('.') + 1) + " ready (" + pkg + ")");
+                return c;
+            } catch (Throwable e) {                  // LinkageError / NoClassDefFoundError too
+                Logbook.w(className.substring(className.lastIndexOf('.') + 1) + " not in " + pkg, e);
+            }
+        }
+        clients.put(className, null);                // in neither package: never on this car
+        return null;
+    }
+
+    private IBinder hvac() throws RemoteException {
+        IBinder b = hvac;
+        if (b != null && b.isBinderAlive()) return b;
+        IBinder h = hub;
+        if (h == null) return null;
+        b = callBinder(h, CLIENT_HVAC);
+        if (b != null && !HVAC.equals(b.getInterfaceDescriptor())) {
+            throw new RemoteException("unexpected climate interface " + b.getInterfaceDescriptor());
+        }
+        hvac = b;
+        return b;
+    }
+
+    private static IBinder callBinder(IBinder hub, int client) throws RemoteException {
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(HUB);
+            data.writeInt(client);
+            transact(hub, QUERY_CLIENT, data, reply);
+            return reply.readStrongBinder();
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
+    }
+
+    private static int callInt(IBinder b, String descriptor, int code) throws RemoteException {
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(descriptor);
+            transact(b, code, data, reply);
+            return reply.readInt();
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
+    }
+
+    private static Float callFloat(IBinder b, String descriptor, int code) throws RemoteException {
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(descriptor);
+            transact(b, code, data, reply);
+            return reply.readFloat();
+        } finally {
+            reply.recycle();
+            data.recycle();
+        }
+    }
+
+    /** A refused call leaves an empty reply that would read as 0 / false: treat it as a failure. */
+    private static void transact(IBinder b, int code, Parcel data, Parcel reply) throws RemoteException {
+        if (!b.transact(code, data, reply, 0) || reply.dataSize() == 0) {
+            throw new RemoteException("no reply to code " + code);
+        }
+        reply.readException();
+    }
+}

@@ -1,0 +1,2 @@
+local.mg4drive.overlay.nofog:id/img_front_lamp = 0x7f0800ae
+local.mg4drive.overlay.nofog:id/img_rear_lamp = 0x7f0800b0

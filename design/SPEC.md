@@ -1,0 +1,60 @@
+# Driving screen: frozen design (2026-12-10)
+
+Mockups: `driving`, `regen_custom`, `cruise`, `parked`, `longest`, `grid` (.html renders, .png screenshots).
+Display only, with one write: a tap on the rear-fog plate sends one press (`0x21409333`). It also asks the last phone to reconnect over Bluetooth after start-up.
+
+## Canvas and grid
+- 1920 × 720, full screen: SAIC top and side bars hidden via `policy_control`.
+- 12 columns × 140 px, 16 px gutters, 32 px margins. 8 px vertical unit.
+- Rows: readouts 32–328 · power bar 344–400 · drive row 416–544 · climate row 560–688.
+
+## Type and colour
+- Numbers: Barlow Semi Condensed 600, fixed-width digits (`tnum`). Labels: Barlow 500, 40 px, haze.
+- asphalt `#1A1D21` background · kerb `#262A30` bar track · white `#F4F5F0` · haze `#8B939C` labels ·
+  dim `#4F5660` inactive plates/letters · amber `#F5A623` drawing power · blue `#2D6CDF` regen.
+- Active = white plate with asphalt text (gears, climate). Every value has a fixed slot, right-aligned:
+  nothing moves as values change.
+
+## Top band
+| Item | Where | Notes |
+|---|---|---|
+| Gears P R N D | column 1, y 64–320, 4 × 64 px cells | active on a white plate |
+| Power | number right-aligned to end of column 5, 360 px; `kW` starts at column 6 | amber ≥ 0, blue < 0, no minus sign |
+| Speed / % / range | columns 7–8, 9–10, 11–12, 112 px, right-aligned with label | `km/h`, `%`, `km` |
+| Clock | right edge of column 12, 80 px, digit top y 64 | follows the car's 12/24 h setting |
+| Phone | signal (5 bars, 8 px, 8–40 tall) from column 8 · battery (56 × 28 + nub, 5 segments) ends at column 8 · name (40 px) from column 9, cut with … before the widest clock; bottoms on y 120 | name white = phone audio is the media source, haze = connected, other source; no phone = nothing (2026-12-11) |
+| Rear fog | column 6, y 56–120 (bottom on y 120), 140 × 64 plate | the app's ONE control: tap = one press of `0x21409333` (write 1, area 0, at most 1/s; double-tap there never exits). White plate = fog on, dim icon = off; a press the car ignores (fog unchanged after 1.5 s, e.g. parking lights only) flashes the plate 3 times. Shown only with lights on (side lights `0x21409323` ≠ 0; dipped beam `0x21209320` never changes on SWI131) or fog already on. SAIC's floating fog button is hidden by the SystemUI overlay in `overlay/` (2026-12-11) |
+Baseline of all readouts: y 320 (bottom of the D plate).
+
+## Power bar (y 344–400, all 12 columns)
+- Zero = left edge of column 4 (468 px into the bar). No zero mark.
+- Power fills right (1388 px), regen fills left (468 px); square fill ends, clipped to the track (round only at the track's ends).
+- The fill glides to each reading at the display frame rate (time constant 40 ms); the number updates at 10 Hz.
+- Faint ticks at half of each side's maximum.
+- Scale is **learned**, each side separately: starts at 80 kW regen / 160 kW power (this car's
+  measured 81.5 / 162.6), only grows; a new peak must hold 1 s (10 readings at the 10 Hz poll); regen learned only in D/R above 5 km/h (DC charging is
+  negative too); ignore > 200 kW regen / > 400 kW power; persisted.
+- Power = pack V (`0x2160f406`, valid 200–500) × pack A (`0x2160f407`, valid −1000…2276.75) ÷ 1000.
+
+## Drive row (baseline y 520)
+- Columns 1–2: regen as a word, 80 px: Low · Medium · High · Adaptive · 1PD.
+- Columns 3–4: drive mode as a word: Eco · Normal · Sport · Snow · Custom.
+- Custom only: `pwr` `str` `brk` as 3-bar meters in columns 7–8, 9–10, 11–12
+  (1 bar = Eco/Comfort, 2 = Normal, 3 = Sport). Hidden in other modes.
+
+## Climate row (plates y 600–664, value baseline y 664)
+- Columns 1–6: AUTO · A/C · ECO · Recirc · front demist · rear demist plates, 140 × 64, lit when on.
+- Columns 7–8 `out` (outside temp), 9–10 `set` (LO/HI/Off or °), 11–12 `fan` (1–12, A = auto: raw 15, or 0 under AUTO), 80 px.
+- Unreadable value = grey dash; unreadable plate = dim.
+
+## Data sources (SWI131 / A9 family)
+- Vehicle properties via CarPropertyManager (reflection): speed `0x11600207` (already km/h),
+  gear: SAIC `CarStateClient.getGearState()` on queryClient(0xb), P1 R2 N3 D4 (property `0x11400400`
+  stays at P while driving on SWI131, fallback only), SoC `0x2160f404`, range `0x2140f41c`, drive mode `0x2140a17c`,
+  regen `0x2140a191`, one pedal `0x2140a193`, outside temp `0x15602511` (area `0x75`).
+- Climate and Custom settings via SAIC caradapter service (see HVAC-Clima-MG4 `CarAdapterBackend`,
+  MG4Control `CarVehicleSettingClient`): power/steering/pedal scales 2-3-4 / 1-2-3 / 1-0-2.
+- Poll 10 Hz (the car updates speed and battery current at 10 Hz, measured 2026-12-11); climate,
+  Custom settings and phone once a second. No 82.3 / 511.5 "sentinels": range checks only (82.3 % is a real SoC).
+- Phone: Bluetooth HFP client (`getCurrentAgEvents`: signal, battery 0–5), name from the connected device;
+  media source = top of `MediaSessionManager.getActiveSessions()` (`com.android.bluetooth` = phone audio).

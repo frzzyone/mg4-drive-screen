@@ -1,0 +1,19 @@
+package local.mg4drive;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+
+/**
+ * Opens the driving screen as soon as the head unit has booted (API 28 still lets the system uid start an
+ * activity from the background). Same intent as the app list, so a later launch (MG4Control) reuses it.
+ */
+public class BootReceiver extends BroadcastReceiver {
+    @Override
+    public void onReceive(Context ctx, Intent intent) {
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
+        Logbook.i("boot completed after " + android.os.SystemClock.elapsedRealtime() / 1000 + " s: opening");
+        Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
+        if (open != null) ctx.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+}

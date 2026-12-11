@@ -1,0 +1,381 @@
+package local.mg4drive;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.View;
+
+/**
+ * The frozen design (design/SPEC.md), drawn in 1920 × 720 design pixels and scaled to the window.
+ * Display only, except the rear-fog plate (a tap = one press) and the gestures below.
+ */
+final class ScreenView extends View {
+    static final float W = 1920, H = 720, MARGIN = 32, COL = 140, GUT = 16;
+    static final int ASPHALT = 0xFF1A1D21, KERB = 0xFF262A30, WHITE = 0xFFF4F5F0, HAZE = 0xFF8B939C,
+            DIM = 0xFF4F5660, TICK = 0xFF3A4048, AMBER = 0xFFF5A623, BLUE = 0xFF2D6CDF;
+    private static final String DASH = "–";
+
+    static float colStart(int c) { return MARGIN + (c - 1) * (COL + GUT); }
+    static float colEnd(int c) { return colStart(c) + COL; }
+
+    private final Paint num = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG),
+            fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF r = new RectF();
+    private MainActivity.State s = new MainActivity.State();
+    private boolean showLog;            // long-press toggles the log overlay (no ADB in the car)
+    private final GestureDetector gestures;
+    Runnable onExit = () -> { }, onLogShown = () -> { }, onFogTap = () -> { };
+
+    ScreenView(Context c) {
+        super(c);
+        Typeface semi = getResources().getFont(R.font.barlow_sc_semibold);
+        num.setTypeface(semi);
+        num.setFontFeatureSettings("tnum");
+        label.setTypeface(getResources().getFont(R.font.barlow_medium));
+        label.setTextSize(40);
+        label.setColor(HAZE);
+        stroke.setStyle(Paint.Style.STROKE);
+        stroke.setStrokeCap(Paint.Cap.ROUND);
+        stroke.setStrokeJoin(Paint.Join.ROUND);
+        setBackgroundColor(ASPHALT);
+        // The car blocks the edge swipe while this app is in front, so it needs its own way out.
+        gestures = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(MotionEvent e) { return true; }
+            @Override public boolean onSingleTapUp(MotionEvent e) {
+                if (onFogPlate(e)) onFogTap.run();
+                return true;
+            }
+            @Override public boolean onDoubleTap(MotionEvent e) {
+                if (onFogPlate(e)) return true;              // never exit from the fog plate
+                onExit.run();
+                return true;
+            }
+            @Override public void onLongPress(MotionEvent e) {
+                showLog = !showLog;
+                if (showLog) onLogShown.run();
+                invalidate();
+            }
+        });
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        return gestures.onTouchEvent(e) || super.onTouchEvent(e);
+    }
+
+    void show(MainActivity.State state) {
+        s = state;
+        invalidate();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        // The real drawing area, after the car's bars are hidden (DisplayMetrics in onCreate is too early).
+        Logbook.i("view " + w + "x" + h + " @" + getResources().getDisplayMetrics().densityDpi + "dpi");
+    }
+
+    @Override
+    protected void onDraw(Canvas c) {
+        float k = Math.min(getWidth() / W, getHeight() / H);
+        c.translate((getWidth() - W * k) / 2, (getHeight() - H * k) / 2);
+        c.scale(k, k);
+        drawGears(c);
+        drawTopValues(c);
+        drawBar(c);
+        drawDriveRow(c);
+        drawClimate(c);
+        if (showLog) drawLog(c);
+    }
+
+    /** The last log lines over a dimmed screen: photograph this when something shows a dash. */
+    private void drawLog(Canvas c) {
+        fill.setColor(0xEE1A1D21);
+        c.drawRect(0, 0, W, H, fill);
+        label.setTextSize(26);
+        label.setColor(WHITE);
+        float y = 48;
+        for (String line : Logbook.recent()) {
+            c.drawText(line.length() > 130 ? line.substring(0, 130) + "…" : line, MARGIN, y, label);
+            y += 30;
+        }
+        label.setTextSize(40);
+        label.setColor(HAZE);
+    }
+
+    // ---- top band: gears, power, speed / % / range, clock ----
+
+    private void drawGears(Canvas c) {
+        String[] gears = {"P", "R", "N", "D"};
+        String on = Values.gearName(s.gear);
+        num.setTextSize(56);
+        num.setTextAlign(Paint.Align.CENTER);
+        for (int i = 0; i < 4; i++) {
+            float top = 64 + i * 64;
+            boolean lit = gears[i].equals(on);
+            if (lit) plate(c, colStart(1), top, colEnd(1), top + 64, WHITE);
+            num.setColor(lit ? ASPHALT : DIM);
+            c.drawText(gears[i], colStart(1) + COL / 2, top + 52, num);
+        }
+        num.setTextAlign(Paint.Align.LEFT);
+    }
+
+    private void drawTopValues(Canvas c) {
+        // Power: number right-aligned to the end of column 5, "kW" from column 6, baseline 320.
+        String kw = s.kw == null ? DASH : String.valueOf(Math.abs(Math.round(s.kw)));
+        num.setTextSize(360);
+        num.setLetterSpacing(-6f / 360f);
+        num.setColor(s.kw == null ? HAZE : s.kw < 0 ? BLUE : AMBER);
+        num.setTextAlign(Paint.Align.RIGHT);
+        c.drawText(kw, colEnd(5), 320, num);
+        num.setLetterSpacing(0);
+        num.setTextAlign(Paint.Align.LEFT);
+        c.drawText("kW", colStart(6), 320, label);
+
+        valueUnit(c, s.speed == null ? null : String.valueOf(Math.round(s.speed)), 112, "km/h", colEnd(8), 320);
+        valueUnit(c, s.soc == null ? null : String.valueOf(Math.round(s.soc)), 112, "%", colEnd(10), 320);
+        valueUnit(c, s.range == null ? null : String.valueOf(s.range), 112, "km", colEnd(12), 320);
+
+        num.setTextSize(80);
+        num.setColor(WHITE);
+        num.setTextAlign(Paint.Align.RIGHT);
+        String clock = s.clock == null ? "" : s.clock;
+        c.drawText(clock, colEnd(12), 120, num);
+        num.setTextAlign(Paint.Align.LEFT);
+        drawPhone(c, colEnd(12) - num.measureText("00:00") - 48);   // widest clock: the name never moves with the time
+        drawFog(c);
+    }
+
+    // ---- rear fog: column 6 of the top band, bottom on y 120; shown with dipped beam on (or fog on) ----
+    static final float FOG_TOP = 56, FOG_BOTTOM = 120;
+
+    private long flashStart = -10_000;
+
+    /** The car ignored the press: flash the plate 3 times (250 ms on / 250 ms off). */
+    void flashFog() {
+        flashStart = android.os.SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    private void drawFog(Canvas c) {
+        if (!s.fogShown) return;
+        long t = android.os.SystemClock.uptimeMillis() - flashStart;
+        boolean flashing = t < 1500;
+        if (flashing) postInvalidateOnAnimation();
+        boolean lit = flashing ? (t / 250) % 2 == 0 : Boolean.TRUE.equals(s.fog);
+        if (lit) plate(c, colStart(6), FOG_TOP, colEnd(6), FOG_BOTTOM, WHITE);
+        icon(c, 6, colStart(6) + COL / 2, (FOG_TOP + FOG_BOTTOM) / 2, lit ? ASPHALT : DIM);
+    }
+
+    /** The touch is on the (shown) fog plate, in design pixels; a little slack around it for a moving car. */
+    private boolean onFogPlate(MotionEvent e) {
+        if (!s.fogShown) return false;
+        float k = Math.min(getWidth() / W, getHeight() / H);
+        float x = (e.getX() - (getWidth() - W * k) / 2) / k, y = (e.getY() - (getHeight() - H * k) / 2) / k;
+        return x >= colStart(6) - 8 && x <= colEnd(6) + 8 && y >= FOG_TOP - 16 && y <= FOG_BOTTOM + 16;
+    }
+
+    // ---- phone: each piece on a column edge (design/bluetooth_grid.png), bottoms on the clock's baseline y 120 ----
+    //   signal from column 8 | battery ends at column 8 | name from column 9, cut before the clock
+    //   name white = phone audio is the media source, haze = connected but another source;
+    //   no phone = nothing
+
+    private void drawPhone(Canvas c, float nameEnd) {
+        if (!Boolean.TRUE.equals(s.phone)) return;
+        if (s.phoneSignal != null) {                      // 5 bars, 8 wide, 8..40 tall
+            for (int i = 0; i < 5; i++) {
+                float bx = colStart(8) + i * 12, h = 8 * (i + 1);
+                fill.setColor(i < s.phoneSignal ? WHITE : DIM);
+                r.set(bx, 120 - h, bx + 8, 120);
+                c.drawRoundRect(r, 2, 2, fill);
+            }
+        }
+        if (s.phoneBattery != null) {                     // 56 × 28 shell + nub, 5 segments, bottom on 120
+            float x = colEnd(8);
+            stroke.setStrokeWidth(3);
+            stroke.setColor(WHITE);
+            r.set(x - 60 + 1.5f, 92 + 1.5f, x - 4 - 1.5f, 120 - 1.5f);
+            c.drawRoundRect(r, 5, 5, stroke);
+            fill.setColor(WHITE);
+            c.drawRect(x - 4, 100, x, 112, fill);
+            float segW = (44 - 4 * 2) / 5f;
+            for (int i = 0; i < s.phoneBattery; i++) {
+                float sx = x - 54 + i * (segW + 2);
+                c.drawRect(sx, 98, sx + segW, 114, fill);
+            }
+        }
+        if (s.phoneName != null) {
+            float room = nameEnd - colStart(9);
+            String name = s.phoneName;
+            if (label.measureText(name) > room) {
+                while (name.length() > 1 && label.measureText(name + "…") > room) name = name.substring(0, name.length() - 1);
+                name = name.trim() + "…";
+            }
+            label.setColor(Boolean.TRUE.equals(s.phoneAudio) ? WHITE : HAZE);
+            c.drawText(name, colStart(9), 120, label);
+            label.setColor(HAZE);
+        }
+    }
+
+
+    // ---- power bar: zero at column 4, sides scaled to the learned limits, no zero mark ----
+
+    private void drawBar(Canvas c) {
+        float left = MARGIN, right = W - MARGIN, zero = colStart(4), top = 344, bottom = 400, rad = 28;
+        fill.setColor(KERB);
+        c.drawRoundRect(left, top, right, bottom, rad, rad, fill);
+        fill.setColor(TICK);
+        float half = zero + (right - zero) / 2, halfRegen = zero - (zero - left) / 2;
+        c.drawRect(half - 1, top + 18, half + 1, bottom - 18, fill);
+        c.drawRect(halfRegen - 1, top + 18, halfRegen + 1, bottom - 18, fill);
+
+        // Glide toward the car's latest reading (10 Hz) at the display's frame rate: within ~90 % in 100 ms.
+        long now = System.nanoTime();
+        float dt = Math.min((now - lastFrame) / 1e9f, 0.1f);
+        lastFrame = now;
+        float target = s.barFraction;
+        glide += (target - glide) * (1f - (float) Math.exp(-dt / GLIDE_TAU));
+        if (Math.abs(target - glide) > 0.001f) postInvalidateOnAnimation();
+        else glide = target;
+
+        // Square-ended fill, clipped to the track: only the track's own ends are round.
+        float f = glide;
+        if (f == 0) return;
+        track.rewind();
+        track.addRoundRect(left, top, right, bottom, rad, rad, Path.Direction.CW);
+        level.rewind();
+        if (f > 0) level.addRect(zero, top, zero + f * (right - zero), bottom, Path.Direction.CW);
+        else level.addRect(zero + f * (zero - left), top, zero, bottom, Path.Direction.CW);
+        level.op(track, Path.Op.INTERSECT);   // not clipPath: that isn't antialiased on API 28 hardware
+        fill.setColor(f > 0 ? AMBER : BLUE);
+        c.drawPath(level, fill);
+    }
+
+    private final Path track = new Path(), level = new Path();
+    private static final float GLIDE_TAU = 0.04f;   // seconds
+    private float glide;                             // the bar as drawn, chasing s.barFraction
+    private long lastFrame = System.nanoTime();
+
+    // ---- drive row: regen and drive mode as words, Custom settings as 3-bar meters ----
+
+    private void drawDriveRow(Canvas c) {
+        num.setTextSize(80);
+        word(c, s.regen, colStart(1), 520);
+        word(c, s.drive, colStart(3), 520);
+        if (!"Custom".equals(s.drive) || s.customBars == null) return;
+        String[] labels = {"pwr", "str", "brk"};
+        float[] ends = {colEnd(8), colEnd(10), colEnd(12)};
+        for (int i = 0; i < 3; i++) {
+            float lw = label.measureText(labels[i]);
+            c.drawText(labels[i], ends[i] - lw, 520, label);
+            float barsRight = ends[i] - lw - 16;
+            for (int b = 0; b < 3; b++) {                     // heights 24 / 44 / 64, bottoms on 520
+                float x = barsRight - (3 - b) * 24 - (2 - b) * 8, h = 24 + b * 20;
+                fill.setColor(b < s.customBars[i] ? WHITE : DIM);
+                c.drawRoundRect(x, 520 - h, x + 24, 520, 6, 6, fill);
+            }
+        }
+    }
+
+    private void word(Canvas c, String w, float x, float baseline) {
+        num.setColor(w == null ? HAZE : WHITE);
+        c.drawText(w == null ? DASH : w, x, baseline, num);
+    }
+
+    // ---- climate row: six plates (lit when on), out / set / fan ----
+
+    private void drawClimate(Canvas c) {
+        Boolean[] on = {s.auto, s.ac, s.eco, s.recirc, s.front, s.rear};
+        for (int i = 0; i < 6; i++) {
+            float x0 = colStart(i + 1), x1 = colEnd(i + 1);
+            boolean lit = on[i] != null && on[i];
+            if (lit) plate(c, x0, 600, x1, 664, WHITE);
+            int ink = lit ? ASPHALT : DIM;
+            if (i == 0 || i == 2) {
+                num.setTextSize(32);
+                num.setColor(ink);
+                num.setTextAlign(Paint.Align.CENTER);
+                c.drawText(i == 0 ? "AUTO" : "ECO", x0 + COL / 2, 643, num);
+                num.setTextAlign(Paint.Align.LEFT);
+            } else {
+                icon(c, i, x0 + COL / 2, 632, ink);
+            }
+        }
+        valueUnit(c, s.out, 80, "out", colEnd(8), 664);
+        valueUnit(c, s.set, 80, "set", colEnd(10), 664);
+        valueUnit(c, s.fan, 80, "fan", colEnd(12), 664);
+    }
+
+    /** Snowflake, front screen, recirculation, rear screen; drawn in a 40 × 32 box scaled 1.2×. */
+    private void icon(Canvas c, int which, float cx, float cy, int ink) {
+        c.save();
+        c.translate(cx - 24, cy - 19.2f);
+        c.scale(1.2f, 1.2f);
+        stroke.setColor(ink);
+        stroke.setStrokeWidth(3);
+        Path p = new Path();
+        switch (which) {
+            case 1:                                           // A/C
+                p.moveTo(20, 3); p.lineTo(20, 29);
+                p.moveTo(9, 9.5f); p.lineTo(31, 22.5f);
+                p.moveTo(9, 22.5f); p.lineTo(31, 9.5f);
+                p.moveTo(16, 5); p.lineTo(20, 9); p.lineTo(24, 5);
+                p.moveTo(16, 27); p.lineTo(20, 23); p.lineTo(24, 27);
+                break;
+            case 3:                                           // recirculation: car with a turning arrow
+                p.moveTo(3, 27); p.lineTo(37, 27);
+                p.moveTo(5, 27); p.lineTo(5, 20); p.lineTo(11, 11); p.lineTo(29, 11); p.lineTo(35, 20); p.lineTo(35, 27);
+                p.addArc(new RectF(14, 16, 25, 27), 180, 250);
+                p.moveTo(14, 17); p.lineTo(14, 22); p.lineTo(19, 22);
+                break;
+            case 4:                                           // front demist
+                p.moveTo(4, 26); p.lineTo(8, 6); p.quadTo(20, 2, 32, 6); p.lineTo(36, 26); p.close();
+                waves(p);
+                break;
+            case 6:                                           // rear fog: lamp, beams, a wavy line across
+                p.moveTo(15, 6); p.lineTo(13, 6);
+                p.arcTo(new RectF(3, 6, 23, 26), 270, -180);
+                p.lineTo(15, 26); p.close();
+                p.moveTo(20, 10); p.lineTo(36, 10);
+                p.moveTo(20, 16); p.lineTo(36, 16);
+                p.moveTo(20, 22); p.lineTo(36, 22);
+                p.moveTo(28, 4); p.cubicTo(25, 8, 31, 12, 28, 16); p.cubicTo(25, 20, 31, 24, 28, 28);
+                break;
+            default:                                          // rear demist
+                p.addRoundRect(new RectF(4, 6, 36, 26), 3, 3, Path.Direction.CW);
+                waves(p);
+        }
+        c.drawPath(p, stroke);
+        c.restore();
+    }
+
+    private static void waves(Path p) {
+        for (float x : new float[]{14, 20, 26}) {
+            p.moveTo(x, 22);
+            p.cubicTo(x - 2, 19, x + 2, 17, x, 14);
+        }
+    }
+
+    // ---- shared helpers ----
+
+    /** "value unit" right-aligned to xEnd: the unit ends at xEnd, the value 12 px before it. */
+    private void valueUnit(Canvas c, String value, float size, String unit, float xEnd, float baseline) {
+        float uw = label.measureText(unit);
+        c.drawText(unit, xEnd - uw, baseline, label);
+        num.setTextSize(size);
+        num.setColor(value == null ? HAZE : WHITE);
+        num.setTextAlign(Paint.Align.RIGHT);
+        c.drawText(value == null ? DASH : value, xEnd - uw - 12, baseline, num);
+        num.setTextAlign(Paint.Align.LEFT);
+    }
+
+    private void plate(Canvas c, float l, float t, float rt, float b, int color) {
+        fill.setColor(color);
+        r.set(l, t, rt, b);
+        c.drawRoundRect(r, 12, 12, fill);
+    }
+}

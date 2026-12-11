@@ -1,0 +1,18 @@
+# Build output and local machine settings
+build/
+.gradle/
+app/build/
+overlay/build/
+local.properties
+*.iml
+.idea/
+
+# Signed artifacts (built locally by sign.sh / overlay/build.sh) and the downloaded AOSP test key
+*.apk
+*.idsig
+keys/
+
+# Personal drive logs
+logs/
+
+.DS_Store

@@ -1,0 +1,155 @@
+package local.mg4drive;
+
+/**
+ * Pure mappings from raw car values to what the screen shows. No Android imports, so LogicTest
+ * covers them on the desktop JVM. Value tables from SliDeeN/MG4Control and HVAC-Clima-MG4.
+ */
+final class Values {
+    private Values() { }
+
+    /**
+     * Out-of-range readings become null. No 82.3 / 511.5 "sentinels" here: those belong to MG4Control's
+     * energy counters, which we don't read, and 82.3 is a real SoC (it blanked the screen at 82.3 %).
+     */
+    static Float valid(Float f, float lo, float hi) {
+        if (f == null || f.isNaN() || f < lo || f > hi) return null;
+        return f;
+    }
+
+    /** Battery power in kW from pack voltage × current; positive = drawing, negative = regen/charging. */
+    static Float powerKw(Float volts, Float amps) {
+        Float v = valid(volts, 200, 500), a = valid(amps, -1000, 2276.75f);
+        return v == null || a == null ? null : v * a / 1000f;
+    }
+
+    static String gearName(Integer g) {
+        if (g == null) return null;
+        switch (g) {
+            case 4: return "P";
+            case 2: return "R";
+            case 1: return "N";
+            case 8: return "D";
+            default: return null;
+        }
+    }
+
+    /** SAIC's gear numbering (P1 R2 N3 D4, CarStateClient) → the AOSP VehicleGear flags used here. */
+    static Integer saicGear(Integer g) {
+        if (g == null) return null;
+        switch (g) {
+            case 1: return 4;
+            case 2: return 2;
+            case 3: return 1;
+            case 4: return 8;
+            default: return null;
+        }
+    }
+
+    /** Phone reconnect: every 15 s, for 3 minutes after start or after the phone dropped. */
+    static boolean reconnectDue(long now, long windowStart, long lastTry) {
+        return now - windowStart <= 180_000 && now - lastTry >= 15_000;
+    }
+
+    static boolean moving(Integer gear) {
+        return gear != null && (gear == 8 || gear == 2);
+    }
+
+    /** Drive mode property 0x2140a17c (A9: also getDrivingMode()). */
+    static String driveWord(Integer mode) {
+        if (mode == null) return null;
+        switch (mode) {
+            case 2: return "Eco";
+            case 3: return "Normal";
+            case 4: return "Sport";
+            case 6: return "Snow";
+            case 7: return "Custom";
+            default: return null;
+        }
+    }
+
+    /** Regen level 0x2140a191; one pedal 0x2140a193 == 1 wins (some firmwares never set level 6). */
+    static String regenWord(Integer level, Integer onePedal) {
+        if (onePedal != null && onePedal == 1) return "1PD";
+        if (level == null) return null;
+        switch (level) {
+            case 0: return "Low";
+            case 1: return "Medium";
+            case 2: return "High";
+            case 3: return "Adaptive";
+            case 5: return "Off";
+            case 6: return "1PD";
+            default: return null;
+        }
+    }
+
+    static final int POWER = 0, STEERING = 1, PEDAL = 2;
+
+    /**
+     * Custom-mode setting, raw A9 value → bar count 1..3 (Eco/Comfort, Normal, Sport), or 0 if unknown.
+     * The scales differ per setting: power 2/3/4, steering 1/2/3, pedal 1/0/2 (Normal is ZERO).
+     */
+    static int customBars(int setting, Integer raw) {
+        if (raw == null) return 0;
+        int pos;
+        switch (setting) {
+            case POWER: pos = raw - 2; break;
+            case STEERING: pos = raw - 1; break;
+            default: pos = raw == 1 ? 0 : raw == 0 ? 1 : raw == 2 ? 2 : -1;
+        }
+        return pos >= 0 && pos <= 2 ? pos + 1 : 0;
+    }
+
+    static String degrees(Float c) {
+        if (c == null) return null;
+        int d = Math.round(c);
+        return (d < 0 ? "−" + -d : String.valueOf(d)) + "°";   // typographic minus, as in the design
+    }
+
+    /** Set temperature: Off when climate is off; LO / HI at the car's 15.5 / 30.5 end stops. */
+    // ponytail: fixed LO/HI thresholds; some SWI69 builds use 17/33 (MG4 Clima calibrates). Add that if LO shows as "17°".
+    static String setTemp(Float raw, Boolean on) {
+        if (on == null) return null;
+        if (!on) return "Off";
+        if (raw == null || raw.isNaN() || raw <= 0) return null;
+        if (raw <= 15.51f) return "LO";
+        if (raw >= 30.49f) return "HI";
+        return Math.round(raw) + "°";
+    }
+
+    /** Fan: A in automatic (15, its own mode, AUTO button may be off; or 0 under AUTO), dash when climate is off. */
+    static String fan(Integer level, Boolean auto, Boolean on) {
+        if (on == null || level == null) return null;
+        if (!on) return "–";
+        if (level == 15 || (auto != null && auto) && level == 0) return "A";   // 15 = FAN_AUTO, as MG4 Clima reads it
+        return String.valueOf(level);
+    }
+
+    /**
+     * Adds pkg to Settings.Global "policy_control" immersive sections (Android 9 format
+     * "section=pkg,pkg:section=…"). immersive.full sets both bar filters when read and a later
+     * .status / .navigation section replaces that filter, so a new full section goes first and
+     * pkg joins every existing full / status / navigation section. Other apps' entries are kept.
+     */
+    static String withImmersive(String policy, String pkg) {
+        StringBuilder out = new StringBuilder();
+        boolean hasFull = false;
+        if (policy != null && !policy.trim().isEmpty()) {
+            for (String section : policy.split(":")) {
+                int eq = section.indexOf('=');
+                String name = (eq < 0 ? section : section.substring(0, eq)).trim();
+                String apps = eq < 0 ? "" : section.substring(eq + 1).trim();
+                if (name.equals("immersive.full") || name.equals("immersive.status") || name.equals("immersive.navigation")) {
+                    hasFull |= name.equals("immersive.full");
+                    boolean listed = false;
+                    for (String a : apps.split(",")) listed |= a.trim().equals(pkg);
+                    if (!listed) apps = apps.isEmpty() ? pkg : apps + "," + pkg;
+                    section = name + "=" + apps;
+                }
+                if (out.length() > 0) out.append(':');
+                out.append(section);
+            }
+        }
+        if (!hasFull) out.insert(0, out.length() > 0 ? "immersive.full=" + pkg + ":" : "immersive.full=" + pkg);
+        return out.toString();
+    }
+}

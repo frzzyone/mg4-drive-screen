@@ -1,0 +1,111 @@
+<!doctype html>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&family=Barlow+Semi+Condensed:wght@500;600&display=block" rel="stylesheet">
+<style>
+/* Grid: 1920×720, 8 px unit, 32 px margins, 12 × 140 px columns, 16 px gutters.
+   Rows: 296 readouts, 56 power bar, 128 reserved (regen / drive later), 128 climate (display); 16 px between. */
+:root{--asphalt:#1A1D21;--kerb:#262A30;--white:#F4F5F0;--haze:#8B939C;--blue:#2D6CDF;--amber:#F5A623;--flow:var(--amber);
+  --col:140px;--gut:16px}
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:720px;background:var(--asphalt);color:var(--white);font-family:Barlow,sans-serif;font-weight:500;
+  padding:32px;display:grid;grid-template-rows:296px 56px 128px 128px;row-gap:var(--gut);font-variant-numeric:tabular-nums;position:relative}
+.row{display:grid;grid-template-columns:repeat(12,var(--col));column-gap:var(--gut)}
+.num{font-family:"Barlow Semi Condensed";font-weight:600;line-height:.8;text-align:right}
+.unit{font-size:40px;color:var(--haze)}
+
+.info{align-items:end;white-space:nowrap}
+/* gear column = the power digits' height: 4 × 64 px from their top (y 64) to the shared baseline (y 320) */
+.gears{grid-column:1;align-self:end;margin-bottom:8px;display:grid;grid-template-rows:repeat(4,64px);font-family:"Barlow Semi Condensed";font-weight:600;font-size:56px}
+.gears span{display:flex;align-items:center;justify-content:center;border-radius:12px;color:#4F5660}
+.gears .on{background:var(--white);color:var(--asphalt)}
+.value{display:flex;align-items:baseline;gap:12px}
+/* number right-aligned to the end of column 5, unit starts at column 6: the gutter is the gap */
+.power{grid-column:2/7;color:var(--flow);display:grid;grid-template-columns:subgrid;align-items:baseline}
+.power .num{grid-column:1/5}
+.power .unit{grid-column:5}
+.power .num{font-size:360px;letter-spacing:-6px}
+.speed{grid-column:7/9}.soc{grid-column:9/11}.range{grid-column:11/13}
+.secondary{justify-content:flex-end}
+.secondary .num{font-size:112px;width:3ch}
+
+.bar{position:relative;background:var(--kerb);border-radius:28px}
+.bar .fill{position:absolute;top:0;bottom:0;background:var(--flow)}
+.bar .tick{position:absolute;top:18px;bottom:18px;width:2px;background:#3A4048}
+/* zero = left edge of column 4 (468 px into the bar); no mark */
+.bar .zero{position:absolute;left:calc(3*var(--col) + 2.5*var(--gut));top:-10px;bottom:-10px;width:6px;margin-left:-3px;background:var(--white);border-radius:3px}
+
+.controls button{border:0;border-radius:16px;background:var(--kerb);color:var(--white);font:500 40px Barlow}
+.controls button.sel{background:var(--white);color:var(--asphalt)}
+.controls button{grid-column:span 2}
+.controls .label{grid-column:1/3;display:flex;align-items:center;font-size:40px;color:var(--haze)}
+
+/* Row 4: climate, display only. Six status plates in columns 1-6 (gear-plate size), values on the readout columns. */
+.climate{align-items:end;white-space:nowrap;padding-bottom:24px}
+.climate i{height:64px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#4F5660;font:600 32px Barlow;font-style:normal}
+.climate i.on{background:var(--white);color:var(--asphalt)}
+.climate svg{width:48px;height:38px;stroke:currentColor;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.cval{grid-column:span 2;display:flex;align-items:baseline;justify-content:flex-end;gap:12px;margin-bottom:-8px}
+.cval .num{font-size:80px}
+
+.mode-plates{align-items:center}
+.mode-plates i{height:64px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#4F5660;font:600 32px Barlow;font-style:normal}
+.mode-plates i.on{background:var(--white);color:var(--asphalt)}
+.mode-words{align-items:center;white-space:nowrap}
+.mode-words .w{grid-column:span 3;display:flex;align-items:baseline;justify-content:flex-end;gap:12px}
+.mode-words .w .txt{font:600 80px "Barlow Semi Condensed";line-height:.8}
+.side{position:absolute;left:calc(32px + 5*(var(--col) + var(--gut)));top:64px;width:var(--col);display:grid;grid-template-rows:64px 64px;row-gap:16px}
+.side i{border-radius:12px;display:flex;align-items:center;justify-content:center;color:#4F5660;font:600 32px Barlow;font-style:normal}
+.side i.on{background:var(--white);color:var(--asphalt)}
+
+/* Row 3: drive state, display only. Drive mode (cols 1-2) and regen (cols 3-4) as words, baseline 520;
+   Custom settings as 3-bar meters on the readout columns, Custom mode only. */
+.word{grid-column:span 2;font:600 80px 'Barlow Semi Condensed';line-height:.8;white-space:nowrap;margin-bottom:-0px}
+.drive{align-items:end;padding-bottom:24px;white-space:nowrap}
+.drive i{height:64px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#4F5660;font:600 32px Barlow;font-style:normal}
+.drive i.on{background:var(--white);color:var(--asphalt)}
+.meter{grid-column:span 2;display:flex;align-items:flex-end;justify-content:flex-end;gap:16px;height:64px}
+.bars{display:flex;align-items:flex-end;gap:8px;height:64px}
+.bars b{width:24px;border-radius:6px;background:#4F5660}
+.bars b:nth-child(1){height:24px}.bars b:nth-child(2){height:44px}.bars b:nth-child(3){height:64px}
+.bars b.on{background:var(--white)}
+.meter .unit{line-height:1;margin-bottom:-6px}
+
+/* Clock: top right, right edge on column 12, digit top on y 64 (level with the power digits and P). Baseline y 120. */
+.clock{position:absolute;right:32px;top:calc(120px - 0.8*80px);font:600 80px 'Barlow Semi Condensed';line-height:.8;font-variant-numeric:tabular-nums}
+
+/* Bluetooth: phone status left of the clock, bottoms on the clock's baseline (y 120), haze / dim like the Custom meters */
+.status{position:absolute;right:32px;top:56px;height:64px;display:flex;align-items:flex-end;gap:48px}
+.status .clock{position:static}
+.bt{display:flex;align-items:flex-end;gap:24px;height:40px;color:var(--white)}
+.bt svg.glyph{width:28px;height:40px;stroke:currentColor;fill:none;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.sig{display:flex;align-items:flex-end;gap:4px;height:40px}
+.sig b{width:8px;border-radius:2px;background:#4F5660}
+.sig b:nth-child(1){height:8px}.sig b:nth-child(2){height:16px}.sig b:nth-child(3){height:24px}.sig b:nth-child(4){height:32px}.sig b:nth-child(5){height:40px}
+.sig b.on{background:var(--white)}
+.batt{display:flex;align-items:center;height:28px;margin-bottom:0}
+.batt .shell{width:56px;height:28px;border:3px solid var(--white);border-radius:6px;padding:3px;display:flex;gap:2px}
+.batt .shell b{flex:1;border-radius:1px;background:transparent}
+.batt .shell b.on{background:var(--white)}
+.batt .nub{width:4px;height:12px;background:var(--white);border-radius:0 2px 2px 0}
+.name{font:500 40px Barlow;line-height:.8;color:var(--white)}
+.off{color:#4F5660}
+</style>
+
+<div class="bt" style="position:absolute;top:80px;left:1236px"><svg class="glyph" viewBox="0 0 28 40"><path d="M5 11l18 18-9 8V3l9 8L5 29"/></svg></div>
+<div class="bt" style="position:absolute;top:80px;left:1280px"><span class="sig"><b class="on"></b><b class="on"></b><b class="on"></b><b class="on"></b><b></b></span></div>
+<div class="bt" style="position:absolute;top:80px;left:1360px"><span class="batt"><span class="shell"><b class="on"></b><b class="on"></b><b class="on"></b><b></b><b></b></span><span class="nub"></span></span></div>
+<div class="bt" style="position:absolute;top:80px;left:1436px;width:214px;overflow:visible"><span class="name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;line-height:1;padding-bottom:10px;position:relative;top:13px">frzzy-ipa</span></div>
+<div class="clock">11:07</div>
+<section class="row info">
+  <div class="gears"><span>P</span><span>R</span><span>N</span><span class="on">D</span></div>
+  <div class="value power"><span class="num">88</span><span class="unit">kW</span></div>
+  <div class="value secondary speed"><span class="num">104</span><span class="unit">km/h</span></div>
+  <div class="value secondary soc"><span class="num">64</span><span class="unit">%</span></div>
+  <div class="value secondary range"><span class="num">286</span><span class="unit">km</span></div>
+</section>
+
+<div class="bar"><i class="tick" style="left:234px"></i><i class="tick" style="left:1162px"></i><div class="fill" style="left:468px;width:814px;border-radius:0"></div></div>
+
+<div class="row drive"><span class="word">Low</span><span class="word">Sport</span><span style="grid-column:5/7"></span></div>
+<div class="row climate"><i class="on">AUTO</i><i class="on"><svg viewBox="0 0 40 32"><path d="M20 3v26M9 9.5l22 13M9 22.5l22-13M16 5l4 4 4-4M16 27l4-4 4 4"/></svg></i><i>ECO</i><i><svg viewBox="0 0 40 32"><path d="M3 27h34M5 27v-7l6-9h18l6 9v7"/><path d="M14 22a6 6 0 1 1 9 4.5"/><path d="M14 17v5h5"/></svg></i><i><svg viewBox="0 0 40 32"><path d="M4 26 L8 6 Q20 2 32 6 L36 26 Z"/><path d="M14 22c-2-3 2-5 0-8m6 8c-2-3 2-5 0-8m6 8c-2-3 2-5 0-8"/></svg></i><i><svg viewBox="0 0 40 32"><rect x="4" y="6" width="32" height="20" rx="3"/><path d="M14 22c-2-3 2-5 0-8m6 8c-2-3 2-5 0-8m6 8c-2-3 2-5 0-8"/></svg></i><div class="cval"><span class="num">31°</span><span class="unit">out</span></div><div class="cval"><span class="num">21°</span><span class="unit">set</span></div><div class="cval"><span class="num">A</span><span class="unit">fan</span></div></div>
+

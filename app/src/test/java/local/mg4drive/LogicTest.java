@@ -1,0 +1,109 @@
+package local.mg4drive;
+
+import static org.junit.Assert.*;
+
+import org.junit.Test;
+
+public class LogicTest {
+    @Test public void outOfRangeBecomesUnreadable() {
+        assertEquals(82.3f, Values.valid(82.3f, 0, 100), 0);       // a real SoC, not a "no value" code
+        assertEquals(32.92f, Values.powerKw(400f, 82.3f), 1e-3);  // and 82.3 A is a real current
+        assertNull(Values.valid(102.3f, 0, 100));
+        assertNull(Values.valid(null, 0, 100));
+        assertEquals(64.5f, Values.valid(64.5f, 0, 100), 0);
+    }
+
+    @Test public void powerIsVoltsTimesAmps() {
+        assertEquals(40f, Values.powerKw(400f, 100f), 1e-3);     // drawing
+        assertEquals(-20f, Values.powerKw(400f, -50f), 1e-3);    // regen
+        assertNull(Values.powerKw(82.3f, 10f));                  // out-of-range voltage
+        assertNull(Values.powerKw(400f, null));
+    }
+
+    @Test public void words() {
+        assertEquals("D", Values.gearName(8));
+        assertEquals("P", Values.gearName(4));
+        assertNull(Values.gearName(0));
+        assertEquals("P", Values.gearName(Values.saicGear(1)));    // SAIC numbering: P1 R2 N3 D4
+        assertEquals("R", Values.gearName(Values.saicGear(2)));
+        assertEquals("N", Values.gearName(Values.saicGear(3)));
+        assertEquals("D", Values.gearName(Values.saicGear(4)));
+        assertNull(Values.saicGear(0));
+        assertEquals("Custom", Values.driveWord(7));
+        assertNull(Values.driveWord(9));
+        assertEquals("Adaptive", Values.regenWord(3, 0));
+        assertEquals("1PD", Values.regenWord(1, 1));             // one-pedal property wins
+        assertEquals("1PD", Values.regenWord(6, null));
+    }
+
+    @Test public void customScalesDifferPerSetting() {
+        assertEquals(3, Values.customBars(Values.POWER, 4));     // power Sport = 4
+        assertEquals(1, Values.customBars(Values.POWER, 2));     // power Eco = 2
+        assertEquals(3, Values.customBars(Values.STEERING, 3));
+        assertEquals(1, Values.customBars(Values.PEDAL, 1));     // pedal Comfort = 1
+        assertEquals(2, Values.customBars(Values.PEDAL, 0));     // pedal Normal = 0 (the trap)
+        assertEquals(3, Values.customBars(Values.PEDAL, 2));
+        assertEquals(0, Values.customBars(Values.POWER, 1));     // out of scale
+        assertEquals(0, Values.customBars(Values.PEDAL, null));
+    }
+
+    @Test public void climateTexts() {
+        assertEquals("Off", Values.setTemp(21f, false));
+        assertEquals("LO", Values.setTemp(15.5f, true));
+        assertEquals("HI", Values.setTemp(30.5f, true));
+        assertEquals("21°", Values.setTemp(21f, true));
+        assertNull(Values.setTemp(21f, null));
+        assertEquals("A", Values.fan(0, true, true));
+        assertEquals("A", Values.fan(15, false, true));   // fan auto with the AUTO button off (seen on SWI131)
+        assertEquals("3", Values.fan(3, true, true));
+        assertEquals("–", Values.fan(3, false, false));
+        assertEquals("−8°", Values.degrees(-8.2f));
+        assertEquals("31°", Values.degrees(30.6f));
+    }
+
+    @Test public void barLearnsOnlySustainedPeaksWhileMoving() {
+        PowerScale p = new PowerScale(0, 0);
+        assertEquals(PowerScale.START_REGEN, p.maxRegen, 0);
+        assertEquals(PowerScale.START_DRAW, p.maxDraw, 0);
+        int n = PowerScale.SUSTAIN;
+        // a short spike doesn't count
+        for (int i = 0; i < n; i++) assertFalse(p.add(i == 1 ? 300f : 30f, 80f, 8));
+        assertEquals(160, p.maxDraw, 0);
+        // one second above the limit does
+        boolean grew = false;
+        for (int i = 0; i < n; i++) grew |= p.add(i == 0 ? 170f : 180f, 80f, 8);
+        assertTrue(grew);
+        assertEquals(170, p.maxDraw, 0);   // the weakest reading of that second
+        // DC charging in Park never teaches regen
+        for (int i = 0; i < 2 * n; i++) assertFalse(p.add(-150f, 0f, 4));
+        assertEquals(PowerScale.START_REGEN, p.maxRegen, 0);
+        // real regen while driving does
+        for (int i = 0; i < n; i++) p.add(i == 0 ? -85f : -95f, 60f, 8);
+        assertEquals(85, p.maxRegen, 0);
+        // absurd readings are ignored
+        for (int i = 0; i < n; i++) p.add(900f, 80f, 8);
+        assertEquals(170, p.maxDraw, 0);
+        // fraction: full at the limit, clamped beyond
+        assertEquals(0.5f, p.fraction(85f), 1e-6);
+        assertEquals(-1f, p.fraction(-120f), 1e-6);
+        assertEquals(0f, p.fraction(null), 0);
+    }
+
+    @Test public void immersivePolicyOnlyAddsUs() {
+        String me = "local.mg4drive";
+        assertEquals("immersive.full=local.mg4drive", Values.withImmersive(null, me));
+        assertEquals("immersive.full=app.mg4dash,local.mg4drive", Values.withImmersive("immersive.full=app.mg4dash", me));
+        assertEquals("immersive.full=local.mg4drive:immersive.navigation=com.waze,local.mg4drive",
+                Values.withImmersive("immersive.navigation=com.waze", me));
+        String done = "immersive.full=local.mg4drive:immersive.status=x,local.mg4drive";
+        assertEquals(done, Values.withImmersive(done, me));
+        assertEquals("immersive.full=local.mg4drive:immersive.preconfirms=", Values.withImmersive("immersive.preconfirms=", me));
+    }
+
+    @Test public void phoneReconnectEvery15sFor3Minutes() {
+        assertTrue(Values.reconnectDue(0, 0, -100_000));          // at start
+        assertFalse(Values.reconnectDue(10_000, 0, 0));           // too soon after a try
+        assertTrue(Values.reconnectDue(15_000, 0, 0));
+        assertFalse(Values.reconnectDue(181_000, 0, 165_000));    // window closed
+    }
+}

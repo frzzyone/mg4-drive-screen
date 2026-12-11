@@ -1,0 +1,50 @@
+package local.mg4drive;
+
+/**
+ * Fake states matching the design mockups, for checking the layout without a car:
+ * adb shell am start -n local.mg4drive/.MainActivity --es demo cycle   (or driving / regen / parked / longest)
+ */
+final class Demo {
+    private Demo() { }
+
+    static MainActivity.State state(String which, int tick) {
+        String[] all = {"driving", "regen", "parked", "longest"};
+        if ("cycle".equals(which)) which = all[(tick / (3 * MainActivity.HZ)) % all.length];   // 3 s each
+        MainActivity.State s = new MainActivity.State();
+        PowerScale scale = new PowerScale(60, 150);
+        switch (which) {
+            case "regen":
+                s.kw = -26f; s.speed = 54f; s.gear = 8; s.soc = 62f; s.range = 271;
+                s.regen = "1PD"; s.drive = "Custom"; s.customBars = new int[]{3, 3, 1};
+                s.auto = true; s.ac = false; s.eco = false; s.recirc = false; s.front = false; s.rear = false;
+                s.out = "12°"; s.set = "20°"; s.fan = "3";
+                break;
+            case "parked":
+                s.kw = 0f; s.speed = 0f; s.gear = 4; s.soc = 71f; s.range = 318;
+                s.regen = "Adaptive"; s.drive = "Normal";
+                s.auto = false; s.ac = false; s.eco = false; s.recirc = false; s.front = false; s.rear = false;
+                s.out = "18°"; s.set = "Off"; s.fan = "–";
+                break;
+            case "longest":
+                s.kw = 150f; s.speed = 200f; s.gear = 8; s.soc = 100f; s.range = 999;
+                s.regen = "Adaptive"; s.drive = "Normal";
+                s.auto = true; s.ac = true; s.eco = true; s.recirc = true; s.front = true; s.rear = true;
+                s.out = "−40°"; s.set = "LO"; s.fan = "12";
+                break;
+            default:   // driving
+                s.kw = 88f; s.speed = 104f; s.gear = 8; s.soc = 64f; s.range = 286;
+                s.regen = "Low"; s.drive = "Sport";
+                s.auto = true; s.ac = true; s.eco = false; s.recirc = false; s.front = false; s.rear = false;
+                s.out = "31°"; s.set = "21°"; s.fan = "A";
+        }
+        s.phone = !"parked".equals(which);
+        s.phoneName = "longest".equals(which) ? "A very long phone name that must be cut short" : "Phone";
+        s.phoneSignal = 4;
+        s.phoneBattery = 3;
+        s.phoneAudio = "driving".equals(which);
+        s.fogShown = !"parked".equals(which);
+        s.fog = "longest".equals(which);
+        s.barFraction = scale.fraction(s.kw);
+        return s;
+    }
+}
