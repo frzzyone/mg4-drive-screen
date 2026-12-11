@@ -188,7 +188,18 @@ final class CarAdapter {
         return write(code, null);
     }
 
-    /** Set temperature in °C (Values.TEMP_LO 17 = LO, TEMP_HI 33 = HI on this car). */
+    /** The set temperature alone (TempStepper's confirmations); null if the climate doesn't answer. */
+    Float readSetTemp() {
+        try {
+            IBinder b = hvac();
+            return b == null ? null : callFloat(b, HVAC, GET_TEMP);
+        } catch (Exception e) {
+            hvac = null;
+            return null;
+        }
+    }
+
+    /** Set temperature in °C (Values.TEMP_LO 17 = LO, TEMP_HI 33 = HI on this car). Use TempStepper: no jumps. */
     boolean setTemp(float celsius) {
         return write(SET_TEMP, p -> p.writeFloat(celsius));
     }

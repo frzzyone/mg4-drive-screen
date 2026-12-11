@@ -20,8 +20,8 @@ Every touchable control gives feedback: the pressed plate flashes briefly, with 
 
 **Slides on the driving screen** (a card shows the value while you slide):
 
-- Two fingers up / down: set temperature ±1° (18–32, LO / HI).
-- Two fingers left / right: fan ±1 (1–11).
+- Two fingers left / right: set temperature ±1° (18–32, LO / HI).
+- Two fingers up / down: fan ±1 (1–11).
 - One finger left / right: media volume (0–32).
 
 Everything refreshes 10 times a second (the rate the car updates speed and battery current).

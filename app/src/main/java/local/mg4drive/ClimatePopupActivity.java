@@ -26,6 +26,7 @@ public class ClimatePopupActivity extends Activity {
     private HandlerThread thread;
     private Handler bg;
     private CarAdapter adapter;
+    private TempStepper temps;
     private ClimatePopupView view;
     private volatile CarAdapter.Climate climate = new CarAdapter.Climate();
     private long lastInput;                    // main thread
@@ -62,6 +63,7 @@ public class ClimatePopupActivity extends Activity {
         bg = new Handler(thread.getLooper());
         adapter = new CarAdapter(this);
         adapter.bind();
+        temps = new TempStepper(adapter);
         lastInput = SystemClock.uptimeMillis();
     }
 
@@ -94,6 +96,7 @@ public class ClimatePopupActivity extends Activity {
     @Override protected void onDestroy() {
         bg.removeCallbacksAndMessages(null);
         thread.quitSafely();
+        temps.quit();
         adapter.unbind();
         super.onDestroy();
     }
@@ -158,8 +161,9 @@ public class ClimatePopupActivity extends Activity {
             CarAdapter.Climate c = climate;
             switch (a) {
                 case TEMP_UP: case TEMP_DOWN: {
-                    Float t = Values.nextTemp(c.set, a == Action.TEMP_UP);
-                    if (t != null && adapter.setTemp(t)) c.set = t;   // quick presses build on each other
+                    Float from = temps.target() != null ? temps.target() : c.set;   // quick presses build on each other
+                    Float t = Values.nextTemp(from, a == Action.TEMP_UP);
+                    if (t != null) { temps.to(t); c.set = t; }
                     break;
                 }
                 case FAN_UP: case FAN_DOWN: {

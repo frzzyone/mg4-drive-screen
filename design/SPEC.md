@@ -77,8 +77,12 @@ list entry "Climate"; ★ again, a tap outside the card or
   the plate flashes for 180 ms (unlit → #4A525C, lit white → #C9CCC4) with the system click (only if touch sounds are on).
 
 ## Slides on the driving screen (2026-12-11, v3.8)
-- Two fingers ▲▼: set temperature ±1° per 100 design px; two fingers ◀▶: fan ±1 per 100 px; one finger ◀▶: media
+- Two fingers ◀▶: set temperature ±1° per 80 design px; two fingers ▲▼: fan ±1 per 40 px (the screen is short:
+  the longer range takes the wide axis); one finger ◀▶: media
   volume ±1 per 40 px (SAIC audio helper, queryClient 10: get max 5, get 6, set 7(type 0, level, 0); 0–32 here).
   The finger count and the first 24 px of movement decide; a slide cancels tap / double-tap / long-press.
-- Feedback card, columns 5–8, y 176–544: label, gesture hint, value (160 px), segmented bar; dims the screen lightly;
+- Feedback card, columns 5–8, y 228–492 (centred): title top left (Temperature / Fan / Volume), value (160 px) with
+  its unit top right, digit tops on the title's line; segmented bar along the bottom; dims the screen lightly;
   fades 1 s after the last change. The demo shows it but never writes.
+- Temperature writes go through TempStepper: one degree at a time, each step confirmed by the car (≤ 600 ms) before
+  the next; the SWI69-family climate ignores jumps (25 → 17 stays 25). LO reads back as 17.0 here (confirmed).

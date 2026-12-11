@@ -145,6 +145,7 @@ public class MainActivity extends Activity {
         bg = new Handler(thread.getLooper());
         adapter = new CarAdapter(this);
         adapter.bind();
+        temps = new TempStepper(adapter);
         car.connect(this, () -> Logbook.i("android.car ready"));   // polling doesn't wait for it
         phone.connect(this);
         if (getIntent().getBooleanExtra("measure", false)) bg.postDelayed(this::measureRates, 3000);
@@ -174,6 +175,7 @@ public class MainActivity extends Activity {
         bg.removeCallbacksAndMessages(null);
         thread.quitSafely();
         adapter.unbind();
+        temps.quit();
         phone.disconnect();
         car.disconnect();
         super.onDestroy();
@@ -242,6 +244,7 @@ public class MainActivity extends Activity {
 
     // ---- driving-screen slides (background thread): targets kept during a slide, so quick steps add up ----
     private Float tempTarget;
+    private TempStepper temps;                             // created with the adapter
     private Integer fanTarget;
     private int[] volume;                                  // {level, max}
 
@@ -260,20 +263,19 @@ public class MainActivity extends Activity {
                     Float t = Values.nextTemp(tempTarget, steps > 0);
                     if (t != null) tempTarget = t;
                 }
-                if (write && steps != 0 && tempTarget != null) adapter.setTemp(tempTarget);
+                if (write && steps != 0 && tempTarget != null) temps.to(tempTarget);   // one degree at a time
                 String set = tempTarget == null ? "–" : Values.isLo(tempTarget) ? "LO" : Values.isHi(tempTarget) ? "HI"
                         : String.valueOf(Math.round(tempTarget));
                 int span = Values.TEMP_MAX - Values.TEMP_MIN + 1;   // 18..32: 15 segments, none at LO, all at HI
                 int lit = tempTarget == null ? 0 : Math.max(0, Math.min(span, Math.round(tempTarget) - Values.TEMP_MIN + 1));
-                boolean number = tempTarget != null && !Values.isLo(tempTarget) && !Values.isHi(tempTarget);
-                ui.post(() -> screen.hud(kind, set, number ? "°C" : "", lit, span));
+                ui.post(() -> screen.hud(kind, set, "°C", lit, span));
                 break;
             case FAN:
                 for (int i = 0; i < Math.abs(steps); i++) fanTarget = Values.nextFan(fanTarget, fanTarget == null, steps > 0);
                 if (write && steps != 0 && fanTarget != null) adapter.setFan(fanTarget);
                 String f = fanTarget == null ? "A" : String.valueOf(fanTarget);
                 int fl = fanTarget == null ? 0 : fanTarget;
-                ui.post(() -> screen.hud(kind, f, "", fl, Values.FAN_MAX));
+                ui.post(() -> screen.hud(kind, f, "fan", fl, Values.FAN_MAX));
                 break;
             default: {                                     // VOLUME
                 int[] v = volume;

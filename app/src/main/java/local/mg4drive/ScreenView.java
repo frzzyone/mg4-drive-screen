@@ -157,9 +157,10 @@ final class ScreenView extends View {
         drawFog(c);
     }
 
-    // ---- slides: two fingers ▲▼ temperature, two fingers ◀▶ fan, one finger ◀▶ volume (design px per step) ----
+    // ---- slides: two fingers ◀▶ temperature, two fingers ▲▼ fan, one finger ◀▶ volume (design px per step) ----
+    // The longer range takes the wide axis: the screen is 1920 wide but only 720 tall.
     enum Slide { TEMP, FAN, VOLUME }
-    static final float SLIDE_START = 24, STEP_CLIMATE = 100, STEP_VOLUME = 40;
+    static final float SLIDE_START = 24, STEP_TEMP = 80, STEP_FAN = 40, STEP_VOLUME = 40;
     /** (kind, steps): steps 0 = the slide just began; otherwise +/- steps since the last call. */
     java.util.function.BiConsumer<Slide, Integer> onSlide = (k, n) -> { };
     private Slide sliding;
@@ -187,7 +188,7 @@ final class ScreenView extends View {
                     if (Math.abs(dx) < SLIDE_START && Math.abs(dy) < SLIDE_START) return false;
                     slideDecided = true;
                     boolean horizontal = Math.abs(dx) > Math.abs(dy);
-                    sliding = slideFingers >= 2 ? (horizontal ? Slide.FAN : Slide.TEMP) : (horizontal ? Slide.VOLUME : null);
+                    sliding = slideFingers >= 2 ? (horizontal ? Slide.TEMP : Slide.FAN) : (horizontal ? Slide.VOLUME : null);
                     if (sliding == null) return false;     // one finger up/down: nothing
                     MotionEvent cancel = MotionEvent.obtain(e);
                     cancel.setAction(MotionEvent.ACTION_CANCEL);
@@ -197,8 +198,8 @@ final class ScreenView extends View {
                     onSlide.accept(sliding, 0);
                 }
                 if (sliding == null) return false;
-                float d = sliding == Slide.TEMP ? -dy : dx;   // up = warmer, right = more
-                int steps = (int) (d / (sliding == Slide.VOLUME ? STEP_VOLUME : STEP_CLIMATE));
+                float d = sliding == Slide.FAN ? -dy : dx;     // right = warmer / louder, up = more fan
+                int steps = (int) (d / (sliding == Slide.TEMP ? STEP_TEMP : sliding == Slide.FAN ? STEP_FAN : STEP_VOLUME));
                 if (steps != slideSteps) { onSlide.accept(sliding, steps - slideSteps); slideSteps = steps; }
                 return true;
             }
@@ -212,14 +213,14 @@ final class ScreenView extends View {
         }
     }
 
-    // ---- slide feedback card: columns 5-8, fades 1 s after the last change ----
-    private String hudLabel, hudHint, hudValue, hudUnit;
+    // ---- slide feedback card: columns 5-8, centred; title top left, value top right, bar below; fades 1 s after ----
+    static final float HUD_T = 228, HUD_B = 492;          // card; content inset 32 px
+    private String hudLabel, hudValue, hudUnit;
     private int hudLit, hudCount;
     private long hudAt = -10_000;
 
     void hud(Slide kind, String value, String unit, int lit, int count) {
         hudLabel = kind == Slide.TEMP ? "Temperature" : kind == Slide.FAN ? "Fan" : "Volume";
-        hudHint = kind == Slide.VOLUME ? "one finger ◀▶" : kind == Slide.FAN ? "two fingers ◀▶" : "two fingers ▲▼";
         hudValue = value;
         hudUnit = unit;
         hudLit = lit;
@@ -230,34 +231,34 @@ final class ScreenView extends View {
 
     private void drawHud(Canvas c) {
         long t = android.os.SystemClock.uptimeMillis() - hudAt;
-        if (hudLabel == null || t > 1250) return;
+        if (hudValue == null || t > 1250) return;
         postInvalidateOnAnimation();
         int a = t < 1000 ? 255 : (int) (255 * (1250 - t) / 250f);   // fade over the last 250 ms
         int save = c.saveLayerAlpha(0, 0, W, H, a);
         fill.setColor(0x731A1D21);
         c.drawRect(0, 0, W, H, fill);
-        float l = colStart(5) - 32, rt = colEnd(8) + 32;
+        float l = colStart(5) - 32, rt = colEnd(8) + 32, top = HUD_T + 32;
         fill.setColor(ASPHALT);
-        r.set(l, 176, rt, 544);
+        r.set(l, HUD_T, rt, HUD_B);
         c.drawRoundRect(r, 28, 28, fill);
         stroke.setColor(TICK);
         stroke.setStrokeWidth(2);
         c.drawRoundRect(r, 28, 28, stroke);
-        c.drawText(hudLabel, colStart(5), 240, label);
+        float baseline = top + 0.8f * 160;                  // the value's digit top on the card's top inset
+        c.drawText(hudLabel, colStart(5), top + 32, label); // title: its top on the same line
         label.setTextAlign(Paint.Align.RIGHT);
-        c.drawText(hudHint, colEnd(8), 240, label);
-        float uw = label.measureText(hudUnit);
-        c.drawText(hudUnit, colEnd(8), 424, label);
+        float uw = hudUnit.isEmpty() ? 0 : label.measureText(hudUnit);
+        c.drawText(hudUnit, colEnd(8), baseline, label);
         label.setTextAlign(Paint.Align.LEFT);
         num.setTextSize(160);
         num.setColor(WHITE);
         num.setTextAlign(Paint.Align.RIGHT);
-        c.drawText(hudValue, colEnd(8) - (uw > 0 ? uw + 12 : 0), 424, num);
+        c.drawText(hudValue, colEnd(8) - (uw > 0 ? uw + 12 : 0), baseline, num);
         num.setTextAlign(Paint.Align.LEFT);
-        float x0 = colStart(5), w = (colEnd(8) - x0 - (hudCount - 1) * 6) / hudCount;
+        float x0 = colStart(5), w = (colEnd(8) - x0 - (hudCount - 1) * 6) / hudCount, by = HUD_B - 32 - 24;
         for (int i = 0; i < hudCount; i++) {
             fill.setColor(i < hudLit ? WHITE : TICK);
-            r.set(x0 + i * (w + 6), 472, x0 + i * (w + 6) + w, 496);
+            r.set(x0 + i * (w + 6), by, x0 + i * (w + 6) + w, by + 24);
             c.drawRoundRect(r, 4, 4, fill);
         }
         c.restoreToCount(save);
