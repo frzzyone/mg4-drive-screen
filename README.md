@@ -85,6 +85,11 @@ Property ids, SAIC service codes and value tables come from the MG4 community's 
 
 Barlow and Barlow Semi Condensed © The Barlow Project Authors, under the SIL Open Font License 1.1 ([OFL.txt](OFL.txt)).
 
+## License
+
+Public domain ([The Unlicense](LICENSE)): do whatever you like with it. The bundled fonts keep their own
+license (OFL, above).
+
 ## Disclaimer
 
 Personal project, not affiliated with MG or SAIC. Installing system-signed apps and overlays on your car is at
