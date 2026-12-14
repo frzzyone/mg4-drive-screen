@@ -118,5 +118,7 @@ a status panel on cols 8–12 (y 32–544, rows 56 px apart: label haze 26 px on
 something to act on: the `adb connect` line, a fog switch pending the next restart), and one row of six 64 px plates
 on the climate row's line (y 600–664), two columns each: Wi-Fi, Wi-Fi settings, ADB, Files (the Files
 app on Downloads), Fog overlay, Restart head unit (first tap: amber "Tap again" for 3 s). The car's Home button
-leaves the app. White plate = on. Nothing under the panel takes taps.
+leaves the app. White plate = on. Nothing under the panel takes taps. Status rows that act flash a lighter plate (0xFF3A4048, 200 ms) when tapped: Wi-Fi, ADB, Fog overlay as their
+buttons; Phone makes the phone the media source; Power resets the power bar (amber "Tap again to reset to 160 / 80 kW",
+confirmed as Restart).
 

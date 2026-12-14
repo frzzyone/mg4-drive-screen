@@ -30,11 +30,28 @@ final class ScreenView extends View {
     private volatile boolean showLog;   // three taps on the gears toggle the service panel (log + status + buttons)
     // Service panel (design/service_panel5*_grid.png): status rows {label, value, "amber"?}, lit buttons, restart arming.
     static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Wi-Fi settings", "ADB", "Files", "Fog overlay", "Restart head unit"};
-    static final int RESTART = 5;
+    static final int RESTART = 5, RESET_POWER = 6, PHONE_SOURCE = 7;   // 6, 7: only from the status rows below
+
+    /** Status rows that act when tapped: label → the same action as its button, or its own (Power, Phone). */
+    static int rowAction(String label) {
+        switch (label) {
+            case "Wi-Fi": return 0;
+            case "ADB": return 2;
+            case "Fog overlay": return 4;
+            case "Power": return RESET_POWER;
+            case "Phone": return PHONE_SOURCE;
+            default: return -1;
+        }
+    }
     static final long ARM_MS = 3000;
     private String[][] serviceRows = new String[0][];
     private boolean[] serviceLit = new boolean[SERVICE_BUTTONS.length];
     private long armedUntil, armedAt;
+    private int armed = -1;
+    private int rowPressed = -1;
+    private long rowPressedAt;
+    private static final long FLASH_MS = 200;
+    private static final int PRESSED = 0xFF3A4048;     // a tapped status row, over the panel (0xFF22262B)                     // RESTART or RESET_POWER while waiting for "Tap again"
     java.util.function.IntConsumer onService = i -> { };
     private int gearTaps;
     private long gearTapAt;
@@ -154,20 +171,27 @@ final class ScreenView extends View {
         fill.setColor(0xFF22262B);
         r.set(colStart(8) - GUT, 32, colEnd(12), 544);
         c.drawRoundRect(r, 12, 12, fill);
+        boolean armedNow = android.os.SystemClock.uptimeMillis() < armedUntil;
         String[][] rows = serviceRows;
         num.setTextSize(32);
         for (int i = 0; i < rows.length; i++) {
             float base = 76 + i * 56;
+            if (i == rowPressed && android.os.SystemClock.uptimeMillis() - rowPressedAt < FLASH_MS) {
+                plate(c, colStart(8) - GUT / 2, 32 + i * 56 + 4, colEnd(12) - GUT / 2, 32 + (i + 1) * 56 + 4, PRESSED);
+            }
             label.setColor(HAZE);
             c.drawText(rows[i][0], colStart(8), base, label);
-            num.setColor(rows[i].length > 2 ? AMBER : WHITE);
-            c.drawText(fit(rows[i][1], num, colEnd(12) - colStart(9)), colStart(9), base, num);
+            boolean ask = armedNow && armed == RESET_POWER && "Power".equals(rows[i][0]);
+            num.setColor(ask || rows[i].length > 2 ? AMBER : WHITE);
+            String value = ask ? "Tap again to reset to " + Math.round(PowerScale.START_DRAW) + " / "
+                    + Math.round(PowerScale.START_REGEN) + " kW" : rows[i][1];
+            c.drawText(fit(value, num, colEnd(12) - colStart(9)), colStart(9), base, num);
         }
         // Buttons: one 64 px row on the climate row's line (y 600-664), two columns each; white = on.
-        boolean armed = android.os.SystemClock.uptimeMillis() < armedUntil;
+
         num.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
-            boolean lit = serviceLit[i], amber = i == RESTART && armed;
+            boolean lit = serviceLit[i], amber = i == RESTART && armedNow && armed == RESTART;
             plate(c, colStart(1 + 2 * i), 600, colEnd(2 + 2 * i), 664, amber ? AMBER : lit ? WHITE : KERB);
             num.setColor(amber || lit ? ASPHALT : WHITE);
             c.drawText(amber ? "Tap again" : SERVICE_BUTTONS[i], (colStart(1 + 2 * i) + colEnd(2 + 2 * i)) / 2, 643, num);
@@ -196,7 +220,20 @@ final class ScreenView extends View {
 
     private int serviceButton(MotionEvent e) {
         float[] p = design(e);
+        int row = statusRowAt(p[0], p[1]);
+        if (row >= 0 && row < serviceRows.length && rowAction(serviceRows[row][0]) >= 0) {
+            rowPressed = row;                             // press feedback, as the buttons' plates
+            rowPressedAt = android.os.SystemClock.uptimeMillis();
+            postInvalidateDelayed(FLASH_MS + 20);
+            return rowAction(serviceRows[row][0]);
+        }
         return serviceButtonAt(p[0], p[1]);
+    }
+
+    /** The status panel row (0..) at design point (x, y), or -1: rows 56 px apart, baselines from 76. */
+    static int statusRowAt(float x, float y) {
+        if (x < colStart(8) - GUT || x > colEnd(12) || y < 32 || y > 544) return -1;
+        return (int) ((y - 32) / 56);
     }
 
     /** Which service button design point (x, y) is on, or -1 (a little slack, as the fog plate). */
@@ -215,18 +252,20 @@ final class ScreenView extends View {
         return armedAt > 0 && now - armedAt >= CONFIRM_MIN_MS && now - armedAt < ARM_MS;
     }
 
-    /** Restart needs a second tap within ARM_MS ("Tap again"); the rest act at once. */
+    /** Restart and the power bar reset need a second tap within ARM_MS ("Tap again"); the rest act at once. */
     private void pressService(int i) {
         playSoundEffect(android.view.SoundEffectConstants.CLICK);
         long now = android.os.SystemClock.uptimeMillis();
-        if (i == RESTART && !confirms(now, armedAt)) {
-            if (armedAt > 0 && now - armedAt < CONFIRM_MIN_MS) return;   // a bounce: stay armed, don't re-arm
+        if ((i == RESTART || i == RESET_POWER) && !(armed == i && confirms(now, armedAt))) {
+            if (armed == i && now - armedAt < CONFIRM_MIN_MS) return;   // a bounce: stay armed, don't re-arm
+            armed = i;
             armedAt = now;
             armedUntil = now + ARM_MS;
             invalidate();
             postInvalidateDelayed(ARM_MS + 50);
             return;
         }
+        armed = -1;
         armedAt = 0;
         armedUntil = 0;
         invalidate();

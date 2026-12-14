@@ -21,6 +21,13 @@ final class PowerScale {
         maxDraw = Math.max(START_DRAW, Math.min(savedDraw, CAP_DRAW));
     }
 
+    /** Back to the starting limits (service panel: a tap on the Power row, then "Tap again"). */
+    void reset() {
+        maxRegen = START_REGEN;
+        maxDraw = START_DRAW;
+        count = 0;
+    }
+
     /** Feeds one reading; true when a limit grew, so the caller saves it. */
     boolean add(Float kw, Float speedKmh, Integer gear) {
         if (kw == null || speedKmh == null || speedKmh <= MIN_KMH || !Values.moving(gear)) {

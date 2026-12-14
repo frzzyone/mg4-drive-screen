@@ -81,6 +81,8 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
 - **Fog overlay**: switch the Hide Fog Button overlay off / on; applies at the next restart.
 - **Files**: the Files app on Downloads, where an APK pushed over ADB lands (tap it to install).
 - **Restart head unit**: tap, then "Tap again" within 3 s.
+- **Status rows act too**: tap **Wi-Fi**, **ADB** or **Fog overlay** for the same as their buttons, **Phone** to make
+  the phone the media source, **Power** to reset the power bar to its starting limits (then "Tap again").
 
 ## What it does to the car
 

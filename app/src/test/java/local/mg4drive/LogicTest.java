@@ -197,6 +197,12 @@ public class LogicTest {
         assertEquals(3, ScreenView.serviceButtonAt(ScreenView.colEnd(8) - 10, 632));       // Files
         assertEquals(ScreenView.RESTART, ScreenView.serviceButtonAt(ScreenView.colEnd(12), 640));
         assertEquals(-1, ScreenView.serviceButtonAt(600, 400));                          // the log: not a button
+        assertEquals(6, ScreenView.statusRowAt(ScreenView.colStart(9), 76 + 6 * 56 - 10));  // the Power row's text
+        assertEquals(0, ScreenView.statusRowAt(ScreenView.colEnd(12), 40));
+        assertEquals(-1, ScreenView.statusRowAt(600, 412));                               // the log, not the panel
+        assertEquals(2, ScreenView.rowAction("ADB"));                                      // a row acts as its button
+        assertEquals(ScreenView.RESET_POWER, ScreenView.rowAction("Power"));
+        assertEquals(-1, ScreenView.rowAction("Started"));
         assertFalse(ScreenView.confirms(1000, 0));                // not armed
         assertFalse(ScreenView.confirms(1100, 1000));             // a bounce
         assertTrue(ScreenView.confirms(1000 + 800, 1000));        // a real second tap

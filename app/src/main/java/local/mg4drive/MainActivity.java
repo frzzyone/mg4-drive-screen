@@ -141,6 +141,14 @@ public class MainActivity extends Activity {
                 case 3: open(new android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); break;
                 case 4: bg.post(() -> Rescue.fogTap(this)); break;
                 case ScreenView.RESTART: bg.post(() -> Rescue.restart(this)); break;
+                case ScreenView.PHONE_SOURCE: PhoneAudio.toPhone(this, "service panel"); break;
+                case ScreenView.RESET_POWER:
+                    bg.post(() -> {                         // the poll thread owns the scale
+                        scale.reset();
+                        prefs.edit().putFloat("regen", scale.maxRegen).putFloat("draw", scale.maxDraw).apply();
+                        Logbook.i("power bar reset to -" + scale.maxRegen + "/+" + scale.maxDraw + " kW");
+                    });
+                    break;
             }
             serviceWanted = true;
         };

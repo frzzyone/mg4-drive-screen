@@ -35,20 +35,23 @@ final class PhoneAudio extends BroadcastReceiver {
         h.removeCallbacksAndMessages(null);                         // any change: a pending switch is stale
         if (i.getIntExtra("android.bluetooth.profile.extra.STATE", -1) != CONNECTED) return;
         Context app = ctx.getApplicationContext();
-        h.postDelayed(() -> toPhone(app), SETTLE_MS);
+        h.postDelayed(() -> toPhone(app, "phone connected"), SETTLE_MS);
     }
 
     void cancel() { h.removeCallbacksAndMessages(null); }
 
-    private void toPhone(Context ctx) {
+    private static final Handler later = new Handler(Looper.getMainLooper());
+
+    /** Makes the phone the media source (if it isn't), as SAIC's launcher asks SAIC's Media app to. */
+    static void toPhone(Context ctx, String why) {
         Integer before = lastSource(ctx);
         if (before != null && before == SOURCE_BLUETOOTH) return;
         try {
             Intent cmd = new Intent().setComponent(new ComponentName("com.saicmotor.media", "com.saicmotor.media.service.MediaService"))
                     .putExtra(CommandParcelable.EXTRA, new CommandParcelable(SWITCH, TYPE_BLUETOOTH, "com.saicmotor.launcher"));
             boolean sent = ctx.startService(cmd) != null;
-            Logbook.i("phone connected: media source " + before + " → phone " + (sent ? "asked" : "(media app not found)"));
-            if (sent) h.postDelayed(() -> Logbook.i("media source now " + lastSource(ctx)), SETTLE_MS);
+            Logbook.i(why + ": media source " + before + " → phone " + (sent ? "asked" : "(media app not found)"));
+            if (sent) later.postDelayed(() -> Logbook.i("media source now " + lastSource(ctx)), SETTLE_MS);
         } catch (Exception e) {
             Logbook.w("media source switch failed", e);
         }
