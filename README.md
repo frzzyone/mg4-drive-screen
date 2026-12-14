@@ -78,7 +78,8 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
   car's firewall drops 5555), running inside the app until the next restart. The status shows the exact
   `adb connect <ip>:5556` line to type.
 - **Fog overlay**: switch the Hide Fog Button overlay off / on; applies at the next restart.
-- **Restart head unit** (tap, then "Tap again" within 3 s) and **Close app** (back to SAIC's home).
+- **Files**: the Files app on Downloads, where an APK pushed over ADB lands (tap it to install).
+- **Restart head unit**: tap, then "Tap again" within 3 s.
 
 ## What it does to the car
 

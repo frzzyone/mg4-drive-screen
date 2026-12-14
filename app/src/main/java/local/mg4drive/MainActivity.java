@@ -88,8 +88,8 @@ public class MainActivity extends Activity {
                 if (screen.logShown() && (serviceWanted || tick % HZ == 0)) {   // service panel: once a second
                     serviceWanted = false;
                     String[][] rows = serviceRows();
-                    boolean[] lit = {Rescue.wifiConnected(MainActivity.this), false, Rescue.adbOn(),
-                            Boolean.TRUE.equals(Rescue.fogEnabled()), false, false};
+                    boolean[] lit = {Rescue.wifiConnected(MainActivity.this), false, Rescue.adbOn(), false,
+                            Boolean.TRUE.equals(Rescue.fogEnabled()), false};
                     ui.post(() -> screen.service(rows, lit));
                 }
                 ui.post(() -> {
@@ -129,21 +129,14 @@ public class MainActivity extends Activity {
         screen = new ScreenView(this);
         screen.onLogShown = () -> { snapshotWanted = true; serviceWanted = true; };
         screen.onService = i -> {                          // service panel buttons (ScreenView.SERVICE_BUTTONS)
-            if (demo != null && i != 5) { Logbook.i("demo: service button " + i + " not acted on"); return; }
+            if (demo != null) { Logbook.i("demo: service button " + i + " not acted on"); return; }
             switch (i) {
                 case 0: bg.post(() -> Rescue.wifiTap(this)); break;
-                case 1:
-                    try {
-                        startActivity(new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
-                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
-                    } catch (RuntimeException e) {
-                        Logbook.w("wi-fi settings unavailable", e);   // never take down the process (filter, relay)
-                    }
-                    break;
+                case 1: open(new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); break;
                 case 2: new Thread(() -> { Rescue.adbTap(this); serviceWanted = true; }, "adb-enable").start(); break;
-                case 3: bg.post(() -> Rescue.fogTap(this)); break;
+                case 3: open(new android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); break;
+                case 4: bg.post(() -> Rescue.fogTap(this)); break;
                 case ScreenView.RESTART: bg.post(() -> Rescue.restart(this)); break;
-                default: finish();                         // Close app: back to SAIC's home
             }
             serviceWanted = true;
         };
@@ -459,6 +452,15 @@ public class MainActivity extends Activity {
     }
 
     /** The service panel's status rows: {label, value} or {label, value, "amber"} (background thread). */
+    /** Another app's screen (Wi-Fi settings, Files' Downloads); a missing one must not take down the process. */
+    private void open(android.content.Intent i) {
+        try {
+            startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            Logbook.w(i.getAction() + " unavailable", e);
+        }
+    }
+
     private String[][] serviceRows() {
         String version;
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { version = "?"; }

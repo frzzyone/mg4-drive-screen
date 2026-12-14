@@ -29,8 +29,8 @@ final class ScreenView extends View {
     private MainActivity.State s = new MainActivity.State();
     private volatile boolean showLog;   // three taps on the gears toggle the service panel (log + status + buttons)
     // Service panel (design/service_panel5*_grid.png): status rows {label, value, "amber"?}, lit buttons, restart arming.
-    static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Wi-Fi settings", "ADB", "Fog overlay", "Restart head unit", "Close app"};
-    static final int RESTART = 4;
+    static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Wi-Fi settings", "ADB", "Files", "Fog overlay", "Restart head unit"};
+    static final int RESTART = 5;
     static final long ARM_MS = 3000;
     private String[][] serviceRows = new String[0][];
     private boolean[] serviceLit = new boolean[SERVICE_BUTTONS.length];
