@@ -47,6 +47,8 @@ public class MainActivity extends Activity {
         Boolean fog;                           // rear fog light on
         boolean fogShown;                      // the fog plate: lights on, or fog already on
         float barFraction;
+        Integer parkCm, parkStatus;            // in R only: closest rear obstacle (255 = none), sensor status
+        Integer[] parkZones;                   // in R only: RL RML RMR RR, 1 closest .. 7, 0 off
     }
 
     private final Vhal car = new Vhal();
@@ -149,7 +151,6 @@ public class MainActivity extends Activity {
         phone.connect(this);
         if (getIntent().getBooleanExtra("measure", false)) bg.postDelayed(this::measureRates, 3000);
         if (getIntent().getBooleanExtra("probe", false)) bg.postDelayed(this::probeLights, 3000);
-        if ("parking".equals(getIntent().getStringExtra("probe"))) bg.postDelayed(this::probeParking, 3000);
     }
 
     // Poll only while the screen is visible.
@@ -291,46 +292,6 @@ public class MainActivity extends Activity {
         if (steps != 0) Logbook.i("slide " + kind + " " + (steps > 0 ? "+" : "") + steps);
     }
 
-    /**
-     * Parking sensors: which properties follow an obstacle behind the car. SAIC's names (SystemUI), as candidates:
-     * per sensor FL FLM FRM FR RL RLM RRM RR 0x2140156F..0x21401576, closest front / rear 0x21401577 / 0x21401578;
-     * CarParkingAssistanceManager: closest front / rear 0x2140B47A / 0x2140B47B, PDC status 0x2140B470 (0 off,
-     * 1 rear, 2 front+rear, 3 n/a), sensor count 0x2140B471. Plus every property of those two groups (0x15xx, 0xB4xx).
-     * Read only; 4 Hz for 60 s; logs each change with the gear. Pauses the normal poll (same thread).
-     * adb shell am start -S -n local.mg4drive/.MainActivity --es probe parking
-     */
-    private void probeParking() {
-        java.util.Set<Integer> ids = new java.util.TreeSet<>();
-        for (int id = 0x2140156E; id <= 0x21401578; id++) ids.add(id);
-        for (int id = 0x2140B470; id <= 0x2140B47B; id++) ids.add(id);
-        for (int id : car.propertyIds()) {
-            int group = (id >> 8) & 0xff;
-            if (group == 0x15 || group == 0xb4) ids.add(id);
-        }
-        java.util.Map<Integer, Object> last = new java.util.HashMap<>();
-        StringBuilder first = new StringBuilder();
-        for (int id : ids) {
-            Object v = car.readAny(id);
-            last.put(id, v);
-            if (v != null) first.append(' ').append(Integer.toHexString(id)).append('=').append(v);
-        }
-        Logbook.i("parking probe: " + ids.size() + " properties");
-        android.util.Log.i(Logbook.TAG, "parking probe start:" + first);
-        long end = android.os.SystemClock.uptimeMillis() + 60_000;
-        while (android.os.SystemClock.uptimeMillis() < end) {
-            android.os.SystemClock.sleep(250);
-            String gear = Values.gearName(Values.saicGear(adapter.gearState()));
-            for (int id : ids) {
-                Object v = car.readAny(id);
-                if (!java.util.Objects.equals(v, last.get(id))) {
-                    android.util.Log.i(Logbook.TAG, "parking 0x" + Integer.toHexString(id) + ": " + last.get(id) + " -> " + v + " (gear " + gear + ")");
-                    last.put(id, v);
-                }
-            }
-        }
-        Logbook.i("parking probe done");
-    }
-
     private void startPolling() {
         if (!visible) return;   // reads return null until each source connects
         bg.removeCallbacks(poll);   // never two loops (reconnect, restart)
@@ -348,6 +309,12 @@ public class MainActivity extends Activity {
         Integer propGear = car.getInt(GEAR, Vhal.AREA_GLOBAL);
         if (Values.gearName(propGear) == null) propGear = car.getInt(GEAR, 0);   // area may answer 0 instead of failing
         s.gear = saicGear != null && Values.saicGear(saicGear) != null ? Values.saicGear(saicGear) : propGear;
+        if (Integer.valueOf(2).equals(s.gear)) {         // R: the parking sensors (only answer while in R)
+            s.parkCm = car.getInt(Parking.CLOSEST_CM, Vhal.AREA_GLOBAL);
+            s.parkStatus = car.getInt(Parking.STATUS, Vhal.AREA_GLOBAL);
+            s.parkZones = new Integer[4];
+            for (int k = 0; k < 4; k++) s.parkZones[k] = car.getInt(Parking.ZONES[k], Vhal.AREA_GLOBAL);
+        }
         s.soc = Values.valid(car.getFloat(SOC, GLOBAL), 0, 100);
         Integer range = car.getInt(RANGE, GLOBAL);
         s.range = range != null && range >= 0 && range < 1023 ? range : null;

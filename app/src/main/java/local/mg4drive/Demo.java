@@ -2,7 +2,7 @@ package local.mg4drive;
 
 /**
  * Fake states matching the design mockups, for checking the layout without a car:
- * adb shell am start -n local.mg4drive/.MainActivity --es demo cycle   (or driving / regen / parked / longest)
+ * adb shell am start -n local.mg4drive/.MainActivity --es demo cycle   (or driving / regen / parked / longest / reverse)
  */
 final class Demo {
     private Demo() { }
@@ -31,6 +31,15 @@ final class Demo {
                 s.auto = true; s.ac = true; s.eco = true; s.recirc = true; s.front = true; s.rear = true;
                 s.out = "−40°"; s.set = "LO"; s.fan = "12";
                 break;
+            case "reverse": {   // backing up from 150 cm to 20 cm over 13 s, then clear for 2 s
+                s.kw = 2f; s.speed = 3f; s.gear = 2; s.soc = 64f; s.range = 286;
+                int t = tick % 150, cm = 150 - t;
+                s.parkStatus = 0;
+                s.parkCm = cm < 20 ? 255 : cm;
+                int mid = cm < 20 ? 7 : Math.max(1, Math.min(7, 1 + (cm - 20) / 17));
+                s.parkZones = new Integer[]{Math.min(7, mid + 1), mid, Math.min(7, mid + 2), Math.min(7, mid + 3)};
+                break;
+            }
             default:   // driving
                 s.kw = 88f; s.speed = 104f; s.gear = 8; s.soc = 64f; s.range = 286;
                 s.regen = "Low"; s.drive = "Sport";

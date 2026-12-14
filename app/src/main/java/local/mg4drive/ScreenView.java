@@ -17,7 +17,7 @@ import android.view.View;
 final class ScreenView extends View {
     static final float W = 1920, H = 720, MARGIN = 32, COL = 140, GUT = 16;
     static final int ASPHALT = 0xFF1A1D21, KERB = 0xFF262A30, WHITE = 0xFFF4F5F0, HAZE = 0xFF8B939C,
-            DIM = 0xFF4F5660, TICK = 0xFF3A4048, AMBER = 0xFFF5A623, BLUE = 0xFF2D6CDF;
+            DIM = 0xFF4F5660, TICK = 0xFF3A4048, AMBER = 0xFFF5A623, BLUE = 0xFF2D6CDF, RED = 0xFFE5483A;
     private static final String DASH = "–";
 
     static float colStart(int c) { return MARGIN + (c - 1) * (COL + GUT); }
@@ -32,6 +32,7 @@ final class ScreenView extends View {
     private long gearTapAt;
     private final GestureDetector gestures;
     Runnable onLogShown = () -> { }, onFogTap = () -> { };
+    private final android.graphics.Bitmap rear;   // the reverse view's car photo, or null (not in the public repo)
 
     ScreenView(Context c) {
         super(c);
@@ -41,6 +42,7 @@ final class ScreenView extends View {
         label.setTypeface(getResources().getFont(R.font.barlow_medium));
         label.setTextSize(40);
         label.setColor(HAZE);
+        rear = loadRear(c);
         stroke.setStyle(Paint.Style.STROKE);
         stroke.setStrokeCap(Paint.Cap.ROUND);
         stroke.setStrokeJoin(Paint.Join.ROUND);
@@ -96,12 +98,29 @@ final class ScreenView extends View {
         c.translate((getWidth() - W * k) / 2, (getHeight() - H * k) / 2);
         c.scale(k, k);
         drawGears(c);
-        drawTopValues(c);
-        drawBar(c);
-        drawDriveRow(c);
-        drawClimate(c);
+        if (reversing()) {
+            Parking.draw(c, s, rear, num, label, fill, stroke);
+        } else {
+            drawTopValues(c);
+            drawBar(c);
+            drawDriveRow(c);
+            drawClimate(c);
+        }
         drawHud(c);
         if (showLog) drawLog(c);
+    }
+
+    /** In R: the reverse view replaces the driving screen (the gear column stays). */
+    private boolean reversing() { return Integer.valueOf(2).equals(s.gear); }
+
+    private static android.graphics.Bitmap loadRear(Context c) {
+        try (java.io.InputStream in = c.getAssets().open("mg4_rear.png")) {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inScaled = false;
+            return android.graphics.BitmapFactory.decodeStream(in, null, o);
+        } catch (java.io.IOException e) {
+            return null;                                   // public builds: a plain outline instead
+        }
     }
 
     /** The last log lines over a dimmed screen: photograph this when something shows a dash. */
@@ -302,7 +321,7 @@ final class ScreenView extends View {
 
     /** The touch is on the (shown) fog plate; a little slack around it for a moving car. */
     private boolean onFogPlate(MotionEvent e) {
-        if (!s.fogShown) return false;
+        if (!s.fogShown || reversing()) return false;      // hidden in the reverse view: never pressed blind
         float[] p = design(e);
         return p[0] >= colStart(6) - 8 && p[0] <= colEnd(6) + 8 && p[1] >= FOG_TOP - 16 && p[1] <= FOG_BOTTOM + 16;
     }

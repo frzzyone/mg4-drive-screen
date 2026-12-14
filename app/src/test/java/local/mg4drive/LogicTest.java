@@ -152,4 +152,31 @@ public class LogicTest {
         assertEquals(0, CarAdapter.reserveWrite(code + 1, 5000)); // other settings are independent
         assertTrue(CarAdapter.WRITE_GAP_MS > 300);              // SAIC's COALESCE_TIME_MS
     }
+
+    @Test public void parkingZonesLightOneBandEach() {
+        assertEquals(-1, Parking.band(null));
+        assertEquals(-1, Parking.band(0));                    // sensor off
+        assertEquals(0, Parking.band(1));                     // closest
+        assertEquals(6, Parking.band(7));
+        assertEquals(6, Parking.band(9));                     // beyond the scale: farthest band
+        assertEquals(ScreenView.RED, Parking.ink(24));
+        assertEquals(ScreenView.AMBER, Parking.ink(45));
+        assertEquals(ScreenView.WHITE, Parking.ink(105));
+    }
+
+    @Test public void parkingBandsSitOnTheGrid() {
+        float[][] rmr = Parking.corners(0, 2), rml = Parking.corners(0, 1);
+        assertEquals(480 - Parking.HALF, rmr[1][1], 0.01);    // band 1's bottom vertex: visible at y 480 inside the 4 px outline
+        assertEquals(ScreenView.colStart(10) - Parking.HALF, rmr[1][0], 0.01);   // centre split: visible edges = col 9 / 10 gutter
+        assertEquals(ScreenView.colEnd(9) + Parking.HALF, rml[0][0], 0.01);   // RML runs from the centre (90 deg) outward
+        float[][] rr7 = Parking.corners(6, 3);                // band 7, right corner sensor, outer end
+        assertEquals((ScreenView.colStart(12) + ScreenView.colEnd(12)) / 2 + Parking.HALF, rr7[3][0], 0.01);
+        float[][] rl7 = Parking.corners(6, 0);
+        assertEquals(2 * Parking.CX - rr7[3][0], rl7[2][0], 0.01);   // symmetric (RL runs outward from the split)
+        for (int k = 0; k < 4; k++) {                         // band 1: above the bumper line only beside the car
+            for (float[] p : Parking.corners(0, k)) {
+                if (p[1] < Parking.BUMPER) assertTrue(Math.abs(p[0] - Parking.CX) > (ScreenView.colEnd(10) - ScreenView.colStart(9)) / 2);
+            }
+        }
+    }
 }

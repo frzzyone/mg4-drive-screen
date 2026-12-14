@@ -19,3 +19,6 @@ logs/
 
 # firmware images (large, not ours)
 *.zip
+
+# MG press photo (not ours): made locally for the reverse view, never published
+app/src/main/assets/mg4_rear.png
