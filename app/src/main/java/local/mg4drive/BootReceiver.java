@@ -6,7 +6,7 @@ import android.content.Intent;
 
 /**
  * Opens the driving screen once per boot, from whichever comes first (API 28 still lets the system uid start an
- * activity from the background): the joystick filter, which Android connects ~6 s after SAIC's launcher shows, or
+ * activity from the background): LOCKED_BOOT_COMPLETED (at once if the user is unlocked, else at USER_UNLOCKED), the joystick filter, which Android connects ~6 s after SAIC's launcher shows, or
  * BOOT_COMPLETED, which reached us 20 s after the launcher (log 2026-12-14). Same intent as the app list, so a later
  * launch (MG4Control) reuses it.
  */
@@ -19,7 +19,24 @@ public class BootReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
-        if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
+        String a = intent.getAction();
+        if (Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(a)) {
+            // Earliest signal (no lock screen on this car, so the user is normally unlocked by then). The driving
+            // screen isn't direct-boot aware: open it only once unlocked, otherwise the next signal does.
+            android.os.UserManager um = ctx.getSystemService(android.os.UserManager.class);
+            if (um != null && um.isUserUnlocked()) { open(ctx, "locked boot completed"); return; }
+            Logbook.i("locked boot completed after " + android.os.SystemClock.elapsedRealtime() / 1000 + " s: waiting for unlock");
+            // USER_UNLOCKED only reaches runtime receivers: wait for it on the application context.
+            Context app = ctx.getApplicationContext();
+            app.registerReceiver(new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) {
+                    app.unregisterReceiver(this);
+                    open(app, "user unlocked");
+                }
+            }, new android.content.IntentFilter(Intent.ACTION_USER_UNLOCKED));
+            return;
+        }
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(a)) return;
         checkFog(ctx);                // every boot, even one too slow for the window (e.g. after a firmware update)
         open(ctx, "boot completed");
     }

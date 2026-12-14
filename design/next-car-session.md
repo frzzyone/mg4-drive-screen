@@ -37,6 +37,9 @@ polled the wrong ids (0x2140B47x: SAIC's decimal ids converted to hex wrongly). 
 
 ## 4. Boot timing
 
+- [ ] 5.0 opens at the earliest of: LOCKED_BOOT_COMPLETED (if unlocked) / USER_UNLOCKED, the joystick filter,
+      BOOT_COMPLETED. Log: `user unlocked after N s: opening` (or which one won) vs `Displayed com.saicmotor.launcher`.
+
 - [ ] After a head-unit restart, from the log: when SAIC's launcher (`com.saicmotor.launcher`) is shown, when
       `BOOT_COMPLETED` reaches us, and when our screen is up. That shows how much an earlier boot signal could win.
 
