@@ -64,6 +64,20 @@ public class LogicTest {
         assertEquals("31°", Values.degrees(30.6f));
     }
 
+    @Test public void peakMarkersResetOnlyWhenShiftingIntoD() {
+        PowerScale p = new PowerScale(0, 0);
+        p.peak(120f, 8); p.peak(-50f, 8);
+        assertEquals(120, p.peakDraw, 0); assertEquals(50, p.peakRegen, 0);
+        p.peak(30f, null); p.peak(30f, 8);                 // a missed reading isn't a shift: kept
+        assertEquals(120, p.peakDraw, 0);
+        p.peak(-70f, 2);                                   // R counts, and leaving D keeps the peaks
+        assertEquals(120, p.peakDraw, 0); assertEquals(70, p.peakRegen, 0);
+        p.peak(40f, 8);                                    // back into D: reset, then this reading
+        assertEquals(40, p.peakDraw, 0); assertEquals(0, p.peakRegen, 0);
+        p.peak(-150f, 4);                                  // DC charging in P: not a regen peak
+        assertEquals(0, p.peakRegen, 0);
+    }
+
     @Test public void barLearnsOnlySustainedPeaksWhileMoving() {
         PowerScale p = new PowerScale(0, 0);
         assertEquals(PowerScale.START_REGEN, p.maxRegen, 0);

@@ -31,6 +31,9 @@ Baseline of all readouts: y 320 (bottom of the D plate).
 - Power fills right (1388 px), regen fills left (468 px); square fill ends, clipped to the track (round only at the track's ends).
 - The fill glides to each reading at the display frame rate (time constant 40 ms); the number updates at 10 Hz.
 - Faint ticks at half of each side's maximum.
+- Peak markers: the most power (amber) and regen (blue) since the car last shifted into D from another gear (D and R
+  readings only, so DC charging never counts): a 4 px line on the track, under the fill (hidden once the fill reaches
+  it), and a 16 × 12 px notch under the bar pointing up at it (y 402–414).
 - Scale is **learned**, each side separately: starts at 80 kW regen / 160 kW power (this car's
   measured 81.5 / 162.6), only grows; a new peak must hold 0.3 s (3 readings in a row at the 10 Hz poll); regen learned only in D/R above 5 km/h (DC charging is
   negative too); ignore > 200 kW regen / > 400 kW power; persisted.

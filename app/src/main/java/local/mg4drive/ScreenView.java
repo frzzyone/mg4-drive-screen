@@ -590,6 +590,13 @@ final class ScreenView extends View {
         c.drawRect(half - 1, top + 18, half + 1, bottom - 18, fill);
         c.drawRect(halfRegen - 1, top + 18, halfRegen + 1, bottom - 18, fill);
 
+        // Peaks since the last shift into D: a thin line on the track, under the fill (hidden once the fill reaches
+        // it), and a notch under the bar pointing up at it (y 402-414, in the 16 px gap), in the side's colour.
+        track.rewind();
+        track.addRoundRect(left, top, right, bottom, rad, rad, Path.Direction.CW);
+        if (s.peakDraw > 0) peakMark(c, zero + s.peakDraw * (right - zero), top, bottom, AMBER);
+        if (s.peakRegen > 0) peakMark(c, zero - s.peakRegen * (zero - left), top, bottom, BLUE);
+
         // Glide toward the car's latest reading (10 Hz) at the display's frame rate: within ~90 % in 100 ms.
         long now = System.nanoTime();
         float dt = Math.min((now - lastFrame) / 1e9f, 0.1f);
@@ -602,8 +609,6 @@ final class ScreenView extends View {
         // Square-ended fill, clipped to the track: only the track's own ends are round.
         float f = glide;
         if (f == 0) return;
-        track.rewind();
-        track.addRoundRect(left, top, right, bottom, rad, rad, Path.Direction.CW);
         level.rewind();
         if (f > 0) level.addRect(zero, top, zero + f * (right - zero), bottom, Path.Direction.CW);
         else level.addRect(zero + f * (zero - left), top, zero, bottom, Path.Direction.CW);
@@ -612,7 +617,21 @@ final class ScreenView extends View {
         c.drawPath(level, fill);
     }
 
-    private final Path track = new Path(), level = new Path();
+    private final Path track = new Path(), level = new Path(), mark = new Path();
+
+    private void peakMark(Canvas c, float x, float top, float bottom, int color) {
+        fill.setColor(color);
+        mark.rewind();
+        mark.addRect(x - 2, top, x + 2, bottom, Path.Direction.CW);
+        mark.op(track, Path.Op.INTERSECT);                // inside the track's round ends too
+        c.drawPath(mark, fill);
+        mark.rewind();
+        mark.moveTo(x, bottom + 2);
+        mark.lineTo(x + 8, bottom + 14);
+        mark.lineTo(x - 8, bottom + 14);
+        mark.close();
+        c.drawPath(mark, fill);
+    }
     private static final float GLIDE_TAU = 0.04f;   // seconds
     private float glide;                             // the bar as drawn, chasing s.barFraction
     private long lastFrame = System.nanoTime();

@@ -8,7 +8,8 @@ Built for one car (SWI131 firmware, left-hand drive) and tested in it; other A9-
 ## What it shows
 
 - **Battery power** in kW, large, amber while drawing and blue while regenerating, with a bar that
-  learns the car's real limits (starts at −80 / +160 kW, grows only from peaks held for 0.3 s).
+  learns the car's real limits (starts at −80 / +160 kW, grows only from peaks held for 0.3 s). A thin
+  line and a notch under the bar, amber and blue, mark the most power and regen since you last shifted into D.
 - **Gear** (P R N D), **speed**, **state of charge**, **range**, and a clock.
 - **Regen level** (Low … Adaptive, 1PD) and **drive mode**, with the three Custom-mode settings as small meters.
 - **Climate**: AUTO, A/C, ECO, recirculation, demisters, outside / set temperature, fan (A = automatic).

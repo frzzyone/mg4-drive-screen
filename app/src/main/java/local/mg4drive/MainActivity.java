@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
         Boolean fog;                           // rear fog light on
         boolean fogShown;                      // the fog plate: lights on, or fog already on
         float barFraction;
+        float peakDraw, peakRegen;             // peak markers, as bar fractions (0 = none): drive 0..1, regen 0..1
         Integer parkCm, parkStatus;            // in R only: closest rear obstacle (255 = none), sensor status
         Integer[] parkZones;                   // in R only: RL RML RMR RR, 1 closest .. 7, 0 off
     }
@@ -414,6 +415,9 @@ public class MainActivity extends Activity {
             Logbook.i("bar scale now -" + scale.maxRegen + " / +" + scale.maxDraw + " kW");
         }
         s.barFraction = scale.fraction(s.kw);
+        scale.peak(s.kw, s.gear);
+        s.peakDraw = scale.fraction(scale.peakDraw);
+        s.peakRegen = -scale.fraction(-scale.peakRegen);
         Integer fog = car.getInt(Vhal.REAR_FOG, GLOBAL);
         Integer side = car.getInt(SIDE_LIGHTS, GLOBAL);
         s.fog = fog == null || fog < 0 || fog > 1 ? null : fog == 1;

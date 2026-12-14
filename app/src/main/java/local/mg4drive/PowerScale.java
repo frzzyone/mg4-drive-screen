@@ -53,6 +53,20 @@ final class PowerScale {
         return grew;
     }
 
+    /** Peak markers: the most power / regen (kW) since the car last shifted into D from another gear; D and R only. */
+    float peakDraw, peakRegen;
+    private Integer lastGear;
+
+    /** Feeds one reading to the peak markers. */
+    void peak(Float kw, Integer gear) {
+        if (gear == null) return;                         // a missed reading is not a gear change
+        if (gear == 8 && lastGear != null && lastGear != 8) peakDraw = peakRegen = 0;   // shifted into D
+        lastGear = gear;
+        if (kw == null || !Values.moving(gear) || kw > CAP_DRAW || -kw > CAP_REGEN) return;
+        peakDraw = Math.max(peakDraw, kw);
+        peakRegen = Math.max(peakRegen, -kw);
+    }
+
     /** How full the bar is: 0..1 toward power, 0..-1 toward regen. */
     float fraction(Float kw) {
         if (kw == null) return 0;

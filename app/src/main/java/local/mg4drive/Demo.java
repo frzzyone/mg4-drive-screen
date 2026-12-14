@@ -54,6 +54,7 @@ final class Demo {
         s.fogShown = !"parked".equals(which);
         s.fog = "longest".equals(which);
         s.barFraction = scale.fraction(s.kw);
+        if ("driving".equals(which)) { s.peakDraw = scale.fraction(142f); s.peakRegen = -scale.fraction(-48f); }
         return s;
     }
 }
