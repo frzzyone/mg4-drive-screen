@@ -196,7 +196,6 @@ public class MainActivity extends Activity {
     @Override protected void onStop() {
         Logbook.i("screen stopped");
         visible = false;
-        reverseWindow(false);
         running = false;
         bg.removeCallbacks(poll);
         ui.removeCallbacks(uiTick);
@@ -347,15 +346,9 @@ public class MainActivity extends Activity {
         s.speed = speed == null ? null : Math.abs(speed);    // negative in reverse
         Integer saicGear = adapter.gearState();       // A9 firmwares: SAIC's car-state service
         lastSaicGear = saicGear;
-        Integer propGear = car.getInt(GEAR, Vhal.AREA_GLOBAL);
-        if (Values.gearName(propGear) == null) propGear = car.getInt(GEAR, 0);   // area may answer 0 instead of failing
-        s.gear = saicGear != null && Values.saicGear(saicGear) != null ? Values.saicGear(saicGear) : propGear;
-        if (Integer.valueOf(2).equals(s.gear)) {         // R: the parking sensors (only answer while in R)
-            s.parkCm = car.getInt(Parking.CLOSEST_CM, Vhal.AREA_GLOBAL);
-            s.parkStatus = car.getInt(Parking.STATUS, Vhal.AREA_GLOBAL);
-            s.parkZones = new Integer[4];
-            for (int k = 0; k < 4; k++) s.parkZones[k] = car.getInt(Parking.ZONES[k], Vhal.AREA_GLOBAL);
-        }
+        Integer propGear = car.getInt(GEAR, Vhal.AREA_GLOBAL);   // for the raw log line
+        s.gear = Parking.gear(saicGear, car);
+        Parking.readSensors(s, car);
         s.soc = Values.valid(car.getFloat(SOC, GLOBAL), 0, 100);
         Integer range = car.getInt(RANGE, GLOBAL);
         s.range = range != null && range >= 0 && range < 1023 ? range : null;
@@ -461,45 +454,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** The service panel's status rows: {label, value} or {label, value, "amber"} (background thread). */
     private void show(State s) {
-        screen.show(s);
-        reverseWindow(Integer.valueOf(2).equals(s.gear));
-        if (reverse != null) reverse.show(s);
-    }
-
-    private ScreenView reverse;           // R: the reverse view again, in a window above SAIC's
-    private boolean reverseRefused;
-
-    /**
-     * In R, SAIC's EVS app shows its parking view in a SYSTEM_ERROR window, above every app, so our reverse view goes
-     * in a window one layer higher: TYPE_SECURE_SYSTEM_OVERLAY (2015, hidden in the SDK; the system uid may add it).
-     * It goes away with R, when this screen stops, and after 2 s without car data (uiTick blanks the gear), which
-     * brings SAIC's view back. It takes every touch, so nothing reaches SAIC's hidden buttons.
-     */
-    private void reverseWindow(boolean on) {
-        if (on == (reverse != null) || (on && reverseRefused)) return;
-        android.view.WindowManager wm = getSystemService(android.view.WindowManager.class);
-        if (!on) {
-            wm.removeView(reverse);
-            reverse = null;
-            Logbook.i("reverse view hidden");
-            return;
-        }
-        ScreenView v = new ScreenView(this);
-        v.setOnTouchListener((view, e) -> true);
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT, 2015, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_FULLSCREEN,
-                android.graphics.PixelFormat.OPAQUE);
-        try {
-            wm.addView(v, lp);
-            reverse = v;
-            Logbook.i("reverse view shown");
-        } catch (RuntimeException e) {
-            reverseRefused = true;                        // once: SAIC's view stays, ours shows under it
-            Logbook.w("reverse window refused", e);
-        }
+        screen.show(s);                                   // in R, ReverseWatch's window covers it (and SAIC's)
     }
 
     /** Another app's screen (Wi-Fi settings, Files' Downloads); a missing one must not take down the process. */
@@ -511,6 +467,7 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** The service panel's status rows: {label, value} or {label, value, "amber"} (background thread). */
     private String[][] serviceRows() {
         String version;
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { version = "?"; }
@@ -527,7 +484,7 @@ public class MainActivity extends Activity {
                 scale.maxDraw, scale.maxRegen, learned ? "(learned)" : "(starting values)");
         String adb = Rescue.adbRow();
         return new String[][]{
-                {"App", version + " · " + systemProperty("ro.build.mt2712.version")},
+                {"App", version + " · " + systemProperty("ro.build.mt2712.version") + " · poll " + lastPollMs + " ms"},
                 {"Started", started},
                 {"Wi-Fi", Rescue.wifiRow(this)},
                 adb.startsWith("adb connect") ? new String[]{"ADB", adb, "amber"} : new String[]{"ADB", adb},
@@ -535,7 +492,7 @@ public class MainActivity extends Activity {
                 {"Phone", phoneRow},
                 {"Power", power},
                 Rescue.fogPending() ? new String[]{"Fog overlay", Rescue.fogRow(), "amber"} : new String[]{"Fog overlay", Rescue.fogRow()},
-                {"Poll", lastPollMs + " ms of " + POLL_MS + " · " + HZ + " Hz"},
+                {"Reverse", ReverseWatch.status},
         };
     }
 

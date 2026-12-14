@@ -33,6 +33,22 @@ final class Parking {
     static final int NOTHING = 255, STATUS_OFF = 3;
     static final int BANDS = 7;
 
+    /** The gear (Values codes, 2 = R): SAIC's car-state service first (A9 firmwares), the property as fallback. */
+    static Integer gear(Integer saicGear, Vhal car) {
+        if (saicGear != null && Values.saicGear(saicGear) != null) return Values.saicGear(saicGear);
+        Integer prop = car.getInt(MainActivity.GEAR, Vhal.AREA_GLOBAL);
+        return Values.gearName(prop) != null ? prop : car.getInt(MainActivity.GEAR, 0);   // area may answer 0
+    }
+
+    /** In R, the sensors into s (they only answer while in R). */
+    static void readSensors(MainActivity.State s, Vhal car) {
+        if (!Integer.valueOf(2).equals(s.gear)) return;
+        s.parkCm = car.getInt(CLOSEST_CM, Vhal.AREA_GLOBAL);
+        s.parkStatus = car.getInt(STATUS, Vhal.AREA_GLOBAL);
+        s.parkZones = new Integer[4];
+        for (int k = 0; k < 4; k++) s.parkZones[k] = car.getInt(ZONES[k], Vhal.AREA_GLOBAL);
+    }
+
     /** Band (0 nearest .. 6) lit for a sensor's zone, or -1 for none (off or unknown). */
     static int band(Integer zone) {
         return zone == null || zone <= 0 ? -1 : Math.min(zone, BANDS) - 1;

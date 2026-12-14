@@ -24,6 +24,15 @@ public class JoystickFilter extends AccessibilityService {
             setServiceInfo(info);
         }
         Logbook.i("joystick filter connected");
+        if (reverse == null) {
+            Thread.UncaughtExceptionHandler crash = Thread.getDefaultUncaughtExceptionHandler();
+            Thread.setDefaultUncaughtExceptionHandler((t, e) -> {    // a crash must not leave SAIC's view off
+                ReverseWatch.saicView(this, true);
+                if (crash != null) crash.uncaughtException(t, e);
+            });
+            reverse = new ReverseWatch(this);             // always running: our reverse view in R, over any app
+            reverse.start();
+        }
         if (phoneAudio == null) phoneAudio = PhoneAudio.register(this);   // always running: phone → media source
         new Thread(() -> Rescue.resumeRelay(this), "adb-resume").start();   // ADB relay switched on earlier this boot
         try {
@@ -60,8 +69,11 @@ public class JoystickFilter extends AccessibilityService {
     @Override public void onInterrupt() { }
 
     private PhoneAudio phoneAudio;
+    private ReverseWatch reverse;
 
     @Override public void onDestroy() {
+        if (reverse != null) reverse.stop();
+        reverse = null;
         if (phoneAudio != null) {
             phoneAudio.cancel();
             unregisterReceiver(phoneAudio);
