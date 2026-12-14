@@ -167,10 +167,15 @@ final class ReverseWatch {
                 view = new ScreenView(ctx);
                 view.setOnTouchListener((x, e) -> true);  // every touch stops here: nothing reaches the app below
             }
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            // The whole panel, SAIC's side and top bars included: MATCH_PARENT stops at the bars (1778 x 720 here).
+            android.graphics.Point size = new android.graphics.Point();
+            wm.getDefaultDisplay().getRealSize(size);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(size.x, size.y,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                            | WindowManager.LayoutParams.FLAG_FULLSCREEN, PixelFormat.OPAQUE);
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                    PixelFormat.OPAQUE);
+            lp.gravity = android.view.Gravity.TOP | android.view.Gravity.START;
             try {
                 wm.addView(view, lp);
                 windowUp = true;
