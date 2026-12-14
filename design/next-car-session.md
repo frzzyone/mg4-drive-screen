@@ -86,3 +86,8 @@ Install **mg4rescue.apk first**, then mg4drive.apk (5.4 has no fog guard of its 
 - [ ] In R from SAIC's home: `adb shell kill -9 $(pidof local.mg4drive)`, then `am crash local.mg4drive`: SAIC's view
       should appear within ~1 s (the relay dies with the app: watch the screen, read the log after reconnecting).
 - [ ] Fog plate now on P's slot (y 64–128): check it looks level in the car.
+
+## 7. Driver display (cluster): the probe in design/cluster.md
+
+- [ ] `dumpsys display` / DRM connectors: is there a display 1 (LVDS-1 connected)?
+- [ ] On the cluster: are there Navigation / Music pages?
