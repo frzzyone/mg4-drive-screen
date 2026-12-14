@@ -72,11 +72,11 @@ public class LogicTest {
         // a short spike doesn't count
         for (int i = 0; i < n; i++) assertFalse(p.add(i == 1 ? 300f : 30f, 80f, 8));
         assertEquals(160, p.maxDraw, 0);
-        // one second above the limit does
+        // SUSTAIN readings (0.3 s) above the limit do
         boolean grew = false;
         for (int i = 0; i < n; i++) grew |= p.add(i == 0 ? 170f : 180f, 80f, 8);
         assertTrue(grew);
-        assertEquals(170, p.maxDraw, 0);   // the weakest reading of that second
+        assertEquals(170, p.maxDraw, 0);   // the weakest reading of them
         // DC charging in Park never teaches regen
         for (int i = 0; i < 2 * n; i++) assertFalse(p.add(-150f, 0f, 4));
         assertEquals(PowerScale.START_REGEN, p.maxRegen, 0);

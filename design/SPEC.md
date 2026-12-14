@@ -32,7 +32,7 @@ Baseline of all readouts: y 320 (bottom of the D plate).
 - The fill glides to each reading at the display frame rate (time constant 40 ms); the number updates at 10 Hz.
 - Faint ticks at half of each side's maximum.
 - Scale is **learned**, each side separately: starts at 80 kW regen / 160 kW power (this car's
-  measured 81.5 / 162.6), only grows; a new peak must hold 1 s (10 readings at the 10 Hz poll); regen learned only in D/R above 5 km/h (DC charging is
+  measured 81.5 / 162.6), only grows; a new peak must hold 0.3 s (3 readings in a row at the 10 Hz poll); regen learned only in D/R above 5 km/h (DC charging is
   negative too); ignore > 200 kW regen / > 400 kW power; persisted.
 - Power = pack V (`0x2160f406`, valid 200–500) × pack A (`0x2160f407`, valid −1000…2276.75) ÷ 1000.
 

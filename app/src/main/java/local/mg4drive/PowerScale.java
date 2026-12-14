@@ -2,14 +2,15 @@ package local.mg4drive;
 
 /**
  * The power bar's limits, learned from driving. Each side starts low and only grows: a new peak
- * must hold for SUSTAIN readings (1 s at the 10 Hz poll), only while moving in D or R (a DC charger
+ * must hold for SUSTAIN readings (0.3 s at the 10 Hz poll: three in a row, so one glitched reading never counts;
+ * a full second missed most regen peaks), only while moving in D or R (a DC charger
  * also makes the power negative), and absurd values are ignored. No Android imports.
  */
 final class PowerScale {
     static final float START_REGEN = 80, START_DRAW = 160;   // this MG4's learned limits (2026-12-11: 81.5 / 162.6)
     static final float CAP_REGEN = 200, CAP_DRAW = 400;
     static final float MIN_KMH = 5;
-    static final int SUSTAIN = (int) (1000 / MainActivity.POLL_MS);   // one second of readings
+    static final int SUSTAIN = (int) (300 / MainActivity.POLL_MS);    // 0.3 s of readings
 
     float maxRegen, maxDraw;
     private final float[] recent = new float[SUSTAIN];
@@ -34,7 +35,7 @@ final class PowerScale {
             most = Math.max(most, r);
         }
         boolean grew = false;
-        if (least > maxDraw && least <= CAP_DRAW) {     // all of the last second above the old limit
+        if (least > maxDraw && least <= CAP_DRAW) {     // all of the last 0.3 s above the old limit
             maxDraw = least;
             grew = true;
         }
