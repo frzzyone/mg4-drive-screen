@@ -75,3 +75,14 @@ rescue app, because `adb shell pm enable` is refused on the car: only a system-u
 - [x] 5.3 + Rescue 1.2 (2026-12-14): our reverse view over any app (SAIC's home, other apps, ours), 120–130 ms after
       the car reports R; SAIC's view switched off while ours is healthy. Force-stop test: the watch switched SAIC's
       view back on within 1 s (stock view seen in R); reopening the app re-enabled the filter and ours took over again.
+
+## 6. 5.4 + Rescue 1.3 (review fixes)
+
+Install **mg4rescue.apk first**, then mg4drive.apk (5.4 has no fog guard of its own any more).
+- [ ] Reverse row reads "ours in R · SAIC's view off"; tapping it switches to "SAIC's view (chosen in the panel)" and back.
+- [ ] Restart MHU, then `logcat -s MG4Rescue`: "boot: SAIC's reverse view was on" (the restart hook worked) and "fog guard: ok".
+- [ ] A normal car off / on, then the same lines. "was OFF" means the shutdown hook didn't run at key-off: R had no
+      parking view until Rescue's boot reset (~19 s). Tell the user plainly if so.
+- [ ] In R from SAIC's home: `adb shell kill -9 $(pidof local.mg4drive)`, then `am crash local.mg4drive`: SAIC's view
+      should appear within ~1 s (the relay dies with the app: watch the screen, read the log after reconnecting).
+- [ ] Fog plate now on P's slot (y 64–128): check it looks level in the car.

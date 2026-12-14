@@ -111,6 +111,14 @@ In R the driving screen gives way to the rear parking sensors; it comes back as 
 - Data (read only in R, area 0x1000000): 0x2140B97B closest cm, 0x2140B976–79 zones RL RML RMR RR,
   0x2140B970 status. ~3 updates/s.
 
+
+**Over any app, SAIC's view off (5.3–5.4).** In R, SAIC's EVS app shows its parking view in a SYSTEM_ERROR window
+above every app. The always-running joystick filter (ReverseWatch) shows ours in a TYPE_ACCESSIBILITY_OVERLAY a layer
+higher, 120–130 ms after R, and hides SAIC's with its SYSTEM_ALERT_WINDOW app-op (EVS's package only). The app-op is
+saved by Android, so SAIC's view is off only while: the gear was read in the last 2 s, our window showed within 1 s
+of R, the screen side is alive (a tick in the last second), MG4 Rescue's watch runs, and the panel's Reverse row
+isn't set to SAIC's. It goes back on before Restart MHU, on ACTION_SHUTDOWN, on a crash, when the filter stops, and
+from MG4 Rescue (every boot, uninstall, a watchdog within 1 s of the filter stopping, the USB stick).
 ## Service panel (2026-12-14, v5.3.3)
 
 Three taps on the gear column. Opaque (ASPHALT) over the driving screen: the log on cols 1–7 (19 lines of the last 200, 26 px,

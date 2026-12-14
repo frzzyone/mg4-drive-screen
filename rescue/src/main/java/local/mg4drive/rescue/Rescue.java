@@ -29,10 +29,15 @@ public final class Rescue {
             new ComponentName("com.saicmotor.launcher", "com.saicmotor.launcher.view.MainActivity");
     static final String STICK_FILE = "mg4drive_rescue.txt";
 
-    /** Restores SAIC's home and its reverse view; logs and shows what happened. */
+    /**
+     * Restores SAIC's home and its reverse view; logs and shows what happened. The USB stick also chooses "use SAIC's
+     * view", so the driving screen doesn't switch it off again a second later (its service panel's Reverse row
+     * switches back). Opening the app doesn't: that is mostly the installer's "Open" after an update.
+     */
     static String restore(Context ctx, String why) {
         PackageManager pm = ctx.getPackageManager();
         String result;
+        if (why.startsWith("USB stick")) android.provider.Settings.Global.putInt(ctx.getContentResolver(), USE_SAIC, 1);
         Log.i(TAG, why + ": " + saicReverseView(ctx));
         try {
             int before = pm.getComponentEnabledSetting(SAIC_HOME);
@@ -56,6 +61,18 @@ public final class Rescue {
     }
 
     static final String EVS = "com.saicmotor.evs";
+    /** The driving screen's "use SAIC's view" setting (its service panel's Reverse row). */
+    static final String USE_SAIC = "mg4drive_reverse_saic";
+
+    static boolean saicViewWasOn(Context ctx) {
+        try {
+            int uid = ctx.getPackageManager().getApplicationInfo(EVS, 0).uid;
+            return ctx.getSystemService(android.app.AppOpsManager.class)
+                    .checkOpNoThrow(android.app.AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, uid, EVS) != 1;   // 1 = ignored
+        } catch (Exception e) {
+            return true;
+        }
+    }
 
     /**
      * SAIC's parking view back on: the "draw over other apps" app-op the driving screen sets to ignored while its own
@@ -151,8 +168,12 @@ public final class Rescue {
                 }
                 return;
             }
-            Log.i(TAG, "boot: " + saicReverseView(ctx));
-            enableWatch(ctx);
+            if (Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(intent.getAction())) {
+                // Before the driving screen starts: what this says is what the last shutdown left.
+                Log.i(TAG, "boot: SAIC's reverse view was " + (saicViewWasOn(ctx) ? "on" : "OFF (not restored at the last shutdown)")
+                        + "; " + saicReverseView(ctx));
+            }
+            enableWatch(ctx);                             // both boot broadcasts: either may be the one that arrives
             fogGuard(ctx);
         }
     }
