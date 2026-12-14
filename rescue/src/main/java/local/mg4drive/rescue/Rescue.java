@@ -13,9 +13,13 @@ import android.widget.Toast;
 import java.io.File;
 
 /**
- * Puts SAIC's home screen back to its factory state (enabled) and shows it. Only a system-uid app can do this on the
- * car (adb pm enable is refused), so it lives in its own tiny APK that keeps working if the driving screen breaks.
- * Today SAIC's home is never disabled, so it changes nothing; it is the way back for a later launcher replacement.
+ * Puts SAIC's own screens back when MG4 Drive Screen can't stand in for them. A separate, tiny system-uid APK, so it
+ * keeps working when the driving screen is broken, stopped or gone:
+ * - SAIC's parking view (the driving screen switches it off while its own reverse view is healthy): on at every
+ *   boot, when the driving screen is uninstalled, and within a second whenever its filter isn't running (Watch);
+ * - the Hide Fog Button overlay: off at boot when SystemUI changed or the driving screen is gone (fogGuard);
+ * - SAIC's home activity (never disabled today; the way back for a later launcher replacement): from the app entry
+ *   or a USB stick with mg4drive_rescue.txt (adb pm enable is refused on the car).
  */
 public final class Rescue {
     private Rescue() { }
@@ -83,9 +87,10 @@ public final class Rescue {
         private final Runnable check = new Runnable() {
             @Override public void run() {
                 boolean up = filterRunning(Watch.this);
+                String note = up ? null : saicReverseView(Watch.this);   // every second while it's down, not once
                 if (!Boolean.valueOf(up).equals(filterWasUp)) {
-                    Log.i(TAG, "watch: driving screen's filter " + (up ? "running" : "not running"));
-                    if (!up) Log.i(TAG, "watch: " + saicReverseView(Watch.this));
+                    Log.i(TAG, "watch: driving screen's filter " + (up ? "running" : "not running")
+                            + (note == null ? "" : ", " + note));
                     filterWasUp = up;
                 }
                 h.postDelayed(this, 1000);
@@ -142,11 +147,68 @@ public final class Rescue {
             if (Intent.ACTION_PACKAGE_FULLY_REMOVED.equals(intent.getAction())) {
                 if (intent.getData() != null && "local.mg4drive".equals(intent.getData().getSchemeSpecificPart())) {
                     restore(ctx, "MG4 Drive Screen uninstalled");
+                    fogGuard(ctx);
                 }
                 return;
             }
             Log.i(TAG, "boot: " + saicReverseView(ctx));
             enableWatch(ctx);
+            fogGuard(ctx);
+        }
+    }
+
+    // ---- fog guard: overlay/ ("Hide Fog Button") hides SAIC's fog button; a wrong one can crash SystemUI ----
+
+    static final String OVERLAY = "local.mg4drive.overlay.nofog", SYSTEMUI = "com.android.systemui";
+    static final int FRONT_LAMP = 0x7f0800ae, REAR_LAMP = 0x7f0800b0;     // the ids the overlay keeps (SWI131)
+    static final String CHECKED_VERSION = "mg4drive_nofog_systemui";      // set by the driving screen when switched on
+
+    /**
+     * At boot: switch the overlay off if SystemUI's fog ids no longer match, SystemUI's version changed since the
+     * overlay was switched on (a firmware update), or the driving screen, the only other rear-fog control, is gone.
+     * Unreadable ids never count as a mismatch. Runs after SystemUI started: it protects the following boots.
+     */
+    static void fogGuard(Context ctx) {
+        PackageManager pm = ctx.getPackageManager();
+        String why = null;
+        try {
+            pm.getPackageInfo(OVERLAY, 0);
+        } catch (Exception notInstalled) {
+            return;
+        }
+        try {
+            android.content.res.Resources r = pm.getResourcesForApplication(SYSTEMUI);
+            boolean ids = r.getIdentifier("img_front_lamp", "id", SYSTEMUI) == FRONT_LAMP
+                    && r.getIdentifier("img_rear_lamp", "id", SYSTEMUI) == REAR_LAMP
+                    && r.getIdentifier("layout_ball", "layout", SYSTEMUI) > 0;
+            long version = pm.getPackageInfo(SYSTEMUI, 0).getLongVersionCode();
+            long checked = android.provider.Settings.Global.getLong(ctx.getContentResolver(), CHECKED_VERSION, -1);
+            if (!ids) why = "SystemUI's fog ids changed";
+            else if (checked == -1) android.provider.Settings.Global.putLong(ctx.getContentResolver(), CHECKED_VERSION, version);
+            else if (checked != version) why = "SystemUI's version changed (" + checked + " → " + version + ")";
+        } catch (Exception e) {
+            Log.w(TAG, "fog guard: SystemUI unreadable, overlay left as it is", e);
+            return;
+        }
+        try {
+            pm.getPackageInfo("local.mg4drive", 0);
+        } catch (Exception gone) {
+            why = "MG4 Drive Screen isn't installed";
+        }
+        if (why == null) {
+            Log.i(TAG, "fog guard: ok");
+            return;
+        }
+        try {
+            android.os.IBinder b = (android.os.IBinder) Class.forName("android.os.ServiceManager")
+                    .getMethod("getService", String.class).invoke(null, "overlay");
+            Object om = Class.forName("android.content.om.IOverlayManager$Stub")
+                    .getMethod("asInterface", android.os.IBinder.class).invoke(null, b);
+            Object done = om.getClass().getMethod("setEnabled", String.class, boolean.class, int.class)
+                    .invoke(om, OVERLAY, false, 0);
+            Log.i(TAG, "fog guard: " + why + ", overlay " + (Boolean.TRUE.equals(done) ? "switched off" : "already off"));
+        } catch (Exception e) {
+            Log.w(TAG, "fog guard: " + why + ", could not switch the overlay off", e);
         }
     }
 

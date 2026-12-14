@@ -205,6 +205,7 @@ public class LogicTest {
         assertEquals(ScreenView.ADB, ScreenView.rowAction("ADB"));
         assertEquals(ScreenView.RESET_POWER, ScreenView.rowAction("Power"));
         assertEquals(-1, ScreenView.rowAction("Started"));
+        assertEquals(ScreenView.REVERSE_SOURCE, ScreenView.rowAction("Reverse"));
         assertArrayEquals(new int[] {181, 200}, ScreenView.logWindow(200, 0, 19));        // newest 19
         assertArrayEquals(new int[] {171, 190}, ScreenView.logWindow(200, 10, 19));       // 10 back
         assertArrayEquals(new int[] {0, 19}, ScreenView.logWindow(200, 500, 19));         // no further than the oldest

@@ -64,6 +64,7 @@ final class Rescue {
     private static final String RELAY_BOOT = "mg4drive_adb_relay_boot";
     private static volatile java.net.ServerSocket relay;
     private static volatile boolean enabling;
+    private static final java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean();
     private static final java.util.Set<java.net.Socket> open = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static volatile String client;                 // the connected computer's address, or null
 
@@ -79,8 +80,16 @@ final class Rescue {
      * On: take port 5556 first (if something else holds it, e.g. ADB Util's relay, leave adbd alone: restarting it
      * would cut a live session), then enable adbd as ADB Util does. Off: close the relay and every bridged session.
      */
-    static synchronized void adbTap(Context ctx) {
-        if (enabling) return;
+    static void adbTap(Context ctx) {
+        if (!busy.compareAndSet(false, true)) return;    // a second tap while one is under way: ignored, never "off"
+        try {
+            adbToggle(ctx);
+        } finally {
+            busy.set(false);
+        }
+    }
+
+    private static synchronized void adbToggle(Context ctx) {
         if (relay != null) {
             stopRelay(ctx);
             return;
@@ -235,12 +244,13 @@ final class Rescue {
         Boolean on = fogEnabled();
         if (on == null) return;
         if (!on && !Boolean.TRUE.equals(FogOverlayGuard.idsMatch(ctx))) {   // SystemUI would crash at the next boot
-            Logbook.i("fog overlay: not switched on, SystemUI's ids don't match (see the fog overlay guard)");
+            Logbook.i("fog overlay: not switched on, SystemUI's ids don't match (MG4 Rescue's fog guard)");
             return;
         }
         try {
             overlays().getClass().getMethod("setEnabled", String.class, boolean.class, int.class)
                     .invoke(overlays(), FogOverlayGuard.OVERLAY, !on, 0);
+            if (!on) FogOverlayGuard.approve(ctx);         // MG4 Rescue's guard: this SystemUI version is checked
             Logbook.i("fog overlay: switched " + (on ? "off" : "on") + ", applies at the next restart");
         } catch (Exception e) {
             Logbook.w("fog overlay: switch failed", e);
@@ -253,54 +263,10 @@ final class Rescue {
         return Class.forName("android.content.om.IOverlayManager$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
     }
 
-    // ---- launcher replacement groundwork (design/launcher-replacement.md) ----
-
-    static final android.content.ComponentName SAIC_HOME =
-            new android.content.ComponentName("com.saicmotor.launcher", "com.saicmotor.launcher.view.MainActivity");
-    private static boolean probed;
-
-    /**
-     * Once per process, logs: who answers the Home button, SAIC home's enabled state, and whether SAIC's
-     * LauncherService answers our bind. Binds without creating the service and never registers a callback (the
-     * service has one slot, and it is SAIC home's).
-     */
-    static synchronized void launcherProbe(Context ctx) {
-        if (probed) return;
-        probed = true;
-        Context app = ctx.getApplicationContext();
-        android.content.pm.PackageManager pm = app.getPackageManager();
-        try {
-            android.content.pm.ResolveInfo home = pm.resolveActivity(new android.content.Intent(
-                    android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0);
-            Logbook.i("launcher probe: home = " + (home == null ? "none" : home.activityInfo.packageName + "/"
-                    + home.activityInfo.name) + ", SAIC home state " + pm.getComponentEnabledSetting(SAIC_HOME)
-                    + " (0 default, 1 on, 2 off)");
-        } catch (Exception e) {
-            Logbook.w("launcher probe: SAIC home not found", e);
-        }
-        android.content.ServiceConnection conn = new android.content.ServiceConnection() {
-            @Override public void onServiceConnected(android.content.ComponentName n, IBinder b) {
-                String d;
-                try { d = b.getInterfaceDescriptor(); } catch (Exception e) { d = "?"; }
-                Logbook.i("launcher probe: LauncherService answered (" + d + ")");
-                app.unbindService(this);
-            }
-            @Override public void onServiceDisconnected(android.content.ComponentName n) { }
-        };
-        android.content.Intent i = new android.content.Intent("com.saicmotor.ILauncherService")
-                .setComponent(new android.content.ComponentName(SAIC_HOME.getPackageName(),
-                        "com.saicmotor.launcher.model.LauncherService"));
-        try {
-            Logbook.i("launcher probe: LauncherService " + (app.bindService(i, conn, 0) ? "bound, waiting" : "not found"));
-        } catch (SecurityException e) {
-            Logbook.w("launcher probe: LauncherService refused", e);
-        }
-    }
-
     // ---- restart ----
 
     static void restart(Context ctx) {
-        Logbook.i("restarting the head unit (service panel)");
+        ReverseWatch.endForGood(ctx, "restarting the head unit (service panel)");   // before the reboot, not after
         android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         pm.reboot(null);
     }

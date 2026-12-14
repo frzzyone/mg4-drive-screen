@@ -34,7 +34,7 @@ final class ScreenView extends View {
     static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Files", "Restart MHU"};
     static final int[][] BUTTON_COLS = {{8, 8}, {9, 9}, {11, 12}};   // first and last column of each
     static final int WIFI_SETTINGS = 0, FILES = 1, RESTART = 2;
-    static final int WIFI = 3, ADB = 4, FOG = 5, RESET_POWER = 6, PHONE_SOURCE = 7;   // from the status rows
+    static final int WIFI = 3, ADB = 4, FOG = 5, RESET_POWER = 6, PHONE_SOURCE = 7, REVERSE_SOURCE = 8;   // rows
 
     /** Status rows that act when tapped: label → its action. */
     static int rowAction(String label) {
@@ -44,6 +44,7 @@ final class ScreenView extends View {
             case "Fog overlay": return FOG;
             case "Power": return RESET_POWER;
             case "Phone": return PHONE_SOURCE;
+            case "Reverse": return REVERSE_SOURCE;
             default: return -1;
         }
     }

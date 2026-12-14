@@ -140,6 +140,12 @@ public class MainActivity extends Activity {
                 case ScreenView.FOG: bg.post(() -> Rescue.fogTap(this)); break;
                 case ScreenView.RESTART: bg.post(() -> Rescue.restart(this)); break;
                 case ScreenView.PHONE_SOURCE: PhoneAudio.toPhone(this, "service panel"); break;
+                case ScreenView.REVERSE_SOURCE: {                   // ours ⇄ SAIC's, kept across restarts
+                    boolean saic = android.provider.Settings.Global.getInt(getContentResolver(), ReverseWatch.USE_SAIC, 0) == 1;
+                    android.provider.Settings.Global.putInt(getContentResolver(), ReverseWatch.USE_SAIC, saic ? 0 : 1);
+                    Logbook.i("reverse view: " + (saic ? "ours" : "SAIC's") + " (service panel)");
+                    break;
+                }
                 case ScreenView.RESET_POWER:
                     bg.post(() -> {                         // the poll thread owns the scale
                         scale.reset();
@@ -432,7 +438,6 @@ public class MainActivity extends Activity {
             Logbook.i("raw: climate on=" + cl.on + " auto=" + cl.auto + " ac=" + cl.ac + " eco=" + cl.eco + " recirc=" + cl.recirc);
             Logbook.i("raw: fan=" + cl.fan + " set=" + cl.set + " out=" + cl.out + " front=" + cl.front + " rear=" + cl.rear);
             Logbook.i("raw: scale -" + scale.maxRegen + "/+" + scale.maxDraw + " kW, poll " + lastPollMs + " ms, adapter: " + adapter.lastError);
-            if (demo == null) Rescue.launcherProbe(this);
         }
         return s;
     }

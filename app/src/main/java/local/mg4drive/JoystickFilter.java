@@ -24,12 +24,16 @@ public class JoystickFilter extends AccessibilityService {
             setServiceInfo(info);
         }
         Logbook.i("joystick filter connected");
-        if (reverse == null) {
+        if (!crashHandled) {                              // once per process: a crash must not leave SAIC's view off
+            crashHandled = true;
+            Context app = getApplicationContext();
             Thread.UncaughtExceptionHandler crash = Thread.getDefaultUncaughtExceptionHandler();
-            Thread.setDefaultUncaughtExceptionHandler((t, e) -> {    // a crash must not leave SAIC's view off
-                ReverseWatch.saicView(this, true);
+            Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+                ReverseWatch.endForGood(app, "crash");        // dead first: no tick switches it off again
                 if (crash != null) crash.uncaughtException(t, e);
             });
+        }
+        if (reverse == null) {
             reverse = new ReverseWatch(this);             // always running: our reverse view in R, over any app
             reverse.start();
         }
@@ -70,6 +74,7 @@ public class JoystickFilter extends AccessibilityService {
 
     private PhoneAudio phoneAudio;
     private ReverseWatch reverse;
+    private static boolean crashHandled;
 
     @Override public void onDestroy() {
         if (reverse != null) reverse.stop();
