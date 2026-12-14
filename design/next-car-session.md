@@ -54,10 +54,10 @@ rescue app, because `adb shell pm enable` is refused on the car: only a system-u
 
 ## 5. Launcher replacement groundwork (changes nothing in the car)
 
-- [ ] Install `mg4rescue.apk` too and open **MG4 Rescue** once from the app list (Android sends nothing to an app
+- [x] (2026-12-14: "SAIC home is on (switch permitted)", opened over adb: SAIC's home has no app list) Install `mg4rescue.apk` too and open **MG4 Rescue** once from the app list (Android sends nothing to an app
       that was never opened). Expect the toast "SAIC home is on (switch permitted)": the system uid may switch SAIC's
       home activity, tested by writing back the state it already has.
-- [ ] Service panel log, about 5 s after the app starts: `launcher probe: home = com.saicmotor.launcher/…MainActivity,
+- [x] (2026-12-14: all three lines, answered in 22 ms) Service panel log, about 5 s after the app starts: `launcher probe: home = com.saicmotor.launcher/…MainActivity,
       SAIC home state 0`, then `LauncherService bound, waiting` and `answered (com.saicmotor.launcher.ILauncherService)`.
 - [ ] Optional: a USB stick with an empty `mg4drive_rescue.txt` at its top level → the same toast within a few
       seconds of plugging it in. Then delete the file (it acts at every boot while the stick is in).
