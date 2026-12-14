@@ -29,12 +29,6 @@ final class Rescue {
         return ssid + " · " + ip() + " · " + new String[]{"weak", "fair", "good", "strong"}[level];
     }
 
-    static boolean wifiConnected(Context ctx) {
-        WifiManager wm = wifi(ctx);
-        WifiInfo info = wm == null || !wm.isWifiEnabled() ? null : wm.getConnectionInfo();
-        return info != null && info.getNetworkId() != -1;
-    }
-
     /** Wi-Fi on, then (re)connect to the best saved network: the phone's hotspot once it has been joined before. */
     static void wifiTap(Context ctx) {
         WifiManager wm = wifi(ctx);
@@ -72,8 +66,6 @@ final class Rescue {
     private static volatile boolean enabling;
     private static final java.util.Set<java.net.Socket> open = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static volatile String client;                 // the connected computer's address, or null
-
-    static boolean adbOn() { return relay != null; }
 
     /** "adb connect <ip>:5556" while waiting (the line to type), "connected from <ip>" once a computer is on. */
     static String adbRow() {

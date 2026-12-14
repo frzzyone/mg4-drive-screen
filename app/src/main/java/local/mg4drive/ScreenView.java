@@ -29,15 +29,18 @@ final class ScreenView extends View {
     private MainActivity.State s = new MainActivity.State();
     private volatile boolean showLog;   // three taps on the gears toggle the service panel (log + status + buttons)
     // Service panel (design/service_panel5*_grid.png): status rows {label, value, "amber"?}, lit buttons, restart arming.
-    static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Wi-Fi settings", "ADB", "Files", "Fog overlay", "Restart head unit"};
-    static final int RESTART = 5, RESET_POWER = 6, PHONE_SOURCE = 7;   // 6, 7: only from the status rows below
+    // Service panel actions. Buttons: Wi-Fi settings and Files under the log, Restart alone under the status panel.
+    static final String[] SERVICE_BUTTONS = {"Wi-Fi settings", "Files", "Restart head unit"};
+    static final int[] BUTTON_COL = {1, 3, 11};          // first of each button's two columns
+    static final int WIFI_SETTINGS = 0, FILES = 1, RESTART = 2;
+    static final int WIFI = 3, ADB = 4, FOG = 5, RESET_POWER = 6, PHONE_SOURCE = 7;   // from the status rows
 
-    /** Status rows that act when tapped: label → the same action as its button, or its own (Power, Phone). */
+    /** Status rows that act when tapped: label → its action. */
     static int rowAction(String label) {
         switch (label) {
-            case "Wi-Fi": return 0;
-            case "ADB": return 2;
-            case "Fog overlay": return 4;
+            case "Wi-Fi": return WIFI;
+            case "ADB": return ADB;
+            case "Fog overlay": return FOG;
             case "Power": return RESET_POWER;
             case "Phone": return PHONE_SOURCE;
             default: return -1;
@@ -45,13 +48,12 @@ final class ScreenView extends View {
     }
     static final long ARM_MS = 3000;
     private String[][] serviceRows = new String[0][];
-    private boolean[] serviceLit = new boolean[SERVICE_BUTTONS.length];
     private long armedUntil, armedAt;
-    private int armed = -1;
+    private int armed = -1;                     // RESTART or RESET_POWER while waiting for "Tap again"
     private int rowPressed = -1;
     private long rowPressedAt;
     private static final long FLASH_MS = 200;
-    private static final int PRESSED = 0xFF3A4048;     // a tapped status row, over the panel (0xFF22262B)                     // RESTART or RESET_POWER while waiting for "Tap again"
+    private static final int PRESSED = 0xFF3A4048;     // a tapped status row, over the panel (0xFF22262B)
     java.util.function.IntConsumer onService = i -> { };
     private int gearTaps;
     private long gearTapAt;
@@ -187,14 +189,15 @@ final class ScreenView extends View {
                     + Math.round(PowerScale.START_REGEN) + " kW" : rows[i][1];
             c.drawText(fit(value, num, colEnd(12) - colStart(9)), colStart(9), base, num);
         }
-        // Buttons: one 64 px row on the climate row's line (y 600-664), two columns each; white = on.
+        // Buttons: on the climate row's line (y 600-664), two columns each.
 
         num.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
-            boolean lit = serviceLit[i], amber = i == RESTART && armedNow && armed == RESTART;
-            plate(c, colStart(1 + 2 * i), 600, colEnd(2 + 2 * i), 664, amber ? AMBER : lit ? WHITE : KERB);
-            num.setColor(amber || lit ? ASPHALT : WHITE);
-            c.drawText(amber ? "Tap again" : SERVICE_BUTTONS[i], (colStart(1 + 2 * i) + colEnd(2 + 2 * i)) / 2, 643, num);
+            boolean amber = i == RESTART && armedNow && armed == RESTART;
+            float l = colStart(BUTTON_COL[i]), r = colEnd(BUTTON_COL[i] + 1);
+            plate(c, l, 600, r, 664, amber ? AMBER : KERB);
+            num.setColor(amber ? ASPHALT : WHITE);
+            c.drawText(amber ? "Tap again" : SERVICE_BUTTONS[i], (l + r) / 2, 643, num);
         }
         num.setTextAlign(Paint.Align.LEFT);
         label.setTextSize(40);
@@ -212,9 +215,8 @@ final class ScreenView extends View {
     boolean logShown() { return showLog; }
 
     /** New status rows and lit buttons (main thread). */
-    void service(String[][] rows, boolean[] lit) {
+    void service(String[][] rows) {
         serviceRows = rows;
-        serviceLit = lit;
         if (showLog) invalidate();
     }
 
@@ -240,7 +242,7 @@ final class ScreenView extends View {
     static int serviceButtonAt(float x, float y) {
         if (y < 600 - 16 || y > 664 + 16) return -1;
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
-            if (x >= colStart(1 + 2 * i) - 8 && x <= colEnd(2 + 2 * i) + 8) return i;
+            if (x >= colStart(BUTTON_COL[i]) - 8 && x <= colEnd(BUTTON_COL[i] + 1) + 8) return i;
         }
         return -1;
     }

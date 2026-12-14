@@ -70,19 +70,19 @@ While you slide, a card shows what's changing and its value, and fades a second 
 
 Three taps on the gear indicator open it (and take a snapshot of the raw values into the log):
 
-- **Log** (left) and a **live status** column (right): app and firmware version, which boot signal opened the screen
-  and when, Wi-Fi network / IP / signal, ADB, the car connections, phone and media source, the power bar's learned
-  limits, the fog overlay, and how long one read of the car takes.
-- **Wi-Fi**: switch on and reconnect to the best saved network (a phone hotspot joined once before).
-  **Wi-Fi settings**: Android's Wi-Fi screen, to add a network.
-- **ADB**: what [ADBUtil](https://github.com/lkernan/ADBUtil) does, plus a relay from port 5556 to adbd's 5555 (the
-  car's firewall drops 5555), running inside the app until the next restart. The status shows the exact
-  `adb connect <ip>:5556` line to type.
-- **Fog overlay**: switch the Hide Fog Button overlay off / on; applies at the next restart.
-- **Files**: the Files app on Downloads, where an APK pushed over ADB lands (tap it to install).
-- **Restart head unit**: tap, then "Tap again" within 3 s.
-- **Status rows act too**: tap **Wi-Fi**, **ADB** or **Fog overlay** for the same as their buttons, **Phone** to make
-  the phone the media source, **Power** to reset the power bar to its starting limits (then "Tap again").
+- **Log** (left) and a **live status** column (right): app and firmware version, how long one read of the car takes,
+  which boot signal opened the screen and when, Wi-Fi network / IP / signal, ADB, the car connections, phone and
+  media source, the power bar's learned limits, the fog overlay, and the reverse view.
+- **Tap a status row** to act on it:
+  - **Wi-Fi**: switch on and reconnect to the best saved network (a phone hotspot joined once before).
+  - **ADB**: on / off. What [ADBUtil](https://github.com/lkernan/ADBUtil) does, plus a relay from port 5556 to adbd's
+    5555 (the car's firewall drops 5555), running inside the app until the next restart. The row shows the exact
+    `adb connect <ip>:5556` line to type.
+  - **Phone**: make the phone the media source.
+  - **Power**: reset the power bar to its starting limits (then "Tap again" within 3 s).
+  - **Fog overlay**: switch the Hide Fog Button overlay off / on; applies at the next restart.
+- **Buttons**: **Wi-Fi settings** (Android's Wi-Fi screen, to add a network), **Files** (the Files app on Downloads,
+  where an APK pushed over ADB lands: tap it to install) and **Restart head unit** (tap, then "Tap again" within 3 s).
 
 ## What it does to the car
 

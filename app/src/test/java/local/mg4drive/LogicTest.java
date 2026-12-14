@@ -193,14 +193,15 @@ public class LogicTest {
     }
 
     @Test public void servicePanelButtonsAndRestartConfirm() {
-        assertEquals(0, ScreenView.serviceButtonAt(ScreenView.colStart(1) + 10, 632));   // Wi-Fi
-        assertEquals(3, ScreenView.serviceButtonAt(ScreenView.colEnd(8) - 10, 632));       // Files
+        assertEquals(ScreenView.WIFI_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(1) + 10, 632));
+        assertEquals(ScreenView.FILES, ScreenView.serviceButtonAt(ScreenView.colEnd(4) - 10, 632));
+        assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(8), 632));         // the gap before Restart
         assertEquals(ScreenView.RESTART, ScreenView.serviceButtonAt(ScreenView.colEnd(12), 640));
         assertEquals(-1, ScreenView.serviceButtonAt(600, 400));                          // the log: not a button
         assertEquals(6, ScreenView.statusRowAt(ScreenView.colStart(9), 76 + 6 * 56 - 10));  // the Power row's text
         assertEquals(0, ScreenView.statusRowAt(ScreenView.colEnd(12), 40));
         assertEquals(-1, ScreenView.statusRowAt(600, 412));                               // the log, not the panel
-        assertEquals(2, ScreenView.rowAction("ADB"));                                      // a row acts as its button
+        assertEquals(ScreenView.ADB, ScreenView.rowAction("ADB"));
         assertEquals(ScreenView.RESET_POWER, ScreenView.rowAction("Power"));
         assertEquals(-1, ScreenView.rowAction("Started"));
         assertFalse(ScreenView.confirms(1000, 0));                // not armed

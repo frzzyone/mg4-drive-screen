@@ -88,9 +88,7 @@ public class MainActivity extends Activity {
                 if (screen.logShown() && (serviceWanted || tick % HZ == 0)) {   // service panel: once a second
                     serviceWanted = false;
                     String[][] rows = serviceRows();
-                    boolean[] lit = {Rescue.wifiConnected(MainActivity.this), false, Rescue.adbOn(), false,
-                            Boolean.TRUE.equals(Rescue.fogEnabled()), false};
-                    ui.post(() -> screen.service(rows, lit));
+                    ui.post(() -> screen.service(rows));
                 }
                 ui.post(() -> {
                     lastFresh = android.os.SystemClock.uptimeMillis();
@@ -132,14 +130,14 @@ public class MainActivity extends Activity {
         scale = new PowerScale(prefs.getFloat("regen", 0), prefs.getFloat("draw", 0));
         screen = new ScreenView(this);
         screen.onLogShown = () -> { snapshotWanted = true; serviceWanted = true; };
-        screen.onService = i -> {                          // service panel buttons (ScreenView.SERVICE_BUTTONS)
+        screen.onService = i -> {                          // service panel actions (ScreenView: buttons and status rows)
             if (demo != null) { Logbook.i("demo: service button " + i + " not acted on"); return; }
             switch (i) {
-                case 0: bg.post(() -> Rescue.wifiTap(this)); break;
-                case 1: open(new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); break;
-                case 2: new Thread(() -> { Rescue.adbTap(this); serviceWanted = true; }, "adb-enable").start(); break;
-                case 3: open(new android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); break;
-                case 4: bg.post(() -> Rescue.fogTap(this)); break;
+                case ScreenView.WIFI: bg.post(() -> Rescue.wifiTap(this)); break;
+                case ScreenView.WIFI_SETTINGS: open(new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); break;
+                case ScreenView.ADB: new Thread(() -> { Rescue.adbTap(this); serviceWanted = true; }, "adb-enable").start(); break;
+                case ScreenView.FILES: open(new android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); break;
+                case ScreenView.FOG: bg.post(() -> Rescue.fogTap(this)); break;
                 case ScreenView.RESTART: bg.post(() -> Rescue.restart(this)); break;
                 case ScreenView.PHONE_SOURCE: PhoneAudio.toPhone(this, "service panel"); break;
                 case ScreenView.RESET_POWER:

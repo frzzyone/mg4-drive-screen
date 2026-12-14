@@ -111,14 +111,13 @@ In R the driving screen gives way to the rear parking sensors; it comes back as 
 - Data (read only in R, area 0x1000000): 0x2140B97B closest cm, 0x2140B976–79 zones RL RML RMR RR,
   0x2140B970 status. ~3 updates/s.
 
-## Service panel (2026-12-14, v5.1)
+## Service panel (2026-12-14, v5.3.2)
 
 Three taps on the gear column. Over the dimmed screen: the log on cols 1–7 (last 15 lines, 26 px, cut with "…"),
 a status panel on cols 8–12 (y 32–544, rows 56 px apart: label haze 26 px on col 8, value 32 px from col 9; amber =
-something to act on: the `adb connect` line, a fog switch pending the next restart), and one row of six 64 px plates
-on the climate row's line (y 600–664), two columns each: Wi-Fi, Wi-Fi settings, ADB, Files (the Files
-app on Downloads), Fog overlay, Restart head unit (first tap: amber "Tap again" for 3 s). The car's Home button
-leaves the app. White plate = on. Nothing under the panel takes taps. Status rows that act flash a lighter plate (0xFF3A4048, 200 ms) when tapped: Wi-Fi, ADB, Fog overlay as their
-buttons; Phone makes the phone the media source; Power resets the power bar (amber "Tap again to reset to 160 / 80 kW",
+something to act on: the `adb connect` line, a fog switch pending the next restart), and 64 px plates on the climate row's line (y 600–664), two columns each: Wi-Fi settings (cols 1–2), Files (the
+Files app on Downloads, cols 3–4), and Restart head unit alone on cols 11–12 (first tap: amber "Tap again" for 3 s).
+The car's Home button leaves the app. Nothing under the panel takes taps. Status rows that act flash a lighter plate (0xFF3A4048, 200 ms) when tapped: Wi-Fi (reconnect), ADB (on / off), Fog
+overlay (switch); Phone makes the phone the media source; Power resets the power bar (amber "Tap again to reset to 160 / 80 kW",
 confirmed as Restart).
 
