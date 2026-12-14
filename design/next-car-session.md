@@ -25,17 +25,14 @@ Everything parked; reverse tests with the foot on the brake.
       over our screen while we change the temperature? If yes, decide whether to hide it.
 - [ ] **Holding the joystick** only sends one step (no auto-repeat). Want hold-to-repeat?
 
-## 3. Parking sensors (research, read-only)
+## 3. Parking sensors — DONE 2026-12-14 (SAIC's own CarAdapterService log during the probe)
 
-Candidates from SAIC's SystemUI: per sensor RL / RLM / RRM / RR `0x21401573..76` (front FL..FR `0x2140156F..72`),
-closest front / rear `0x21401577` / `0x21401578`; and CarParkingAssistanceManager closest front / rear
-`0x2140B47A` / `0x2140B47B`, PDC status `0x2140B470` (0 off, 1 rear, 2 front+rear, 3 n/a), sensor count `0x2140B471`.
-
-- [ ] In R: I note which screen SAIC shows (`dumpsys activity` — read only, no taps).
-- [ ] Probe: `adb shell am start -S -n local.mg4drive/.MainActivity --es probe parking`, then within 60 s, in R with
-      the foot on the brake, hold a hand / box behind the bumper at about **150, 100, 50, 30 cm** (~10 s each),
-      left, middle and right. The log shows which properties follow and what the values mean (zones or cm).
-- [ ] Front sensors? (sensor count, and whether FL..FR ever change.)
+All at **area 0x1000000** (16777216); our probe read area 0 and saw nothing. ~3 updates/s while in R.
+- `0x2140B97B` closest rear obstacle, **cm**: 255 = nothing in range, 105 → 24 as the car crept back; 0 when off.
+- `0x2140B976..79` rear zones RL, RML, RMR, RR (SAIC's getRadarRanges order): lower = closer (seen 7 → 1), 0 = off.
+- `0x2140B970` PDC status: 1 active (R), 3 off / not available, 0 seen briefly on entering R.
+- `0x2140B97A` closest front distance (no front sensors on this car: unused).
+- The 0x214015xx "SENSOR_PDC_OBSTACLE_*" names in SystemUI never moved: not the live values.
 
 ## 4. Boot timing
 
