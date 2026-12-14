@@ -83,8 +83,10 @@ Drive mode, regen and everything else are display only.
 
 The car's climate ignores big jumps (asked for 17 straight from 25, it stays at 25), so the app walks the set
 temperature **one degree at a time**, sending each step only once the car has taken the previous one. A step usually
-takes about 0.3 s but sometimes over 2 s; a slow step is sent again rather than given up. The display shows where it's
-heading while the car catches up, so a full LO → HI sweep takes a few seconds.
+takes about 0.3 s; a slow step is sent again rather than given up. SAIC's car service silently drops a climate
+write that comes within 300 ms of the previous one, so writes are spaced 350 ms apart: a full LO → HI sweep takes
+about 6 s. The display shows where it's
+heading while the car catches up.
 
 LO and HI are written exactly as SAIC's own climate app writes them on this MG4 (18–32 range): **17.5** and **32.5**.
 No other out-of-range value is ever sent.

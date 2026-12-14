@@ -142,4 +142,14 @@ public class LogicTest {
         assertFalse(TempStepper.reached(18f, 17.5f));  // still 18: LO not taken
         assertFalse(TempStepper.reached(23f, 22f));
     }
+
+    @Test public void climateWritesAreSpacedPastSaicsCoalescing() {
+        int code = 9999;                                        // a code no other test uses
+        assertEquals(0, CarAdapter.reserveWrite(code, 1000));
+        assertEquals(CarAdapter.WRITE_GAP_MS - 100, CarAdapter.reserveWrite(code, 1100));   // too soon: waits
+        assertEquals(2 * CarAdapter.WRITE_GAP_MS - 100, CarAdapter.reserveWrite(code, 1100)); // queued behind it
+        assertEquals(0, CarAdapter.reserveWrite(code, 5000));   // long after: at once
+        assertEquals(0, CarAdapter.reserveWrite(code + 1, 5000)); // other settings are independent
+        assertTrue(CarAdapter.WRITE_GAP_MS > 300);              // SAIC's COALESCE_TIME_MS
+    }
 }

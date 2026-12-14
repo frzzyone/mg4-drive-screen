@@ -209,7 +209,28 @@ final class CarAdapter {
         return write(SET_FAN, p -> p.writeInt(level));
     }
 
+    /**
+     * SAIC's caradapter silently drops a climate write that comes within COALESCE_TIME_MS (300 ms) of the last one it
+     * took for the same setting (HvacDataStore.shouldSetDriverTemp etc., firmware R27; log 2026-12-14: every step sent
+     * ~250 ms after the previous one was lost). So writes of one code are spaced by WRITE_GAP_MS, process-wide: the
+     * popup, the driving screen and TempStepper each have their own CarAdapter.
+     */
+    static final long WRITE_GAP_MS = 350;
+    private static final java.util.Map<Integer, Long> nextWrite = new java.util.HashMap<>();
+
+    /** How long a write of `code` must wait now, and books its slot. */
+    static long reserveWrite(int code, long now) {
+        synchronized (nextWrite) {
+            Long free = nextWrite.get(code);
+            long at = free == null ? now : Math.max(now, free);
+            nextWrite.put(code, at + WRITE_GAP_MS);
+            return at - now;
+        }
+    }
+
     private boolean write(int code, java.util.function.Consumer<Parcel> args) {
+        long wait = reserveWrite(code, android.os.SystemClock.uptimeMillis());
+        if (wait > 0) android.os.SystemClock.sleep(wait);   // callers are background threads
         Parcel data = Parcel.obtain(), reply = Parcel.obtain();
         try {
             IBinder b = hvac();
