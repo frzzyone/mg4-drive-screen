@@ -142,10 +142,10 @@ The two view ids it keeps **must** match the car's SystemUI, or SystemUI can cra
 
 ```sh
 aapt2 dump resources SystemUI.apk | grep -E "img_(front|rear)_lamp"   # SWI131: 0x7f0800ae / 0x7f0800b0
-sh overlay/build.sh                                                   # → mg4drive-nofog.apk
+sh overlay/build.sh                                                   # → mg4nofog.apk
 ```
 
-Install `mg4drive-nofog.apk`, then `adb shell cmd overlay enable local.mg4drive.overlay.nofog` and restart the
+Install `mg4nofog.apk`, then `adb shell cmd overlay enable local.mg4drive.overlay.nofog` and restart the
 head unit. Undo: `cmd overlay disable local.mg4drive.overlay.nofog` and restart. **Disable the overlay before a
 firmware update** and re-check the ids afterwards. As a safety net, MG4 Rescue (below) switches the overlay off at
 every boot if SystemUI's ids or its version changed, or if MG4 Drive Screen is gone. That only protects the

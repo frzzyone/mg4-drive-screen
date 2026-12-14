@@ -13,5 +13,5 @@ rm -f build/*.flat build/*.apk; mkdir -p build
 "$BT/aapt2" dump resources build/unsigned.apk | grep -E "0x7f0800ae id/img_front_lamp" >/dev/null || { echo "front lamp id wrong" >&2; exit 1; }
 "$BT/aapt2" dump resources build/unsigned.apk | grep -E "0x7f0800b0 id/img_rear_lamp" >/dev/null || { echo "rear lamp id wrong" >&2; exit 1; }
 "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
-"$BT/apksigner" sign --key ../keys/platform.pk8 --cert ../keys/platform.x509.pem --out ../mg4drive-nofog.apk build/aligned.apk
-echo "signed: mg4drive-nofog.apk"
+"$BT/apksigner" sign --key ../keys/platform.pk8 --cert ../keys/platform.x509.pem --out ../mg4nofog.apk build/aligned.apk
+echo "signed: mg4nofog.apk"
