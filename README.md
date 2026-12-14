@@ -15,8 +15,9 @@ Built for one car (SWI131 firmware, left-hand drive) and tested in it; other A9-
 - **Phone** over Bluetooth: signal, battery and name; the name is white while the phone's audio is the
   media source.
 - **Rear fog light** button, shown while the lights are on.
-- **Reverse view** in R: the closest obstacle behind in cm, large, and the four rear parking sensors around the
-  car's rear (7 steps each, red when close). Your own top-view photo of the car goes in `app/src/main/assets/mg4_rear.png`
+- **Reverse view** in R, over whatever app is in front: the closest obstacle behind in cm, large, and the four rear
+  parking sensors around the car's rear (7 steps each, red when close). It replaces SAIC's parking view, which is
+  switched off only while ours can stand in (see *MG4 Rescue*). Your own top-view photo of the car goes in `app/src/main/assets/mg4_rear.png`
   (not included: without it the car is a plain outline).
 
 Every touchable control gives feedback: the pressed plate flashes briefly, with the system click if touch sounds are on.
@@ -145,6 +146,17 @@ head unit. Undo: `cmd overlay disable local.mg4drive.overlay.nofog` and restart.
 firmware update** and re-check the ids afterwards. As a safety net, MG4 Drive Screen compares SystemUI's ids at
 every boot and switches the overlay off by itself if they changed. That only protects the *following* starts (the
 check runs once SystemUI is already up), so disabling it before an update is still the real protection.
+
+## MG4 Rescue
+
+`rescue/` builds **MG4 Rescue** (`mg4rescue.apk`, signed by `sign.sh`), a small separate app that puts SAIC's own
+screens back if MG4 Drive Screen can't stand in for them. Install it next to the app and open it once. Its watchdog
+then switches SAIC's parking view back on within a second whenever MG4 Drive Screen's filter isn't running
+(force-stop, uninstall, crash). It also does so at every boot and when MG4 Drive Screen is uninstalled. A USB stick
+with an empty `mg4drive_rescue.txt` at its top level makes it restore SAIC's home screen too (groundwork for a
+launcher replacement, see [design/launcher-replacement.md](design/launcher-replacement.md)).
+
+By hand: `adb shell appops set com.saicmotor.evs SYSTEM_ALERT_WINDOW default` brings SAIC's parking view back.
 
 ## Debugging
 

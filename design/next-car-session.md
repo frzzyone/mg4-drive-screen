@@ -72,3 +72,6 @@ rescue app, because `adb shell pm enable` is refused on the car: only a system-u
       PDC-only mode); 5.2 draws ours in a window above it. Works. Still to watch: zone → band calibration while
       creeping back, and that SAIC's view returns when our app isn't in front.
 - [ ] Still open: does SAIC's home ever cover our screen after boot; the older items in sections 1–2.
+- [x] 5.3 + Rescue 1.2 (2026-12-14): our reverse view over any app (SAIC's home, other apps, ours), 120–130 ms after
+      the car reports R; SAIC's view switched off while ours is healthy. Force-stop test: the watch switched SAIC's
+      view back on within 1 s (stock view seen in R); reopening the app re-enabled the filter and ours took over again.
