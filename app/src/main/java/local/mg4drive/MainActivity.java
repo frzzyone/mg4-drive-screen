@@ -94,6 +94,10 @@ public class MainActivity extends Activity {
                 }
                 ui.post(() -> {
                     lastFresh = android.os.SystemClock.uptimeMillis();
+                    if (startedAt > 0) {
+                        Logbook.i("car data " + (lastFresh - startedAt) + " ms after start, gear " + s.gear);
+                        startedAt = 0;
+                    }
                     shown = s;
                     s.clock = clock();
                     show(s);
@@ -178,14 +182,19 @@ public class MainActivity extends Activity {
     }
 
     // Poll only while the screen is visible.
+    private long startedAt;               // uptime of onStart, until the first car data after it (0 = logged)
+
     @Override protected void onStart() {
         super.onStart();
         visible = true;
+        startedAt = android.os.SystemClock.uptimeMillis();
+        Logbook.i("screen started");
         startPolling();
         ui.post(uiTick);
     }
 
     @Override protected void onStop() {
+        Logbook.i("screen stopped");
         visible = false;
         reverseWindow(false);
         running = false;
@@ -474,6 +483,7 @@ public class MainActivity extends Activity {
         if (!on) {
             wm.removeView(reverse);
             reverse = null;
+            Logbook.i("reverse view hidden");
             return;
         }
         ScreenView v = new ScreenView(this);
@@ -485,6 +495,7 @@ public class MainActivity extends Activity {
         try {
             wm.addView(v, lp);
             reverse = v;
+            Logbook.i("reverse view shown");
         } catch (RuntimeException e) {
             reverseRefused = true;                        // once: SAIC's view stays, ours shows under it
             Logbook.w("reverse window refused", e);
