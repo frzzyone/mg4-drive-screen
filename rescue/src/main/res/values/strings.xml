@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="watch_desc">Switches SAIC\'s parking view back on whenever MG4 Drive Screen\'s own reverse view can\'t stand in for it.</string>
+</resources>
