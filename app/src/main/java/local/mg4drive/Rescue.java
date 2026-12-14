@@ -228,11 +228,12 @@ final class Rescue {
     }
 
     /** "on" / "off", "off after restart" / "on after restart" when switched since SystemUI started. */
+    /** SAIC's floating fog button, as the overlay leaves it: "hidden" / "shown", "... after restart" while pending. */
     static String fogRow() {
         Boolean on = fogEnabled();
-        if (on == null) return "not installed";
-        if (fogAtStart != null && on != fogAtStart) return (on ? "on" : "off") + " after restart";
-        return on ? "on" : "off";
+        if (on == null) return "shown (no overlay)";
+        String button = on ? "hidden" : "shown";
+        return fogAtStart != null && on != fogAtStart ? button + " after restart" : button;
     }
 
     static boolean fogPending() {

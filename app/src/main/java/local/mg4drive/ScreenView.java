@@ -41,7 +41,7 @@ final class ScreenView extends View {
         switch (label) {
             case "Wi-Fi": return WIFI;
             case "ADB": return ADB;
-            case "Fog overlay": return FOG;
+            case "Fog": return FOG;
             case "Power": return RESET_POWER;
             case "Phone": return PHONE_SOURCE;
             case "Reverse": return REVERSE_SOURCE;
@@ -261,9 +261,10 @@ final class ScreenView extends View {
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
             boolean amber = i == RESTART && armedNow && armed == RESTART;
             float l = colStart(BUTTON_COLS[i][0]), r = colEnd(BUTTON_COLS[i][1]);
+            boolean off = i == RESTART && restarting;      // confirmed: disabled, dim, "Restarting…"
             plate(c, l, 600, r, 664, amber ? AMBER : KERB);
-            num.setColor(amber ? ASPHALT : WHITE);
-            c.drawText(amber ? "Confirm" : SERVICE_BUTTONS[i], (l + r) / 2, 643, num);
+            num.setColor(amber ? ASPHALT : off ? HAZE : WHITE);
+            c.drawText(amber ? "Confirm" : off ? "Restarting…" : SERVICE_BUTTONS[i], (l + r) / 2, 643, num);
         }
         num.setTextAlign(Paint.Align.LEFT);
         label.setTextSize(40);
@@ -321,7 +322,17 @@ final class ScreenView extends View {
     }
 
     /** Restart and the power bar reset need a second tap within ARM_MS ("Confirm"); the rest act at once. */
+    /** Restart confirmed: the button reads "Restarting…" and takes no more taps, until the process ends. */
+    private volatile boolean restarting;
+
+    /** Android refused the restart: the button works again (the reason is in the log). */
+    void restartFailed() {
+        restarting = false;
+        invalidate();
+    }
+
     private void pressService(int i) {
+        if (i == RESTART && restarting) return;           // disabled while the head unit goes down
         playSoundEffect(android.view.SoundEffectConstants.CLICK);
         long now = android.os.SystemClock.uptimeMillis();
         if ((i == RESTART || i == RESET_POWER) && !(armed == i && confirms(now, armedAt))) {
@@ -336,6 +347,7 @@ final class ScreenView extends View {
         armed = -1;
         armedAt = 0;
         armedUntil = 0;
+        if (i == RESTART) restarting = true;
         invalidate();
         onService.accept(i);
     }

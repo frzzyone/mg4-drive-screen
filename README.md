@@ -82,7 +82,8 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
   - **Phone**: make the phone the media source.
   - **Reverse**: our reverse view ⇄ SAIC's (kept across restarts).
   - **Power**: reset the power bar to its starting limits (then "Confirm" within 3 s).
-  - **Fog overlay**: switch the Hide Fog Button overlay off / on; applies at the next restart.
+  - **Fog**: SAIC's floating fog button, **hidden** (the Hide Fog Button overlay is on) or **shown**; a tap switches
+    the overlay, which applies at the next restart.
 - **Buttons**, under the status column: **Wi-Fi** (Android's Wi-Fi settings, to add a network), **Files** (the Files
   app on Downloads, where an APK pushed over ADB lands: tap it to install) and **Restart MHU** (tap, then "Confirm"
   within 3 s).
@@ -151,7 +152,7 @@ head unit. Undo: `cmd overlay disable local.mg4drive.overlay.nofog` and restart.
 firmware update** and re-check the ids afterwards. As a safety net, MG4 Rescue (below) switches the overlay off at
 every boot if SystemUI's ids or its version changed, or if MG4 Drive Screen is gone. That only protects the
 *following* starts (the check runs once SystemUI is already up), so disabling it before an update is still the real
-protection. The service panel's Fog overlay row switches it on only when the ids match.
+protection. The service panel's Fog row switches it on only when the ids match.
 
 ## MG4 Rescue
 

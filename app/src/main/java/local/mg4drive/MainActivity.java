@@ -139,7 +139,16 @@ public class MainActivity extends Activity {
                 case ScreenView.ADB: new Thread(() -> { Rescue.adbTap(this); serviceWanted = true; }, "adb-enable").start(); break;
                 case ScreenView.FILES: open(new android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); break;
                 case ScreenView.FOG: bg.post(() -> Rescue.fogTap(this)); break;
-                case ScreenView.RESTART: bg.post(() -> Rescue.restart(this)); break;
+                case ScreenView.RESTART:
+                    bg.post(() -> {
+                        try {
+                            Rescue.restart(this);
+                        } catch (RuntimeException e) {
+                            Logbook.w("restart refused", e);
+                            ui.post(screen::restartFailed);
+                        }
+                    });
+                    break;
                 case ScreenView.PHONE_SOURCE: PhoneAudio.toPhone(this, "service panel"); break;
                 case ScreenView.REVERSE_SOURCE: {                   // ours ⇄ SAIC's, kept across restarts
                     boolean saic = android.provider.Settings.Global.getInt(getContentResolver(), ReverseWatch.USE_SAIC, 0) == 1;
@@ -506,7 +515,7 @@ public class MainActivity extends Activity {
                 {"Car", carRow},
                 {"Phone", phoneRow},
                 {"Power", power},
-                Rescue.fogPending() ? new String[]{"Fog overlay", Rescue.fogRow(), "amber"} : new String[]{"Fog overlay", Rescue.fogRow()},
+                Rescue.fogPending() ? new String[]{"Fog", Rescue.fogRow(), "amber"} : new String[]{"Fog", Rescue.fogRow()},
                 {"Reverse", ReverseWatch.status},
         };
     }
