@@ -52,3 +52,15 @@ and `PackageManagerService.chooseBestActivity` returns the higher priority befor
 Rough cost: steps 1–5 are a few hundred lines; the safety net is the larger part (MG4Dash's rescue app is ~1900
 lines). The gain over today: no SAIC home at all, our screen is first (it already opens ~6 s after SAIC's home
 since 4.7), and the Home button brings back the driving screen.
+
+## Checked in the firmware (2026-12-14, R27)
+
+- **One callback slot.** `LauncherService.registerCallback` stores a single `mLauncherCallback` and hands it to
+  `ModeManager.setCallback`. Registering ours replaces SAIC home's, so never register it while SAIC's home is
+  still enabled, not even as a test. Binding without registering is harmless (the service is already running).
+- **Nothing else opens SAIC's home by name.** Of the 90 system apps, only BTCall names
+  `com.saicmotor.launcher.view.MainActivity`, in `PhoneUtils.startLauncherActivity`. Nothing calls it, and it has no
+  try/catch. The others use the bare package name: the `CommandParcelable` sender, and SystemUI's navigation-bar
+  styling whitelist (`NavigationBarTopView.initWhiteList`). Neither breaks if the home activity is disabled.
+- SystemUI opens the launcher's `SettingGuideActivity` / `SettingGuideAs33Activity` itself, so those must stay
+  enabled (step 2 already keeps them).
