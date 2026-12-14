@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
                     lastFresh = android.os.SystemClock.uptimeMillis();
                     shown = s;
                     s.clock = clock();
-                    screen.show(s);
+                    show(s);
                 });
             } catch (Throwable t) {                // never let one bad read kill the screen
                 Logbook.w("poll failed", t);
@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
         @Override public void run() {
             if (android.os.SystemClock.uptimeMillis() - lastFresh > 2000) shown = new State();   // stale: dashes
             shown.clock = clock();
-            screen.show(shown);
+            show(shown);
             ui.postDelayed(this, 500);
         }
     };
@@ -187,6 +187,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onStop() {
         visible = false;
+        reverseWindow(false);
         running = false;
         bg.removeCallbacks(poll);
         ui.removeCallbacks(uiTick);
@@ -452,6 +453,44 @@ public class MainActivity extends Activity {
     }
 
     /** The service panel's status rows: {label, value} or {label, value, "amber"} (background thread). */
+    private void show(State s) {
+        screen.show(s);
+        reverseWindow(Integer.valueOf(2).equals(s.gear));
+        if (reverse != null) reverse.show(s);
+    }
+
+    private ScreenView reverse;           // R: the reverse view again, in a window above SAIC's
+    private boolean reverseRefused;
+
+    /**
+     * In R, SAIC's EVS app shows its parking view in a SYSTEM_ERROR window, above every app, so our reverse view goes
+     * in a window one layer higher: TYPE_SECURE_SYSTEM_OVERLAY (2015, hidden in the SDK; the system uid may add it).
+     * It goes away with R, when this screen stops, and after 2 s without car data (uiTick blanks the gear), which
+     * brings SAIC's view back. It takes every touch, so nothing reaches SAIC's hidden buttons.
+     */
+    private void reverseWindow(boolean on) {
+        if (on == (reverse != null) || (on && reverseRefused)) return;
+        android.view.WindowManager wm = getSystemService(android.view.WindowManager.class);
+        if (!on) {
+            wm.removeView(reverse);
+            reverse = null;
+            return;
+        }
+        ScreenView v = new ScreenView(this);
+        v.setOnTouchListener((view, e) -> true);
+        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT, 2015, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_FULLSCREEN,
+                android.graphics.PixelFormat.OPAQUE);
+        try {
+            wm.addView(v, lp);
+            reverse = v;
+        } catch (RuntimeException e) {
+            reverseRefused = true;                        // once: SAIC's view stays, ours shows under it
+            Logbook.w("reverse window refused", e);
+        }
+    }
+
     /** Another app's screen (Wi-Fi settings, Files' Downloads); a missing one must not take down the process. */
     private void open(android.content.Intent i) {
         try {
