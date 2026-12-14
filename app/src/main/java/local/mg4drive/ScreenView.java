@@ -27,7 +27,15 @@ final class ScreenView extends View {
             fill = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
     private MainActivity.State s = new MainActivity.State();
-    private boolean showLog;            // three taps on the gears toggle the log overlay (no ADB in the car)
+    private volatile boolean showLog;   // three taps on the gears toggle the service panel (log + status + buttons)
+    // Service panel (design/service_panel5*_grid.png): status rows {label, value, "amber"?}, lit buttons, restart arming.
+    static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Wi-Fi settings", "ADB", "Fog overlay", "Restart head unit", "Close app"};
+    static final int RESTART = 4;
+    static final long ARM_MS = 3000;
+    private String[][] serviceRows = new String[0][];
+    private boolean[] serviceLit = new boolean[SERVICE_BUTTONS.length];
+    private long armedUntil;
+    java.util.function.IntConsumer onService = i -> { };
     private int gearTaps;
     private long gearTapAt;
     private final GestureDetector gestures;
@@ -50,6 +58,12 @@ final class ScreenView extends View {
         gestures = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { return true; }
             @Override public boolean onSingleTapUp(MotionEvent e) {
+                int button = showLog ? serviceButton(e) : -1;
+                if (button >= 0) {
+                    pressService(button);
+                    return true;
+                }
+                if (showLog && !onGears(e)) return true;       // the panel covers the screen: nothing under it is pressed
                 if (onFogPlate(e)) {
                     fogPressedAt = android.os.SystemClock.uptimeMillis();   // press feedback, as in the climate popup
                     playSoundEffect(android.view.SoundEffectConstants.CLICK);
@@ -127,15 +141,82 @@ final class ScreenView extends View {
     private void drawLog(Canvas c) {
         fill.setColor(0xEE1A1D21);
         c.drawRect(0, 0, W, H, fill);
+        // Log: cols 1-7, the last 15 lines, cut with "…" before the status panel.
         label.setTextSize(26);
         label.setColor(WHITE);
-        float y = 48;
-        for (String line : Logbook.recent()) {
-            c.drawText(line.length() > 130 ? line.substring(0, 130) + "…" : line, MARGIN, y, label);
-            y += 30;
+        java.util.List<String> lines = Logbook.recent();
+        float y = 52;
+        for (String line : lines.subList(Math.max(0, lines.size() - 15), lines.size())) {
+            c.drawText(fit(line, label, colEnd(7) - MARGIN), MARGIN, y, label);
+            y += 34;
         }
+        // Status: cols 8-12, y 32-544, rows 56 px apart; amber = something to act on (the adb line, a pending switch).
+        fill.setColor(0xFF22262B);
+        r.set(colStart(8) - GUT, 32, colEnd(12), 544);
+        c.drawRoundRect(r, 12, 12, fill);
+        String[][] rows = serviceRows;
+        num.setTextSize(32);
+        for (int i = 0; i < rows.length; i++) {
+            float base = 76 + i * 56;
+            label.setColor(HAZE);
+            c.drawText(rows[i][0], colStart(8), base, label);
+            num.setColor(rows[i].length > 2 ? AMBER : WHITE);
+            c.drawText(fit(rows[i][1], num, colEnd(12) - colStart(9)), colStart(9), base, num);
+        }
+        // Buttons: one 64 px row on the climate row's line (y 600-664), two columns each; white = on.
+        boolean armed = android.os.SystemClock.uptimeMillis() < armedUntil;
+        num.setTextAlign(Paint.Align.CENTER);
+        for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
+            boolean lit = serviceLit[i], amber = i == RESTART && armed;
+            plate(c, colStart(1 + 2 * i), 600, colEnd(2 + 2 * i), 664, amber ? AMBER : lit ? WHITE : KERB);
+            num.setColor(amber || lit ? ASPHALT : WHITE);
+            c.drawText(amber ? "Tap again" : SERVICE_BUTTONS[i], (colStart(1 + 2 * i) + colEnd(2 + 2 * i)) / 2, 643, num);
+        }
+        num.setTextAlign(Paint.Align.LEFT);
         label.setTextSize(40);
         label.setColor(HAZE);
+    }
+
+    /** s, cut with "…" to fit width w with paint p. */
+    private static String fit(String s, Paint p, float w) {
+        if (p.measureText(s) <= w) return s;
+        int n = s.length();
+        while (n > 0 && p.measureText(s, 0, n) + p.measureText("…") > w) n--;
+        return s.substring(0, n) + "…";
+    }
+
+    boolean logShown() { return showLog; }
+
+    /** New status rows and lit buttons (main thread). */
+    void service(String[][] rows, boolean[] lit) {
+        serviceRows = rows;
+        serviceLit = lit;
+        if (showLog) invalidate();
+    }
+
+    /** Which service button a tap is on, or -1 (design px; a little slack, as the fog plate). */
+    private int serviceButton(MotionEvent e) {
+        float[] p = design(e);
+        if (p[1] < 600 - 16 || p[1] > 664 + 16) return -1;
+        for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
+            if (p[0] >= colStart(1 + 2 * i) - 8 && p[0] <= colEnd(2 + 2 * i) + 8) return i;
+        }
+        return -1;
+    }
+
+    /** Restart needs a second tap within ARM_MS ("Tap again"); the rest act at once. */
+    private void pressService(int i) {
+        playSoundEffect(android.view.SoundEffectConstants.CLICK);
+        long now = android.os.SystemClock.uptimeMillis();
+        if (i == RESTART && now >= armedUntil) {
+            armedUntil = now + ARM_MS;
+            invalidate();
+            postInvalidateDelayed(ARM_MS + 50);
+            return;
+        }
+        armedUntil = 0;
+        invalidate();
+        onService.accept(i);
     }
 
     // ---- top band: gears, power, speed / % / range, clock ----

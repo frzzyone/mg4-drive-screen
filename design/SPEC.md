@@ -111,3 +111,11 @@ In R the driving screen gives way to the rear parking sensors; it comes back as 
 - Data (read only in R, area 0x1000000): 0x2140B97B closest cm, 0x2140B976–79 zones RL RML RMR RR,
   0x2140B970 status. ~3 updates/s.
 
+## Service panel (2026-12-14, v5.1)
+
+Three taps on the gear column. Over the dimmed screen: the log on cols 1–7 (last 15 lines, 26 px, cut with "…"),
+a status panel on cols 8–12 (y 32–544, rows 56 px apart: label haze 26 px on col 8, value 32 px from col 9; amber =
+something to act on: the `adb connect` line, a fog switch pending the next restart), and one row of six 64 px plates
+on the climate row's line (y 600–664), two columns each: Wi-Fi, Wi-Fi settings, ADB, Fog overlay, Restart head unit
+(first tap: amber "Tap again" for 3 s), Close app. White plate = on. Nothing under the panel takes taps.
+

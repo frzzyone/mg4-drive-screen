@@ -72,6 +72,8 @@ public class MainActivity extends Activity {
 
     private String demo;                       // set by: adb shell am start -n local.mg4drive/.MainActivity --es demo cycle
     private volatile boolean running;          // stops the poll from re-posting itself after onStop
+    private volatile boolean serviceWanted;   // refresh the service panel's status now
+    private Integer lastSaicGear;             // background thread: did SAIC's car-state service answer
     private volatile boolean snapshotWanted;   // set by opening the log, served by the next poll
     private long lastFresh;                    // main thread: when the last car reading arrived
     private State shown = new State();         // main thread
@@ -83,6 +85,13 @@ public class MainActivity extends Activity {
                 long t0 = android.os.SystemClock.uptimeMillis();
                 State s = demo != null ? Demo.state(demo, tick++) : read(tick++ % HZ == 0);
                 lastPollMs = android.os.SystemClock.uptimeMillis() - t0;
+                if (screen.logShown() && (serviceWanted || tick % HZ == 0)) {   // service panel: once a second
+                    serviceWanted = false;
+                    String[][] rows = serviceRows();
+                    boolean[] lit = {Rescue.wifiConnected(MainActivity.this), false, Rescue.adbOn(),
+                            Boolean.TRUE.equals(Rescue.fogEnabled()), false, false};
+                    ui.post(() -> screen.service(rows, lit));
+                }
                 ui.post(() -> {
                     lastFresh = android.os.SystemClock.uptimeMillis();
                     shown = s;
@@ -118,7 +127,19 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("scale", MODE_PRIVATE);
         scale = new PowerScale(prefs.getFloat("regen", 0), prefs.getFloat("draw", 0));
         screen = new ScreenView(this);
-        screen.onLogShown = () -> snapshotWanted = true;
+        screen.onLogShown = () -> { snapshotWanted = true; serviceWanted = true; };
+        screen.onService = i -> {                          // service panel buttons (ScreenView.SERVICE_BUTTONS)
+            switch (i) {
+                case 0: bg.post(() -> Rescue.wifiTap(this)); break;
+                case 1: startActivity(new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); break;
+                case 2: new Thread(() -> { Rescue.adbTap(this); serviceWanted = true; }, "adb-enable").start(); break;
+                case 3: bg.post(Rescue::fogTap); break;
+                case ScreenView.RESTART: bg.post(() -> Rescue.restart(this)); break;
+                default: finish();                         // Close app: back to SAIC's home
+            }
+            serviceWanted = true;
+        };
         screen.onSlide = (kind, steps) -> bg.post(() -> slide(kind, steps));
         screen.onFogTap = () -> bg.post(() -> {
             if (demo != null) return;                   // the demo's fog plate must never press the real light
@@ -315,6 +336,7 @@ public class MainActivity extends Activity {
         Float speed = car.getFloat(SPEED, GLOBAL);
         s.speed = speed == null ? null : Math.abs(speed);    // negative in reverse
         Integer saicGear = adapter.gearState();       // A9 firmwares: SAIC's car-state service
+        lastSaicGear = saicGear;
         Integer propGear = car.getInt(GEAR, Vhal.AREA_GLOBAL);
         if (Values.gearName(propGear) == null) propGear = car.getInt(GEAR, 0);   // area may answer 0 instead of failing
         s.gear = saicGear != null && Values.saicGear(saicGear) != null ? Values.saicGear(saicGear) : propGear;
@@ -426,6 +448,35 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Logbook.w("can't hide the car's bars", e);
         }
+    }
+
+    /** The service panel's status rows: {label, value} or {label, value, "amber"} (background thread). */
+    private String[][] serviceRows() {
+        String version;
+        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { version = "?"; }
+        String started = BootReceiver.openedBy == null ? "opened by hand"
+                : BootReceiver.openedAfterS + " s after boot · " + BootReceiver.openedBy;
+        String ok = " ✓", bad = " ✗";
+        String carRow = "climate" + (climate.on != null ? ok : bad) + " · gear" + (lastSaicGear != null ? ok : bad)
+                + " · properties" + (car.connected() ? ok : bad);
+        Phone.Status ph = phoneStatus;
+        String phoneRow = (ph == null || !ph.connected ? "no phone" : ph.name) + " · media source: "
+                + Rescue.sourceName(PhoneAudio.lastSource(this));
+        boolean learned = scale.maxDraw > PowerScale.START_DRAW || scale.maxRegen > PowerScale.START_REGEN;
+        String power = String.format(java.util.Locale.ROOT, "drive %.0f kW · regen %.0f kW %s",
+                scale.maxDraw, scale.maxRegen, learned ? "(learned)" : "(starting values)");
+        String adb = Rescue.adbRow();
+        return new String[][]{
+                {"App", version + " · " + systemProperty("ro.build.mt2712.version")},
+                {"Started", started},
+                {"Wi-Fi", Rescue.wifiRow(this)},
+                adb.startsWith("adb connect") ? new String[]{"ADB", adb, "amber"} : new String[]{"ADB", adb},
+                {"Car", carRow},
+                {"Phone", phoneRow},
+                {"Power", power},
+                Rescue.fogPending() ? new String[]{"Fog overlay", Rescue.fogRow(), "amber"} : new String[]{"Fog overlay", Rescue.fogRow()},
+                {"Poll", lastPollMs + " ms of " + POLL_MS + " · " + HZ + " Hz"},
+        };
     }
 
     private static String systemProperty(String key) {

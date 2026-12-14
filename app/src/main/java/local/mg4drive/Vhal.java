@@ -18,6 +18,8 @@ final class Vhal {
 
     private Object car;
     private volatile Object props;
+
+    boolean connected() { return props != null; }
     private volatile boolean typedOnly;   // getProperty() missing on this build: use the typed getters
     private final Set<Integer> reported = ConcurrentHashMap.newKeySet();
 

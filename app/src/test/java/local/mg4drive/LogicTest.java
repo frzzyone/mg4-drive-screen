@@ -182,4 +182,13 @@ public class LogicTest {
             }
         }
     }
+
+    @Test public void mediaSourceNames() {
+        assertEquals("radio", Rescue.sourceName(1));          // FM
+        assertEquals("radio", Rescue.sourceName(3));          // DAB
+        assertEquals("phone", Rescue.sourceName(5));
+        assertEquals("USB", Rescue.sourceName(7));
+        assertEquals("unknown", Rescue.sourceName(null));
+        assertEquals("source 99", Rescue.sourceName(99));
+    }
 }

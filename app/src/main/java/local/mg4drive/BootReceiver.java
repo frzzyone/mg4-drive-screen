@@ -13,7 +13,9 @@ import android.content.Intent;
 public class BootReceiver extends BroadcastReceiver {
     /** Only this soon after boot: the filter also reconnects when the app is updated or accessibility changes. */
     static final long BOOT_WINDOW_MS = 120_000;
-    private static boolean opened;            // this process, this boot: open once, never pull the driver back later
+    private static boolean opened;
+    static volatile String openedBy;                   // for the service panel: which signal opened the screen
+    static volatile long openedAfterS;            // this process, this boot: open once, never pull the driver back later
 
     private static boolean fogChecked;
 
@@ -52,6 +54,8 @@ public class BootReceiver extends BroadcastReceiver {
         long up = android.os.SystemClock.elapsedRealtime();
         if (opened || up > BOOT_WINDOW_MS) return;
         opened = true;
+        openedBy = why;
+        openedAfterS = up / 1000;
         checkFog(ctx);
         Logbook.i(why + " after " + up / 1000 + " s: opening");
         // Explicit: the climate popup is in the app list too, so "the launch intent" could pick the wrong screen.

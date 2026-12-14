@@ -57,14 +57,28 @@ On the driving screen:
 - **Two fingers up / down**: fan ±1 (1–11).
 - **One finger left / right**: media volume (0–32).
 - **Tap the fog button**: rear fog on / off.
-- **Tap the gear indicator three times**: show / hide the diagnostic log (opening it also takes a snapshot of the
-  raw values).
+- **Tap the gear indicator three times**: show / hide the service panel (below).
 
 To leave the driving screen, use the car's Home button.
 
 While you slide, a card shows what's changing and its value, and fades a second after you let go:
 
 ![Volume slide](design/emulator/gesture_volume.png)
+
+## Service panel
+
+Three taps on the gear indicator open it (and take a snapshot of the raw values into the log):
+
+- **Log** (left) and a **live status** column (right): app and firmware version, which boot signal opened the screen
+  and when, Wi-Fi network / IP / signal, ADB, the car connections, phone and media source, the power bar's learned
+  limits, the fog overlay, and how long one read of the car takes.
+- **Wi-Fi**: switch on and reconnect to the best saved network (a phone hotspot joined once before).
+  **Wi-Fi settings**: Android's Wi-Fi screen, to add a network.
+- **ADB**: what [ADBUtil](https://github.com/lkernan/ADBUtil) does, plus a relay from port 5556 to adbd's 5555 (the
+  car's firewall drops 5555), running inside the app until the next restart. The status shows the exact
+  `adb connect <ip>:5556` line to type.
+- **Fog overlay**: switch the Hide Fog Button overlay off / on; applies at the next restart.
+- **Restart head unit** (tap, then "Tap again" within 3 s) and **Close app** (back to SAIC's home).
 
 ## What it does to the car
 
@@ -138,8 +152,8 @@ check runs once SystemUI is already up), so disabling it before an update is sti
 - `--ez measure true` — measures how often the car updates speed / voltage / current.
 - `adb logcat -s MG4Drive` — the app's log.
 
-ADB on SWI131 only worked over Wi-Fi: phone hotspot, [ADBUtil](https://github.com/lkernan/ADBUtil) with a
-relay from port 5556 to adbd's 5555 (the car's firewall drops 5555).
+ADB on SWI131 only works over Wi-Fi: join a phone hotspot, then the service panel's **ADB** button (or
+[ADBUtil](https://github.com/lkernan/ADBUtil) with a 5556 relay), and `adb connect <ip>:5556`.
 
 ## Credits
 
