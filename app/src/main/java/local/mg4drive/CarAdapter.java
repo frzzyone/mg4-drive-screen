@@ -218,6 +218,14 @@ final class CarAdapter {
     static final long WRITE_GAP_MS = 350;
     private static final java.util.Map<Integer, Long> nextWrite = new java.util.HashMap<>();
 
+    /** After a write: the next one of `code` waits a full gap from now (binder time can eat into a booked slot). */
+    static void wrote(int code, long now) {
+        synchronized (nextWrite) {
+            Long free = nextWrite.get(code);
+            nextWrite.put(code, Math.max(free == null ? 0 : free, now + WRITE_GAP_MS));
+        }
+    }
+
     /** How long a write of `code` must wait now, and books its slot. */
     static long reserveWrite(int code, long now) {
         synchronized (nextWrite) {
@@ -238,6 +246,7 @@ final class CarAdapter {
             data.writeInterfaceToken(HVAC);
             if (args != null) args.accept(data);
             transact(b, code, data, reply);
+            wrote(code, android.os.SystemClock.uptimeMillis());
             return true;
         } catch (Exception e) {
             hvac = null;

@@ -32,11 +32,13 @@ final class PhoneAudio extends BroadcastReceiver {
     }
 
     @Override public void onReceive(Context ctx, Intent i) {
+        h.removeCallbacksAndMessages(null);                         // any change: a pending switch is stale
         if (i.getIntExtra("android.bluetooth.profile.extra.STATE", -1) != CONNECTED) return;
         Context app = ctx.getApplicationContext();
-        h.removeCallbacksAndMessages(null);
         h.postDelayed(() -> toPhone(app), SETTLE_MS);
     }
+
+    void cancel() { h.removeCallbacksAndMessages(null); }
 
     private void toPhone(Context ctx) {
         Integer before = lastSource(ctx);

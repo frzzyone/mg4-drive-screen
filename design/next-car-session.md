@@ -27,7 +27,8 @@ Everything parked; reverse tests with the foot on the brake.
 
 ## 3. Parking sensors — DONE 2026-12-14 (SAIC's own CarAdapterService log during the probe)
 
-All at **area 0x1000000** (16777216); our probe read area 0 and saw nothing. ~3 updates/s while in R.
+All at area 0x1000000 (= Vhal.AREA_GLOBAL, which the app already reads first). Our probe saw nothing because it
+polled the wrong ids (0x2140B47x: SAIC's decimal ids converted to hex wrongly). ~3 updates/s while in R.
 - `0x2140B97B` closest rear obstacle, **cm**: 255 = nothing in range, 105 → 24 as the car crept back; 0 when off.
 - `0x2140B976..79` rear zones RL, RML, RMR, RR (SAIC's getRadarRanges order): lower = closer (seen 7 → 1), 0 = off.
 - `0x2140B970` PDC status: 1 active (R), 3 off / not available, 0 seen briefly on entering R.

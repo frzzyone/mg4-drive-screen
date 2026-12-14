@@ -56,8 +56,8 @@ public class MainActivity extends Activity {
     private CarAdapter adapter;
     private PowerScale scale;
     private SharedPreferences prefs;
-    private HandlerThread thread;
-    private Handler bg;
+    private HandlerThread thread, fanThread;
+    private Handler bg, fan;
     private ScreenView screen;
     private boolean visible;                   // main thread only
     // background thread only
@@ -144,6 +144,9 @@ public class MainActivity extends Activity {
         thread = new HandlerThread("car");
         thread.start();
         bg = new Handler(thread.getLooper());
+        fanThread = new HandlerThread("fan");             // fan writes wait for SAIC's 300 ms spacing: never on the poll
+        fanThread.start();
+        fan = new Handler(fanThread.getLooper());
         adapter = new CarAdapter(this);
         adapter.bind();
         temps = TempStepper.get(this);
@@ -175,6 +178,7 @@ public class MainActivity extends Activity {
         ui.removeCallbacksAndMessages(null);
         bg.removeCallbacksAndMessages(null);
         thread.quitSafely();
+        fanThread.quitSafely();
         adapter.unbind();
         phone.disconnect();
         car.disconnect();
@@ -253,7 +257,8 @@ public class MainActivity extends Activity {
         CarAdapter.Climate c = climate;
         if (steps == 0) {                                  // slide began: start from the car's values
             Float fresh = kind == ScreenView.Slide.TEMP && write ? adapter.readSetTemp() : null;
-            tempTarget = temps.target() != null ? temps.target() : fresh != null ? fresh : c.set;
+            Float walking = temps.target();                 // once: a walk may end between two reads
+            tempTarget = walking != null ? walking : fresh != null ? fresh : c.set;
             fanTarget = c.fan != null && c.fan > 0 && c.fan != 15 && !Boolean.TRUE.equals(c.auto) ? c.fan : null;
             volume = kind != ScreenView.Slide.VOLUME ? volume : write ? adapter.volume() : new int[]{14, 32};
             if (!write && kind == ScreenView.Slide.TEMP && tempTarget == null) tempTarget = 22f;
@@ -273,7 +278,11 @@ public class MainActivity extends Activity {
                 break;
             case FAN:
                 for (int i = 0; i < Math.abs(steps); i++) fanTarget = Values.nextFan(fanTarget, fanTarget == null, steps > 0);
-                if (write && steps != 0 && fanTarget != null) adapter.setFan(fanTarget);
+                if (write && steps != 0 && fanTarget != null) {   // latest target wins; the poll thread never waits
+                    int level = fanTarget;
+                    fan.removeCallbacksAndMessages(null);
+                    fan.post(() -> adapter.setFan(level));
+                }
                 String f = fanTarget == null ? "A" : String.valueOf(fanTarget);
                 int fl = fanTarget == null ? 0 : fanTarget;
                 ui.post(() -> screen.hud(kind, f, "fan", fl, Values.FAN_MAX));

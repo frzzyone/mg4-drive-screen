@@ -92,7 +92,7 @@ final class Parking {
         }
         return pieces = all;
     }
-    /** The car photo, drawn 1:1 with its body centre on CX (made by design/make_rear_asset.py; 195 = body centre). */
+    /** The car photo, drawn 1:1 with its body centre on CX (made by design/tools/make_rear_asset.py; 195 = body centre). */
     static final float PHOTO_LEFT = CX - 195 * 296f / 337;
 
     /** Everything right of the gear column; the caller draws the gears. */

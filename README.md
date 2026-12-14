@@ -15,6 +15,9 @@ Built for one car (SWI131 firmware, left-hand drive) and tested in it; other A9-
 - **Phone** over Bluetooth: signal, battery and name; the name is white while the phone's audio is the
   media source.
 - **Rear fog light** button, shown while the lights are on.
+- **Reverse view** in R: the closest obstacle behind in cm, large, and the four rear parking sensors around the
+  car's rear (7 steps each, red when close). Your own top-view photo of the car goes in `app/src/main/assets/mg4_rear.png`
+  (not included: without it the car is a plain outline).
 
 Every touchable control gives feedback: the pressed plate flashes briefly, with the system click if touch sounds are on.
 

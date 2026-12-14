@@ -89,3 +89,25 @@ list entry "Climate"; ★ again, a tap outside the card or
   exactly as SAIC's climate app (HvacManager.setDriverTemperature clamps to 17.5 / 32.5 when the car's max is 33);
   LO reads back as 17.0. No other values: probing moved the car to unrelated temperatures (35 → 19). Idle = no target: presses start from the car; displays show the target while
   walking.
+
+## Reverse view (2026-12-14, v5.0)
+
+In R the driving screen gives way to the rear parking sensors; it comes back as soon as R is left.
+
+- Gear column unchanged (R lit; three taps still open the log).
+- Distance: the closest rear obstacle in cm exactly where the kW figure is (360 px, right edge col 5, baseline
+  y 320), "cm" from col 6. White ≥ 60 cm, amber < 60, red < 30. Nothing in range (255): "–" and *Nothing behind*;
+  status off (3): "–" and *Sensors off*, right-aligned to col 5 on baseline y 456.
+- The car's rear: a top-view photo, body (widest point) exactly on cols 9–10, rear bumper on the y 400 line, faded
+  from transparent at y 40 to full at y 330. The photo is an MG press image: `assets/mg4_rear.png` is made locally
+  and gitignored; builds without it draw a plain outline on cols 9–10.
+- Sensors: the two lowest edges of a large regular decagon standing on a vertex, a shallow V (18°) under the car.
+  Each edge is split at its midpoint: inner half = middle sensor, outer half = corner sensor (RL RML | RMR RR).
+  7 bands per sensor, one per SAIC zone (1 nearest .. 7), 16 px on a 24 px pitch, mitred along the decagon's spokes,
+  8 px gaps (background-coloured outline). The sensor's zone lights its band: zone 1 red, 2–3 amber, 4–5 white,
+  6–7 haze; the rest stay kerb grey.
+- Grid: centre split = the col 9 / 10 gutter; band 1's bottom vertex at y 480; band 7's outer ends on the centres
+  of cols 7 and 12.
+- Data (read only in R, area 0x1000000): 0x2140B97B closest cm, 0x2140B976–79 zones RL RML RMR RR,
+  0x2140B970 status. ~3 updates/s.
+

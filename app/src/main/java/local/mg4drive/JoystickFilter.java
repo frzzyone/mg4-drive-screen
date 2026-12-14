@@ -24,8 +24,12 @@ public class JoystickFilter extends AccessibilityService {
             setServiceInfo(info);
         }
         Logbook.i("joystick filter connected");
-        BootReceiver.open(this, "joystick filter connected");   // just after boot: well before BOOT_COMPLETED
         if (phoneAudio == null) phoneAudio = PhoneAudio.register(this);   // always running: phone → media source
+        try {
+            BootReceiver.open(this, "joystick filter connected");   // just after boot: well before BOOT_COMPLETED
+        } catch (RuntimeException e) {
+            Logbook.w("opening at boot failed", e);               // BOOT_COMPLETED is the fallback
+        }
     }
 
     @Override protected boolean onKeyEvent(KeyEvent e) {
@@ -57,7 +61,10 @@ public class JoystickFilter extends AccessibilityService {
     private PhoneAudio phoneAudio;
 
     @Override public void onDestroy() {
-        if (phoneAudio != null) unregisterReceiver(phoneAudio);
+        if (phoneAudio != null) {
+            phoneAudio.cancel();
+            unregisterReceiver(phoneAudio);
+        }
         phoneAudio = null;
         super.onDestroy();
     }

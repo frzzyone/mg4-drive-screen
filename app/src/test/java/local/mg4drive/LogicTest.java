@@ -151,6 +151,9 @@ public class LogicTest {
         assertEquals(0, CarAdapter.reserveWrite(code, 5000));   // long after: at once
         assertEquals(0, CarAdapter.reserveWrite(code + 1, 5000)); // other settings are independent
         assertTrue(CarAdapter.WRITE_GAP_MS > 300);              // SAIC's COALESCE_TIME_MS
+        CarAdapter.reserveWrite(code + 2, 8000);                // booked for 8000, but the binder call ended at 8100:
+        CarAdapter.wrote(code + 2, 8100);
+        assertEquals(100 + CarAdapter.WRITE_GAP_MS - 50, CarAdapter.reserveWrite(code + 2, 8050));   // waits from 8100
     }
 
     @Test public void parkingZonesLightOneBandEach() {
@@ -166,7 +169,7 @@ public class LogicTest {
 
     @Test public void parkingBandsSitOnTheGrid() {
         float[][] rmr = Parking.corners(0, 2), rml = Parking.corners(0, 1);
-        assertEquals(480 - Parking.HALF, rmr[1][1], 0.01);    // band 1's bottom vertex: visible at y 480 inside the 4 px outline
+        assertEquals(480 - Parking.HALF, rmr[1][1], 0.01);    // band 1's bottom vertex (shape); drawn about y 480 inside the 4 px outline
         assertEquals(ScreenView.colStart(10) - Parking.HALF, rmr[1][0], 0.01);   // centre split: visible edges = col 9 / 10 gutter
         assertEquals(ScreenView.colEnd(9) + Parking.HALF, rml[0][0], 0.01);   // RML runs from the centre (90 deg) outward
         float[][] rr7 = Parking.corners(6, 3);                // band 7, right corner sensor, outer end

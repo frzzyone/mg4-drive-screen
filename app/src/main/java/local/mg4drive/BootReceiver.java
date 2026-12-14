@@ -15,16 +15,27 @@ public class BootReceiver extends BroadcastReceiver {
     static final long BOOT_WINDOW_MS = 120_000;
     private static boolean opened;            // this process, this boot: open once, never pull the driver back later
 
+    private static boolean fogChecked;
+
     @Override
     public void onReceive(Context ctx, Intent intent) {
-        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) open(ctx, "boot completed");
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
+        checkFog(ctx);                // every boot, even one too slow for the window (e.g. after a firmware update)
+        open(ctx, "boot completed");
+    }
+
+    /** Once per boot: a bad overlay can crash SystemUI. */
+    static synchronized void checkFog(Context ctx) {
+        if (fogChecked) return;
+        fogChecked = true;
+        FogOverlayGuard.check(ctx);
     }
 
     static synchronized void open(Context ctx, String why) {
         long up = android.os.SystemClock.elapsedRealtime();
         if (opened || up > BOOT_WINDOW_MS) return;
         opened = true;
-        FogOverlayGuard.check(ctx);   // first: a bad overlay can crash SystemUI
+        checkFog(ctx);
         Logbook.i(why + " after " + up / 1000 + " s: opening");
         // Explicit: the climate popup is in the app list too, so "the launch intent" could pick the wrong screen.
         ctx.startActivity(new Intent(ctx, MainActivity.class).setAction(Intent.ACTION_MAIN)

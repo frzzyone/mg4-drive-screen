@@ -193,6 +193,7 @@ final class ScreenView extends View {
     private int slideSteps, slideFingers;
 
     private boolean slide(MotionEvent e) {
+        if (reversing()) return false;                     // reversing: no accidental volume / climate, no card over the cm
         float k = Math.min(getWidth() / W, getHeight() / H);
         float x = 0, y = 0;
         int n = e.getPointerCount();
