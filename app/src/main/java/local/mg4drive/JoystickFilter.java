@@ -25,6 +25,7 @@ public class JoystickFilter extends AccessibilityService {
         }
         Logbook.i("joystick filter connected");
         if (phoneAudio == null) phoneAudio = PhoneAudio.register(this);   // always running: phone → media source
+        new Thread(() -> Rescue.resumeRelay(this), "adb-resume").start();   // ADB relay switched on earlier this boot
         try {
             BootReceiver.open(this, "joystick filter connected");   // just after boot: well before BOOT_COMPLETED
         } catch (RuntimeException e) {

@@ -129,12 +129,19 @@ public class MainActivity extends Activity {
         screen = new ScreenView(this);
         screen.onLogShown = () -> { snapshotWanted = true; serviceWanted = true; };
         screen.onService = i -> {                          // service panel buttons (ScreenView.SERVICE_BUTTONS)
+            if (demo != null && i != 5) { Logbook.i("demo: service button " + i + " not acted on"); return; }
             switch (i) {
                 case 0: bg.post(() -> Rescue.wifiTap(this)); break;
-                case 1: startActivity(new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); break;
+                case 1:
+                    try {
+                        startActivity(new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                    } catch (RuntimeException e) {
+                        Logbook.w("wi-fi settings unavailable", e);   // never take down the process (filter, relay)
+                    }
+                    break;
                 case 2: new Thread(() -> { Rescue.adbTap(this); serviceWanted = true; }, "adb-enable").start(); break;
-                case 3: bg.post(Rescue::fogTap); break;
+                case 3: bg.post(() -> Rescue.fogTap(this)); break;
                 case ScreenView.RESTART: bg.post(() -> Rescue.restart(this)); break;
                 default: finish();                         // Close app: back to SAIC's home
             }

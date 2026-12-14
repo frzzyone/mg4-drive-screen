@@ -191,4 +191,15 @@ public class LogicTest {
         assertEquals("unknown", Rescue.sourceName(null));
         assertEquals("source 99", Rescue.sourceName(99));
     }
+
+    @Test public void servicePanelButtonsAndRestartConfirm() {
+        assertEquals(0, ScreenView.serviceButtonAt(ScreenView.colStart(1) + 10, 632));   // Wi-Fi
+        assertEquals(ScreenView.RESTART, ScreenView.serviceButtonAt(ScreenView.colEnd(10) - 10, 632));
+        assertEquals(5, ScreenView.serviceButtonAt(ScreenView.colEnd(12), 640));        // Close app
+        assertEquals(-1, ScreenView.serviceButtonAt(600, 400));                          // the log: not a button
+        assertFalse(ScreenView.confirms(1000, 0));                // not armed
+        assertFalse(ScreenView.confirms(1100, 1000));             // a bounce
+        assertTrue(ScreenView.confirms(1000 + 800, 1000));        // a real second tap
+        assertFalse(ScreenView.confirms(1000 + ScreenView.ARM_MS, 1000));   // too late: arms again
+    }
 }

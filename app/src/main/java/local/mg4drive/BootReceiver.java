@@ -59,7 +59,13 @@ public class BootReceiver extends BroadcastReceiver {
         checkFog(ctx);
         Logbook.i(why + " after " + up / 1000 + " s: opening");
         // Explicit: the climate popup is in the app list too, so "the launch intent" could pick the wrong screen.
-        ctx.startActivity(new Intent(ctx, MainActivity.class).setAction(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            ctx.startActivity(new Intent(ctx, MainActivity.class).setAction(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException e) {
+            opened = false;           // the next signal tries again
+            openedBy = null;
+            Logbook.w("opening failed (" + why + ")", e);
+        }
     }
 }

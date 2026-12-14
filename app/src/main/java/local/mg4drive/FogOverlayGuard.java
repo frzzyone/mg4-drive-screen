@@ -18,12 +18,25 @@ final class FogOverlayGuard {
 
     private FogOverlayGuard() { }
 
+    /** SystemUI's fog view ids are the ones the overlay keeps: true / false, null if unreadable. */
+    static Boolean idsMatch(Context ctx) {
+        try {
+            Resources r = ctx.getPackageManager().getResourcesForApplication(SYSTEMUI);
+            return r.getIdentifier("img_front_lamp", "id", SYSTEMUI) == FRONT_LAMP
+                    && r.getIdentifier("img_rear_lamp", "id", SYSTEMUI) == REAR_LAMP
+                    && r.getIdentifier("layout_ball", "layout", SYSTEMUI) > 0;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     static void check(Context ctx) {
         try {
             ctx.getPackageManager().getPackageInfo(OVERLAY, 0);
         } catch (Exception notInstalled) {
             return;
         }
+        Rescue.fogEnabled();          // records the state SystemUI started with, before this guard changes it
         int front = -1, rear = -1, layout = -1;
         try {
             Resources r = ctx.getPackageManager().getResourcesForApplication(SYSTEMUI);

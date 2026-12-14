@@ -34,7 +34,7 @@ final class ScreenView extends View {
     static final long ARM_MS = 3000;
     private String[][] serviceRows = new String[0][];
     private boolean[] serviceLit = new boolean[SERVICE_BUTTONS.length];
-    private long armedUntil;
+    private long armedUntil, armedAt;
     java.util.function.IntConsumer onService = i -> { };
     private int gearTaps;
     private long gearTapAt;
@@ -194,26 +194,40 @@ final class ScreenView extends View {
         if (showLog) invalidate();
     }
 
-    /** Which service button a tap is on, or -1 (design px; a little slack, as the fog plate). */
     private int serviceButton(MotionEvent e) {
         float[] p = design(e);
-        if (p[1] < 600 - 16 || p[1] > 664 + 16) return -1;
+        return serviceButtonAt(p[0], p[1]);
+    }
+
+    /** Which service button design point (x, y) is on, or -1 (a little slack, as the fog plate). */
+    static int serviceButtonAt(float x, float y) {
+        if (y < 600 - 16 || y > 664 + 16) return -1;
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
-            if (p[0] >= colStart(1 + 2 * i) - 8 && p[0] <= colEnd(2 + 2 * i) + 8) return i;
+            if (x >= colStart(1 + 2 * i) - 8 && x <= colEnd(2 + 2 * i) + 8) return i;
         }
         return -1;
+    }
+
+    static final long CONFIRM_MIN_MS = 400;              // a bounce or a quick double tap must not restart the car
+
+    /** A restart tap at `now` confirms one armed at `armedAt` (0 = not armed). */
+    static boolean confirms(long now, long armedAt) {
+        return armedAt > 0 && now - armedAt >= CONFIRM_MIN_MS && now - armedAt < ARM_MS;
     }
 
     /** Restart needs a second tap within ARM_MS ("Tap again"); the rest act at once. */
     private void pressService(int i) {
         playSoundEffect(android.view.SoundEffectConstants.CLICK);
         long now = android.os.SystemClock.uptimeMillis();
-        if (i == RESTART && now >= armedUntil) {
+        if (i == RESTART && !confirms(now, armedAt)) {
+            if (armedAt > 0 && now - armedAt < CONFIRM_MIN_MS) return;   // a bounce: stay armed, don't re-arm
+            armedAt = now;
             armedUntil = now + ARM_MS;
             invalidate();
             postInvalidateDelayed(ARM_MS + 50);
             return;
         }
+        armedAt = 0;
         armedUntil = 0;
         invalidate();
         onService.accept(i);
@@ -274,7 +288,7 @@ final class ScreenView extends View {
     private int slideSteps, slideFingers;
 
     private boolean slide(MotionEvent e) {
-        if (reversing()) return false;                     // reversing: no accidental volume / climate, no card over the cm
+        if (reversing() || showLog) return false;          // reversing / service panel: no accidental volume or climate
         float k = Math.min(getWidth() / W, getHeight() / H);
         float x = 0, y = 0;
         int n = e.getPointerCount();

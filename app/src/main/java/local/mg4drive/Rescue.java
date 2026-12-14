@@ -8,8 +8,9 @@ import android.provider.Settings;
 
 /**
  * The service panel's actions (log screen, design/service_panel*.png): Wi-Fi, wireless ADB, the fog overlay switch
- * and a head-unit restart, all with the system uid we already run as. Everything is undone by a restart except the
- * Wi-Fi state and the overlay switch (which only takes effect at the next restart).
+ * and a head-unit restart, all with the system uid we already run as. A restart ends the ADB relay (adbd itself
+ * stays enabled, but the car's firewall keeps it unreachable without the relay); the Wi-Fi state persists; the
+ * overlay switch only takes effect at the next restart.
  */
 final class Rescue {
     private Rescue() { }
@@ -65,27 +66,41 @@ final class Rescue {
     // ---- ADB: what ADB Util does, plus its relay (the car drops port 5555, where adbd listens, but not 5556) ----
 
     static final int RELAY_PORT = 5556;
+    /** Global setting: the boot (Settings.Global.BOOT_COUNT) the relay was switched on in; this boot = keep it on. */
+    private static final String RELAY_BOOT = "mg4drive_adb_relay_boot";
     private static volatile java.net.ServerSocket relay;
+    private static volatile boolean enabling;
+    private static final java.util.Set<java.net.Socket> open = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static volatile String client;                 // the connected computer's address, or null
 
     static boolean adbOn() { return relay != null; }
 
     /** "adb connect <ip>:5556" while waiting (the line to type), "connected from <ip>" once a computer is on. */
     static String adbRow() {
+        if (enabling) return "enabling…";
         if (relay == null) return "off";
         String c = client;
         return c != null ? "connected from " + c : "adb connect " + ip() + ":" + RELAY_PORT;
     }
 
-    /** On: enable adbd as ADB Util does and start the relay (until the head unit restarts). Off: stop the relay. */
-    static void adbTap(Context ctx) {
+    /**
+     * On: take port 5556 first (if something else holds it, e.g. ADB Util's relay, leave adbd alone: restarting it
+     * would cut a live session), then enable adbd as ADB Util does. Off: close the relay and every bridged session.
+     */
+    static synchronized void adbTap(Context ctx) {
+        if (enabling) return;
         if (relay != null) {
-            try { relay.close(); } catch (Exception ignored) { }
-            relay = null;
-            client = null;
-            Logbook.i("adb: relay stopped");
+            stopRelay(ctx);
             return;
         }
+        java.net.ServerSocket server;
+        try {
+            server = new java.net.ServerSocket(RELAY_PORT);
+        } catch (Exception e) {
+            Logbook.w("adb: port " + RELAY_PORT + " is taken (ADB Util's relay?), adbd left as it is", e);
+            return;
+        }
+        enabling = true;
         try {
             Settings.Global.putInt(ctx.getContentResolver(), Settings.Global.ADB_ENABLED, 1);
             String[][] props = {{"persist.sys.service.otg_gadget", "1"}, {"allgo.usb.interface", "up"},
@@ -97,18 +112,43 @@ final class Rescue {
             }
         } catch (Exception e) {
             Logbook.w("adb: enabling failed", e);
+        } finally {
+            enabling = false;
         }
-        startRelay();
+        serve(server);
+        Settings.Global.putInt(ctx.getContentResolver(), RELAY_BOOT, bootCount(ctx));
     }
 
-    private static void startRelay() {
-        java.net.ServerSocket server;
+    /**
+     * After this process restarts (an app update over ADB kills it, and with it the relay), bring the relay back if it
+     * was switched on during this boot. adbd is still enabled; only the listener needs restarting. JoystickFilter.
+     */
+    static synchronized void resumeRelay(Context ctx) {
+        if (relay != null || bootCount(ctx) < 0
+                || Settings.Global.getInt(ctx.getContentResolver(), RELAY_BOOT, -1) != bootCount(ctx)) return;
         try {
-            server = new java.net.ServerSocket(RELAY_PORT);
+            serve(new java.net.ServerSocket(RELAY_PORT));
+            Logbook.i("adb: relay resumed (switched on earlier this boot)");
         } catch (Exception e) {
-            Logbook.w("adb: relay can't listen on " + RELAY_PORT, e);
-            return;
+            Logbook.w("adb: relay not resumed", e);
         }
+    }
+
+    private static int bootCount(Context ctx) {
+        return Settings.Global.getInt(ctx.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+    }
+
+    private static void stopRelay(Context ctx) {
+        try { relay.close(); } catch (Exception ignored) { }
+        relay = null;
+        for (java.net.Socket s : open) closeQuietly(s);
+        open.clear();
+        client = null;
+        Settings.Global.putInt(ctx.getContentResolver(), RELAY_BOOT, -1);
+        Logbook.i("adb: relay stopped");
+    }
+
+    private static void serve(java.net.ServerSocket server) {
         relay = server;
         Logbook.i("adb: enabled, relay listening on " + RELAY_PORT);
         new Thread(() -> {
@@ -123,21 +163,33 @@ final class Rescue {
         }, "adb-relay-accept").start();
     }
 
-    private static void bridge(java.net.Socket from) {
-        try (java.net.Socket in = from; java.net.Socket adbd = new java.net.Socket("127.0.0.1", 5555)) {
+    private static void bridge(java.net.Socket in) {
+        java.net.Socket adbd = null;
+        try {
+            adbd = new java.net.Socket("127.0.0.1", 5555);
+            for (java.net.Socket s : new java.net.Socket[]{in, adbd}) {
+                s.setKeepAlive(true);                       // a dropped hotspot must not leave the threads hanging
+                open.add(s);
+            }
             client = in.getInetAddress().getHostAddress();
             Logbook.i("adb: relay connected " + client);
-            Thread up = new Thread(() -> pump(in, adbd), "adb-relay-up");
+            java.net.Socket d = adbd;
+            Thread up = new Thread(() -> pump(in, d), "adb-relay-up");
             up.start();
             pump(adbd, in);
             up.join();
         } catch (Exception e) {
             Logbook.w("adb: relay to adbd failed", e);
         } finally {
+            closeQuietly(in);
+            closeQuietly(adbd);
+            open.remove(in);
+            if (adbd != null) open.remove(adbd);
             client = null;
         }
     }
 
+    /** Copies a to b; when either side ends, both sockets close so the other pump ends too. */
     private static void pump(java.net.Socket a, java.net.Socket b) {
         byte[] buf = new byte[16384];
         try {
@@ -146,9 +198,14 @@ final class Rescue {
             for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
         } catch (Exception ignored) {
         } finally {
-            try { a.shutdownInput(); } catch (Exception ignored) { }
-            try { b.shutdownOutput(); } catch (Exception ignored) { }
+            closeQuietly(a);
+            closeQuietly(b);
         }
+    }
+
+    private static void closeQuietly(java.net.Socket s) {
+        if (s == null) return;
+        try { s.close(); } catch (Exception ignored) { }
     }
 
     // ---- fog overlay (overlay/, "Hide Fog Button"): switching it only takes effect when SystemUI next starts ----
@@ -182,9 +239,13 @@ final class Rescue {
         return on != null && fogAtStart != null && !on.equals(fogAtStart);
     }
 
-    static void fogTap() {
+    static void fogTap(Context ctx) {
         Boolean on = fogEnabled();
         if (on == null) return;
+        if (!on && !Boolean.TRUE.equals(FogOverlayGuard.idsMatch(ctx))) {   // SystemUI would crash at the next boot
+            Logbook.i("fog overlay: not switched on, SystemUI's ids don't match (see the fog overlay guard)");
+            return;
+        }
         try {
             overlays().getClass().getMethod("setEnabled", String.class, boolean.class, int.class)
                     .invoke(overlays(), FogOverlayGuard.OVERLAY, !on, 0);
