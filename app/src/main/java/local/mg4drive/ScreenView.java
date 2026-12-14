@@ -29,9 +29,10 @@ final class ScreenView extends View {
     private MainActivity.State s = new MainActivity.State();
     private volatile boolean showLog;   // three taps on the gears toggle the service panel (log + status + buttons)
     // Service panel (design/service_panel5*_grid.png): status rows {label, value, "amber"?}, lit buttons, restart arming.
-    // Service panel actions. Buttons: Wi-Fi settings and Files under the log, Restart alone under the status panel.
-    static final String[] SERVICE_BUTTONS = {"Wi-Fi settings", "Files", "Restart head unit"};
-    static final int[] BUTTON_COL = {1, 3, 11};          // first of each button's two columns
+    // Service panel actions. Buttons under the status panel: Wi-Fi (settings) col 8, Files col 9, Restart MHU cols 11-12
+    // (col 10 empty, so Restart stands apart); the log has cols 1-7 down to the bottom.
+    static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Files", "Restart MHU"};
+    static final int[][] BUTTON_COLS = {{8, 8}, {9, 9}, {11, 12}};   // first and last column of each
     static final int WIFI_SETTINGS = 0, FILES = 1, RESTART = 2;
     static final int WIFI = 3, ADB = 4, FOG = 5, RESET_POWER = 6, PHONE_SOURCE = 7;   // from the status rows
 
@@ -49,7 +50,7 @@ final class ScreenView extends View {
     static final long ARM_MS = 3000;
     private String[][] serviceRows = new String[0][];
     private long armedUntil, armedAt;
-    private int armed = -1;                     // RESTART or RESET_POWER while waiting for "Tap again"
+    private int armed = -1;                     // RESTART or RESET_POWER while waiting for "Confirm"
     private int rowPressed = -1;
     private long rowPressedAt;
     private static final long FLASH_MS = 200;
@@ -156,16 +157,16 @@ final class ScreenView extends View {
         }
     }
 
-    /** The last log lines over a dimmed screen: photograph this when something shows a dash. */
+    /** The service panel, opaque over the driving screen: photograph the log when something shows a dash. */
     private void drawLog(Canvas c) {
-        fill.setColor(0xEE1A1D21);
+        fill.setColor(ASPHALT);                           // solid: the log reaches over the climate row
         c.drawRect(0, 0, W, H, fill);
-        // Log: cols 1-7, the last 15 lines, cut with "…" before the status panel.
+        // Log: cols 1-7, the last 19 lines (the last baseline on y 664), cut with "…" before the status panel.
         label.setTextSize(26);
         label.setColor(WHITE);
         java.util.List<String> lines = Logbook.recent();
         float y = 52;
-        for (String line : lines.subList(Math.max(0, lines.size() - 15), lines.size())) {
+        for (String line : lines.subList(Math.max(0, lines.size() - 19), lines.size())) {
             c.drawText(fit(line, label, colEnd(7) - MARGIN), MARGIN, y, label);
             y += 34;
         }
@@ -185,7 +186,7 @@ final class ScreenView extends View {
             c.drawText(rows[i][0], colStart(8), base, label);
             boolean ask = armedNow && armed == RESET_POWER && "Power".equals(rows[i][0]);
             num.setColor(ask || rows[i].length > 2 ? AMBER : WHITE);
-            String value = ask ? "Tap again to reset to " + Math.round(PowerScale.START_DRAW) + " / "
+            String value = ask ? "Confirm: reset to " + Math.round(PowerScale.START_DRAW) + " / "
                     + Math.round(PowerScale.START_REGEN) + " kW" : rows[i][1];
             c.drawText(fit(value, num, colEnd(12) - colStart(9)), colStart(9), base, num);
         }
@@ -194,10 +195,10 @@ final class ScreenView extends View {
         num.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
             boolean amber = i == RESTART && armedNow && armed == RESTART;
-            float l = colStart(BUTTON_COL[i]), r = colEnd(BUTTON_COL[i] + 1);
+            float l = colStart(BUTTON_COLS[i][0]), r = colEnd(BUTTON_COLS[i][1]);
             plate(c, l, 600, r, 664, amber ? AMBER : KERB);
             num.setColor(amber ? ASPHALT : WHITE);
-            c.drawText(amber ? "Tap again" : SERVICE_BUTTONS[i], (l + r) / 2, 643, num);
+            c.drawText(amber ? "Confirm" : SERVICE_BUTTONS[i], (l + r) / 2, 643, num);
         }
         num.setTextAlign(Paint.Align.LEFT);
         label.setTextSize(40);
@@ -242,7 +243,7 @@ final class ScreenView extends View {
     static int serviceButtonAt(float x, float y) {
         if (y < 600 - 16 || y > 664 + 16) return -1;
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
-            if (x >= colStart(BUTTON_COL[i]) - 8 && x <= colEnd(BUTTON_COL[i] + 1) + 8) return i;
+            if (x >= colStart(BUTTON_COLS[i][0]) - 8 && x <= colEnd(BUTTON_COLS[i][1]) + 8) return i;
         }
         return -1;
     }
@@ -254,7 +255,7 @@ final class ScreenView extends View {
         return armedAt > 0 && now - armedAt >= CONFIRM_MIN_MS && now - armedAt < ARM_MS;
     }
 
-    /** Restart and the power bar reset need a second tap within ARM_MS ("Tap again"); the rest act at once. */
+    /** Restart and the power bar reset need a second tap within ARM_MS ("Confirm"); the rest act at once. */
     private void pressService(int i) {
         playSoundEffect(android.view.SoundEffectConstants.CLICK);
         long now = android.os.SystemClock.uptimeMillis();

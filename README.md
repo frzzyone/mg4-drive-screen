@@ -79,10 +79,11 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
     5555 (the car's firewall drops 5555), running inside the app until the next restart. The row shows the exact
     `adb connect <ip>:5556` line to type.
   - **Phone**: make the phone the media source.
-  - **Power**: reset the power bar to its starting limits (then "Tap again" within 3 s).
+  - **Power**: reset the power bar to its starting limits (then "Confirm" within 3 s).
   - **Fog overlay**: switch the Hide Fog Button overlay off / on; applies at the next restart.
-- **Buttons**: **Wi-Fi settings** (Android's Wi-Fi screen, to add a network), **Files** (the Files app on Downloads,
-  where an APK pushed over ADB lands: tap it to install) and **Restart head unit** (tap, then "Tap again" within 3 s).
+- **Buttons**, under the status column: **Wi-Fi** (Android's Wi-Fi settings, to add a network), **Files** (the Files
+  app on Downloads, where an APK pushed over ADB lands: tap it to install) and **Restart MHU** (tap, then "Confirm"
+  within 3 s).
 
 ## What it does to the car
 
