@@ -228,17 +228,22 @@ final class Rescue {
     }
 
     /** "on" / "off", "off after restart" / "on after restart" when switched since SystemUI started. */
-    /** SAIC's floating fog button, as the overlay leaves it: "hidden" / "shown", "... after restart" while pending. */
-    static String fogRow() {
+    /**
+     * The service panel's "Fog button" row: what you can't see on screen. Whether SAIC's floating fog button shows is
+     * visible, so the row says what a tap does, and in amber what is pending (a switch applies at the next restart)
+     * or unsafe (SystemUI's ids no longer match the overlay's). {label, value} or {label, value, "amber"}.
+     */
+    static String[] fogStatus(Context ctx) {
+        String label = "Fog button";
         Boolean on = fogEnabled();
-        if (on == null) return "shown (no overlay)";
-        String button = on ? "hidden" : "shown";
-        return fogAtStart != null && on != fogAtStart ? button + " after restart" : button;
-    }
-
-    static boolean fogPending() {
-        Boolean on = fogEnabled();
-        return on != null && fogAtStart != null && !on.equals(fogAtStart);
+        if (on == null) return new String[]{label, "no overlay installed"};
+        if (fogAtStart != null && on != fogAtStart) {
+            return new String[]{label, "SAIC's " + (on ? "hidden" : "shown") + " after restart", "amber"};
+        }
+        if (!Boolean.TRUE.equals(FogOverlayGuard.idsMatch(ctx))) {
+            return new String[]{label, on ? "unsafe: system UI changed" : "can't hide: system UI changed", "amber"};
+        }
+        return new String[]{label, on ? "tap to show SAIC's" : "tap to hide SAIC's"};
     }
 
     static void fogTap(Context ctx) {

@@ -41,7 +41,7 @@ final class ScreenView extends View {
         switch (label) {
             case "Wi-Fi": return WIFI;
             case "ADB": return ADB;
-            case "Fog": return FOG;
+            case "Fog button": return FOG;
             case "Power": return RESET_POWER;
             case "Phone": return PHONE_SOURCE;
             case "Reverse": return REVERSE_SOURCE;

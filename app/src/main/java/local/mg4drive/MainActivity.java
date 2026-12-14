@@ -515,7 +515,7 @@ public class MainActivity extends Activity {
                 {"Car", carRow},
                 {"Phone", phoneRow},
                 {"Power", power},
-                Rescue.fogPending() ? new String[]{"Fog", Rescue.fogRow(), "amber"} : new String[]{"Fog", Rescue.fogRow()},
+                Rescue.fogStatus(this),
                 {"Reverse", ReverseWatch.status},
         };
     }

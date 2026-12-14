@@ -82,8 +82,8 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
   - **Phone**: make the phone the media source.
   - **Reverse**: our reverse view ⇄ SAIC's (kept across restarts).
   - **Power**: reset the power bar to its starting limits (then "Confirm" within 3 s).
-  - **Fog**: SAIC's floating fog button, **hidden** (the Hide Fog Button overlay is on) or **shown**; a tap switches
-    the overlay, which applies at the next restart.
+  - **Fog button**: hide or show SAIC's floating fog button (the Hide Fog Button overlay). The row says what a tap
+    does; in amber, a switch waiting for the next restart, or that SystemUI changed and the overlay isn't safe.
 - **Buttons**, under the status column: **Wi-Fi** (Android's Wi-Fi settings, to add a network), **Files** (the Files
   app on Downloads, where an APK pushed over ADB lands: tap it to install) and **Restart MHU** (tap, then "Confirm"
   within 3 s).

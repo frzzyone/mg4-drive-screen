@@ -130,7 +130,7 @@ newer lines are below; it reopens on the newest), a status panel on cols 8–12 
 label haze 26 px on col 8, value 32 px from col 9; amber = something to act on: the `adb connect` line, a fog switch
 pending the next restart), and under it 64 px plates on the climate row's line (y 600–664): Wi-Fi (Wi-Fi settings,
 col 8), Files (the Files app on Downloads, col 9) and Restart MHU (cols 11–12, col 10 left empty; first tap: amber
-"Confirm" for 3 s). The car's Home button leaves the app. Nothing under the panel takes taps. Status rows that act flash a lighter plate (0xFF3A4048, 200 ms) when tapped: Wi-Fi (reconnect), ADB (on / off), Fog
-(SAIC's fog button hidden / shown: switches the overlay); Phone makes the phone the media source; Power resets the power bar (amber "Confirm: reset to 160 / 80 kW",
+"Confirm" for 3 s). The car's Home button leaves the app. Nothing under the panel takes taps. Status rows that act flash a lighter plate (0xFF3A4048, 200 ms) when tapped: Wi-Fi (reconnect), ADB (on / off), Fog button
+("tap to show / hide SAIC's"; amber: "SAIC's … after restart" pending, "can't hide: system UI changed"); Phone makes the phone the media source; Power resets the power bar (amber "Confirm: reset to 160 / 80 kW",
 confirmed as Restart).
 
