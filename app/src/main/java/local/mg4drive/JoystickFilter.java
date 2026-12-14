@@ -24,6 +24,8 @@ public class JoystickFilter extends AccessibilityService {
             setServiceInfo(info);
         }
         Logbook.i("joystick filter connected");
+        BootReceiver.open(this, "joystick filter connected");   // just after boot: well before BOOT_COMPLETED
+        if (phoneAudio == null) phoneAudio = PhoneAudio.register(this);   // always running: phone → media source
     }
 
     @Override protected boolean onKeyEvent(KeyEvent e) {
@@ -51,6 +53,14 @@ public class JoystickFilter extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent event) { }
 
     @Override public void onInterrupt() { }
+
+    private PhoneAudio phoneAudio;
+
+    @Override public void onDestroy() {
+        if (phoneAudio != null) unregisterReceiver(phoneAudio);
+        phoneAudio = null;
+        super.onDestroy();
+    }
 
     /** Adds this filter to Android's enabled accessibility services (we hold WRITE_SECURE_SETTINGS); keeps others. */
     static void ensureEnabled(Context ctx) {

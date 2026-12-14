@@ -74,6 +74,8 @@ It reads, and changes only these:
 3. **Media volume**, from the one-finger slide, through SAIC's audio service (0–32).
 4. **Bluetooth**: after start-up it asks the last connected phone to reconnect (every 15 s for 3 minutes),
    because the head unit doesn't do it by itself. A phone you disconnect on purpose is left alone.
+5. **Media source**: each time the phone's music link connects, it makes the phone the media source (if it isn't
+   already), with the same command SAIC's launcher sends to SAIC's Media app. A source chosen afterwards is kept.
 
 Drive mode, regen and everything else are display only.
 
