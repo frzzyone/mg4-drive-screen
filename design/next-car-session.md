@@ -61,3 +61,14 @@ rescue app, because `adb shell pm enable` is refused on the car: only a system-u
       SAIC home state 0`, then `LauncherService bound, waiting` and `answered (com.saicmotor.launcher.ILauncherService)`.
 - [ ] Optional: a USB stick with an empty `mg4drive_rescue.txt` at its top level → the same toast within a few
       seconds of plugging it in. Then delete the file (it acts at every boot while the stick is in).
+
+## Results 2026-12-14 (5.1 → 5.2 installed)
+
+- [x] Boot: "19 s after boot · locked boot completed"; our screen 12.6 s after SAIC's home is created.
+- [x] Fog overlay guard: SystemUI ids match.
+- [x] ADB without ADB Util: the panel's ADB button, `adb connect 192.168.1.73:5556`; after installing 5.2 the
+      relay came back by itself ("relay resumed (switched on earlier this boot)").
+- [x] Reverse view: SAIC's EVS view is a SYSTEM_ERROR window above every app (its `state=0` dismiss does nothing in
+      PDC-only mode); 5.2 draws ours in a window above it. Works. Still to watch: zone → band calibration while
+      creeping back, and that SAIC's view returns when our app isn't in front.
+- [ ] Still open: does SAIC's home ever cover our screen after boot; the older items in sections 1–2.
