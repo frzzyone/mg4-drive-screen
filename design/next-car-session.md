@@ -50,3 +50,4 @@ emulator). MG4Dash works round it by disabling only SAIC's home *activity* (syst
 rescue app, because `adb shell pm enable` is refused on the car: only a system-uid app can undo it.
 - [ ] Double-tap no longer closes the app; three quick taps on P R N D show / hide the log.
 - [ ] 5.1 service panel: Wi-Fi reconnect, ADB button -> adb connect <ip>:5556 from the Mac *without* ADB Util running, fog row, restart (Tap again).
+- [ ] After boot: is our screen in front, or did SAIC's launcher cover it? (Fable: the earliest signal uses the once-only latch.) Compare the panel's Started row with what you see.
