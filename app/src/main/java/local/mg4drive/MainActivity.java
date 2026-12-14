@@ -430,6 +430,7 @@ public class MainActivity extends Activity {
             Logbook.i("raw: climate on=" + cl.on + " auto=" + cl.auto + " ac=" + cl.ac + " eco=" + cl.eco + " recirc=" + cl.recirc);
             Logbook.i("raw: fan=" + cl.fan + " set=" + cl.set + " out=" + cl.out + " front=" + cl.front + " rear=" + cl.rear);
             Logbook.i("raw: scale -" + scale.maxRegen + "/+" + scale.maxDraw + " kW, poll " + lastPollMs + " ms, adapter: " + adapter.lastError);
+            if (demo == null) Rescue.launcherProbe(this);
         }
         return s;
     }

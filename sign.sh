@@ -13,8 +13,13 @@ for f in platform.pk8 platform.x509.pem; do
   [ -s "keys/$f" ] || curl -fsSL "$AOSP/$f?format=TEXT" | base64 --decode > "keys/$f"
 done
 
-"$BT/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk build/aligned.apk
-"$BT/apksigner" sign --key keys/platform.pk8 --cert keys/platform.x509.pem --out mg4drive.apk build/aligned.apk
-"$BT/apksigner" verify --print-certs mg4drive.apk | grep -q "$EXPECTED" \
-  || { echo "cert digest mismatch, expected $EXPECTED" >&2; exit 1; }
-echo "signed: mg4drive.apk  (copy to a USB stick and install with the Files app, or: adb install -r mg4drive.apk)"
+sign() {   # module, output
+  "$BT/zipalign" -f -p 4 "$1/build/outputs/apk/release/$1-release-unsigned.apk" build/aligned.apk
+  "$BT/apksigner" sign --key keys/platform.pk8 --cert keys/platform.x509.pem --out "$2" build/aligned.apk
+  "$BT/apksigner" verify --print-certs "$2" | grep -q "$EXPECTED" \
+    || { echo "cert digest mismatch, expected $EXPECTED" >&2; exit 1; }
+  echo "signed: $2"
+}
+sign app mg4drive.apk
+[ -f rescue/build/outputs/apk/release/rescue-release-unsigned.apk ] && sign rescue mg4rescue.apk
+echo "(copy to a USB stick and install with the Files app, or: adb install -r <apk>)"

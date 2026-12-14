@@ -51,3 +51,13 @@ rescue app, because `adb shell pm enable` is refused on the car: only a system-u
 - [ ] Double-tap no longer closes the app; three quick taps on P R N D show / hide the log.
 - [ ] 5.1 service panel: Wi-Fi reconnect, ADB button -> adb connect <ip>:5556 from the Mac *without* ADB Util running, fog row, restart (Tap again).
 - [ ] After boot: is our screen in front, or did SAIC's launcher cover it? (Fable: the earliest signal uses the once-only latch.) Compare the panel's Started row with what you see.
+
+## 5. Launcher replacement groundwork (changes nothing in the car)
+
+- [ ] Install `mg4rescue.apk` too and open **MG4 Rescue** once from the app list (Android sends nothing to an app
+      that was never opened). Expect the toast "SAIC home is on (switch permitted)": the system uid may switch SAIC's
+      home activity, tested by writing back the state it already has.
+- [ ] Service panel log, about 5 s after the app starts: `launcher probe: home = com.saicmotor.launcher/…MainActivity,
+      SAIC home state 0`, then `LauncherService bound, waiting` and `answered (com.saicmotor.launcher.ILauncherService)`.
+- [ ] Optional: a USB stick with an empty `mg4drive_rescue.txt` at its top level → the same toast within a few
+      seconds of plugging it in. Then delete the file (it acts at every boot while the stick is in).

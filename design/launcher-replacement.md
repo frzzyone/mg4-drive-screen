@@ -64,3 +64,16 @@ since 4.7), and the Home button brings back the driving screen.
   styling whitelist (`NavigationBarTopView.initWhiteList`). Neither breaks if the home activity is disabled.
 - SystemUI opens the launcher's `SettingGuideActivity` / `SettingGuideAs33Activity` itself, so those must stay
   enabled (step 2 already keeps them).
+
+## Groundwork done (2026-12-14)
+
+- **MG4 Rescue** (`rescue/`, `mg4rescue.apk` from sign.sh): a separate system-uid APK that sets SAIC's home activity
+  back to its default (enabled, DONT_KILL_APP) and opens Home. Triggers: opening it from the app list (or a ★
+  shortcut in MG4Control), and a USB stick with `mg4drive_rescue.txt` at its top level, either plugged in or present at boot.
+  Tested on the emulator: the app-list entry, a virtual public volume (`sm set-virtual-disk`) and a reboot with the stick in. Not
+  yet: a frozen-home watchdog (MG4Dash has one); add it with the switch-over.
+- **Launcher probe** in the app (`Rescue.launcherProbe`, once per process with the first log snapshot): logs who
+  answers Home, SAIC home's state, and whether `LauncherService` answers a bind (flags 0: never creates it, never
+  registers a callback).
+- Not done: a "SAIC home" row / switch in the service panel. Its 9 status rows are full, and it's only needed
+  with the switch-over itself.

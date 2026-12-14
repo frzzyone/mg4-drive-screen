@@ -261,6 +261,50 @@ final class Rescue {
         return Class.forName("android.content.om.IOverlayManager$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
     }
 
+    // ---- launcher replacement groundwork (design/launcher-replacement.md) ----
+
+    static final android.content.ComponentName SAIC_HOME =
+            new android.content.ComponentName("com.saicmotor.launcher", "com.saicmotor.launcher.view.MainActivity");
+    private static boolean probed;
+
+    /**
+     * Once per process, logs: who answers the Home button, SAIC home's enabled state, and whether SAIC's
+     * LauncherService answers our bind. Binds without creating the service and never registers a callback (the
+     * service has one slot, and it is SAIC home's).
+     */
+    static synchronized void launcherProbe(Context ctx) {
+        if (probed) return;
+        probed = true;
+        Context app = ctx.getApplicationContext();
+        android.content.pm.PackageManager pm = app.getPackageManager();
+        try {
+            android.content.pm.ResolveInfo home = pm.resolveActivity(new android.content.Intent(
+                    android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0);
+            Logbook.i("launcher probe: home = " + (home == null ? "none" : home.activityInfo.packageName + "/"
+                    + home.activityInfo.name) + ", SAIC home state " + pm.getComponentEnabledSetting(SAIC_HOME)
+                    + " (0 default, 1 on, 2 off)");
+        } catch (Exception e) {
+            Logbook.w("launcher probe: SAIC home not found", e);
+        }
+        android.content.ServiceConnection conn = new android.content.ServiceConnection() {
+            @Override public void onServiceConnected(android.content.ComponentName n, IBinder b) {
+                String d;
+                try { d = b.getInterfaceDescriptor(); } catch (Exception e) { d = "?"; }
+                Logbook.i("launcher probe: LauncherService answered (" + d + ")");
+                app.unbindService(this);
+            }
+            @Override public void onServiceDisconnected(android.content.ComponentName n) { }
+        };
+        android.content.Intent i = new android.content.Intent("com.saicmotor.ILauncherService")
+                .setComponent(new android.content.ComponentName(SAIC_HOME.getPackageName(),
+                        "com.saicmotor.launcher.model.LauncherService"));
+        try {
+            Logbook.i("launcher probe: LauncherService " + (app.bindService(i, conn, 0) ? "bound, waiting" : "not found"));
+        } catch (SecurityException e) {
+            Logbook.w("launcher probe: LauncherService refused", e);
+        }
+    }
+
     // ---- restart ----
 
     static void restart(Context ctx) {
