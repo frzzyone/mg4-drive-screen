@@ -49,3 +49,4 @@ package pinned), but SAIC's launcher is a priv-app with HOME priority 2, and And
 emulator). MG4Dash works round it by disabling only SAIC's home *activity* (system uid), with a crash guard and a separate
 rescue app, because `adb shell pm enable` is refused on the car: only a system-uid app can undo it.
 - [ ] Double-tap no longer closes the app; three quick taps on P R N D show / hide the log.
+- [ ] 5.1 service panel: Wi-Fi reconnect, ADB button -> adb connect <ip>:5556 from the Mac *without* ADB Util running, fog row, restart (Tap again).
