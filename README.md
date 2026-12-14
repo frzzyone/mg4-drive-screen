@@ -70,7 +70,7 @@ While you slide, a card shows what's changing and its value, and fades a second 
 
 Three taps on the gear indicator open it (and take a snapshot of the raw values into the log):
 
-- **Log** (left) and a **live status** column (right): app and firmware version, how long one read of the car takes,
+- **Log** (left; drag up / down to scroll through the last 200 lines) and a **live status** column (right): app and firmware version, how long one read of the car takes,
   which boot signal opened the screen and when, Wi-Fi network / IP / signal, ADB, the car connections, phone and
   media source, the power bar's learned limits, the fog overlay, and the reverse view.
 - **Tap a status row** to act on it:

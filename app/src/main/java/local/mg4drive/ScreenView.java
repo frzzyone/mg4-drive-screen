@@ -96,6 +96,7 @@ final class ScreenView extends View {
                     if (gearTaps == 3) {
                         gearTaps = 0;
                         showLog = !showLog;
+                        logBack = 0;                      // always opens on the newest lines
                         if (showLog) onLogShown.run();
                         invalidate();
                     }
@@ -111,8 +112,63 @@ final class ScreenView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (logScroll(e)) return true;                     // a drag on the log owns the touch: no tap
         if (slide(e)) return true;                         // a slide owns the touch: no tap
         return gestures.onTouchEvent(e) || super.onTouchEvent(e);
+    }
+
+    // ---- the service panel's log: a one-finger drag up / down on cols 1-7 scrolls it, a line per LOG_STEP px ----
+    static final int LOG_LINES = 19;
+    static final float LOG_STEP = 34;
+    private int logBack;                                   // lines back from the newest
+    private float logDragY = -1;
+    private boolean logDragging;
+
+    /** Indices [from, to) of the log lines shown, for `size` lines kept and `back` lines scrolled back (clamped). */
+    static int[] logWindow(int size, int back, int shown) {
+        back = Math.max(0, Math.min(back, size - shown));
+        int to = size - back;
+        return new int[] {Math.max(0, to - shown), to};
+    }
+
+    private boolean logScroll(MotionEvent e) {
+        if (!showLog) return false;
+        float[] p = design(e);
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                logDragY = p[0] < colEnd(7) + GUT ? p[1] : -1;
+                logDragging = false;
+                return false;
+            case MotionEvent.ACTION_MOVE: {
+                if (logDragY < 0) return false;
+                float dy = p[1] - logDragY;
+                if (!logDragging) {
+                    if (Math.abs(dy) < SLIDE_START) return false;
+                    logDragging = true;
+                    MotionEvent cancel = MotionEvent.obtain(e);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    gestures.onTouchEvent(cancel);         // no tap from this touch
+                    cancel.recycle();
+                }
+                int n = (int) (dy / LOG_STEP);             // finger down: older lines come in from the top
+                if (n != 0) {
+                    int size = Logbook.recent().size();
+                    logBack = Math.max(0, Math.min(logBack + n, size - LOG_LINES));
+                    logDragY += n * LOG_STEP;
+                    invalidate();
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL: {
+                boolean was = logDragging;
+                logDragY = -1;
+                logDragging = false;
+                return was;
+            }
+            default:
+                return logDragging;
+        }
     }
 
     void show(MainActivity.State state) {
@@ -161,14 +217,22 @@ final class ScreenView extends View {
     private void drawLog(Canvas c) {
         fill.setColor(ASPHALT);                           // solid: the log reaches over the climate row
         c.drawRect(0, 0, W, H, fill);
-        // Log: cols 1-7, the last 19 lines (the last baseline on y 664), cut with "…" before the status panel.
+        // Log: cols 1-7, 19 lines (the last baseline on y 664), cut with "…" before the status panel. Scrolled back,
+        // the last line says how many newer lines are below, in amber.
         label.setTextSize(26);
         label.setColor(WHITE);
         java.util.List<String> lines = Logbook.recent();
+        int[] w = logWindow(lines.size(), logBack, LOG_LINES);
+        int newer = lines.size() - w[1];
+        if (newer > 0) w[0]++;                             // make room for the "newer" line
         float y = 52;
-        for (String line : lines.subList(Math.max(0, lines.size() - 19), lines.size())) {
+        for (String line : lines.subList(w[0], w[1])) {
             c.drawText(fit(line, label, colEnd(7) - MARGIN), MARGIN, y, label);
-            y += 34;
+            y += LOG_STEP;
+        }
+        if (newer > 0) {
+            label.setColor(AMBER);
+            c.drawText("↓ " + newer + " newer line" + (newer == 1 ? "" : "s") + " (drag up)", MARGIN, y, label);
         }
         // Status: cols 8-12, y 32-544, rows 56 px apart; amber = something to act on (the adb line, a pending switch).
         fill.setColor(0xFF22262B);
@@ -426,8 +490,9 @@ final class ScreenView extends View {
         c.restoreToCount(save);
     }
 
-    // ---- rear fog: column 6 of the top band, bottom on y 120; shown with dipped beam on (or fog on) ----
-    static final float FOG_TOP = 56, FOG_BOTTOM = 120;
+    // ---- rear fog: column 6 of the top band, y 64-128: the same plate as P's in the gear column (icon centre 96,
+    // level with P); shown with dipped beam on (or fog on) ----
+    static final float FOG_TOP = 64, FOG_BOTTOM = 128;
 
     private long flashStart = -10_000;
     private long fogPressedAt = -10_000;

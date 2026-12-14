@@ -15,7 +15,7 @@ import java.util.Locale;
  */
 final class Logbook {
     static final String TAG = "MG4Drive";
-    private static final int KEEP = 22;
+    private static final int KEEP = 200;                  // the service panel shows 19 and scrolls through the rest
     private static final ArrayDeque<String> lines = new ArrayDeque<>();
     private static final SimpleDateFormat time = new SimpleDateFormat("HH:mm:ss", Locale.ROOT);
 

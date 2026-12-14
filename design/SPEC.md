@@ -23,7 +23,7 @@ Display only, with one write: a tap on the rear-fog plate sends one press (`0x21
 | Speed / % / range | columns 7–8, 9–10, 11–12, 112 px, right-aligned with label | `km/h`, `%`, `km` |
 | Clock | right edge of column 12, 80 px, digit top y 64 | follows the car's 12/24 h setting |
 | Phone | signal (5 bars, 8 px, 8–40 tall) from column 8 · battery (56 × 28 + nub, 5 segments) ends at column 8 · name (40 px) from column 9, cut with … before the widest clock; bottoms on y 120 | name white = phone audio is the media source, haze = connected, other source; no phone = nothing (2026-12-11) |
-| Rear fog | column 6, y 56–120 (bottom on y 120), 140 × 64 plate | the app's ONE control: tap = one press of `0x21409333` (write 1, area 0, at most 1/s). White plate = fog on, dim icon = off; a press the car ignores (fog unchanged after 1.5 s, e.g. parking lights only) flashes the plate 3 times. Shown only with lights on (side lights `0x21409323` ≠ 0; dipped beam `0x21209320` never changes on SWI131) or fog already on. SAIC's floating fog button is hidden by the SystemUI overlay in `overlay/` (2026-12-11) |
+| Rear fog | column 6, y 64–128: the same 140 × 64 plate as P's in the gear column (icon level with P) | the app's ONE control: tap = one press of `0x21409333` (write 1, area 0, at most 1/s). White plate = fog on, dim icon = off; a press the car ignores (fog unchanged after 1.5 s, e.g. parking lights only) flashes the plate 3 times. Shown only with lights on (side lights `0x21409323` ≠ 0; dipped beam `0x21209320` never changes on SWI131) or fog already on. SAIC's floating fog button is hidden by the SystemUI overlay in `overlay/` (2026-12-11) |
 Baseline of all readouts: y 320 (bottom of the D plate).
 
 ## Power bar (y 344–400, all 12 columns)
@@ -113,8 +113,9 @@ In R the driving screen gives way to the rear parking sensors; it comes back as 
 
 ## Service panel (2026-12-14, v5.3.3)
 
-Three taps on the gear column. Opaque (ASPHALT) over the driving screen: the log on cols 1–7 (last 19 lines, 26 px,
-34 px apart, the last baseline on y 664, cut with "…"), a status panel on cols 8–12 (y 32–544, rows 56 px apart:
+Three taps on the gear column. Opaque (ASPHALT) over the driving screen: the log on cols 1–7 (19 lines of the last 200, 26 px,
+34 px apart, the last baseline on y 664, cut with "…"; a one-finger drag scrolls it, an amber last line says how many
+newer lines are below; it reopens on the newest), a status panel on cols 8–12 (y 32–544, rows 56 px apart:
 label haze 26 px on col 8, value 32 px from col 9; amber = something to act on: the `adb connect` line, a fog switch
 pending the next restart), and under it 64 px plates on the climate row's line (y 600–664): Wi-Fi (Wi-Fi settings,
 col 8), Files (the Files app on Downloads, col 9) and Restart MHU (cols 11–12, col 10 left empty; first tap: amber
