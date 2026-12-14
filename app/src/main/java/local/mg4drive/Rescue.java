@@ -146,7 +146,10 @@ final class Rescue {
         open.clear();
         client = null;
         Settings.Global.putInt(ctx.getContentResolver(), RELAY_BOOT, -1);
-        Logbook.i("adb: relay stopped");
+        // adbd off too, so off is off after a reboot. persist.sys.service.otg_gadget=1 stays: what 0 does to the
+        // USB port is unknown (README, "ADB").
+        Settings.Global.putInt(ctx.getContentResolver(), Settings.Global.ADB_ENABLED, 0);
+        Logbook.i("adb: relay stopped, adbd off");
     }
 
     private static void serve(java.net.ServerSocket server) {

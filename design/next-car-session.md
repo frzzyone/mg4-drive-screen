@@ -86,6 +86,9 @@ Install **mg4rescue.apk first**, then mg4drive.apk (5.4 has no fog guard of its 
 - [ ] In R from SAIC's home: `adb shell kill -9 $(pidof local.mg4drive)`, then `am crash local.mg4drive`: SAIC's view
       should appear within ~1 s (the relay dies with the app: watch the screen, read the log after reconnecting).
 - [ ] Fog plate now on P's slot (y 64–128): check it looks level in the car.
+- [ ] 5.4.2 + Rescue 1.4: install mg4rescue.apk too. `adb shell settings get secure enabled_accessibility_services`
+      lists Rescue's watch once (it was there twice). At the end of the session: tap the ADB row, it reads
+      "Confirm: switch ADB off"; tap again → "off" and `settings get global adb_enabled` would read 0.
 
 ## 7. Driver display (cluster): the probe in design/cluster.md
 

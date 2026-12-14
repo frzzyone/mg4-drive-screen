@@ -249,10 +249,11 @@ final class ScreenView extends View {
             }
             label.setColor(HAZE);
             c.drawText(rows[i][0], colStart(8), base, label);
-            boolean ask = armedNow && armed == RESET_POWER && "Power".equals(rows[i][0]);
+            boolean ask = armedNow && armed >= 0 && armed == rowAction(rows[i][0]);
             num.setColor(ask || rows[i].length > 2 ? AMBER : WHITE);
-            String value = ask ? "Confirm: reset to " + Math.round(PowerScale.START_DRAW) + " / "
-                    + Math.round(PowerScale.START_REGEN) + " kW" : rows[i][1];
+            String value = !ask ? rows[i][1] : armed == ADB ? "Confirm: switch ADB off"
+                    : "Confirm: reset to " + Math.round(PowerScale.START_DRAW) + " / "
+                    + Math.round(PowerScale.START_REGEN) + " kW";
             c.drawText(fit(value, num, colEnd(12) - colStart(9)), colStart(9), base, num);
         }
         // Buttons: on the climate row's line (y 600-664), two columns each.
@@ -321,7 +322,6 @@ final class ScreenView extends View {
         return armedAt > 0 && now - armedAt >= CONFIRM_MIN_MS && now - armedAt < ARM_MS;
     }
 
-    /** Restart and the power bar reset need a second tap within ARM_MS ("Confirm"); the rest act at once. */
     /** Restart confirmed: the button reads "Restarting…" and takes no more taps, until the process ends. */
     private volatile boolean restarting;
 
@@ -331,11 +331,24 @@ final class ScreenView extends View {
         invalidate();
     }
 
+    /** Restart, the power bar reset and ADB off (it cuts a live session) need a second tap within ARM_MS. */
+    private boolean needsConfirm(int i) {
+        if (i == RESTART || i == RESET_POWER) return true;
+        if (i != ADB) return false;
+        for (String[] row : serviceRows) if ("ADB".equals(row[0])) return adbIsOn(row[1]);
+        return false;
+    }
+
+    /** The ADB row's value means the relay is up (Rescue.adbRow: "off", "enabling…" or the adb line). */
+    static boolean adbIsOn(String value) {
+        return !"off".equals(value) && !"enabling…".equals(value);
+    }
+
     private void pressService(int i) {
         if (i == RESTART && restarting) return;           // disabled while the head unit goes down
         playSoundEffect(android.view.SoundEffectConstants.CLICK);
         long now = android.os.SystemClock.uptimeMillis();
-        if ((i == RESTART || i == RESET_POWER) && !(armed == i && confirms(now, armedAt))) {
+        if (needsConfirm(i) && !(armed == i && confirms(now, armedAt))) {
             if (armed == i && now - armedAt < CONFIRM_MIN_MS) return;   // a bounce: stay armed, don't re-arm
             armed = i;
             armedAt = now;

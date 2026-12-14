@@ -146,11 +146,18 @@ public final class Rescue {
             android.content.ContentResolver cr = ctx.getContentResolver();
             String key = android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES;
             String list = android.provider.Settings.Secure.getString(cr, key);
-            boolean there = false;
-            if (list != null) for (String s : list.split(":")) there |= s.trim().equalsIgnoreCase(WATCH);
-            if (!there) {
-                android.provider.Settings.Secure.putString(cr, key, list == null || list.trim().isEmpty() ? WATCH : list + ":" + WATCH);
-                Log.i(TAG, "watch enabled");
+            // Android may store the short form (…rescue/.Rescue$Watch): compare components, keep exactly one entry.
+            ComponentName watch = ComponentName.unflattenFromString(WATCH);
+            StringBuilder rest = new StringBuilder();
+            int found = 0;
+            if (list != null) for (String s : list.split(":")) {
+                if (s.trim().isEmpty()) continue;
+                if (watch.equals(ComponentName.unflattenFromString(s.trim()))) found++;
+                else rest.append(s.trim()).append(':');
+            }
+            if (found != 1) {
+                android.provider.Settings.Secure.putString(cr, key, rest + WATCH);
+                Log.i(TAG, found == 0 ? "watch enabled" : "watch listed " + found + " times: now once");
             }
             android.provider.Settings.Secure.putInt(cr, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1);
         } catch (Exception e) {

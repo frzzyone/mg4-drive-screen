@@ -78,7 +78,8 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
   - **Wi-Fi**: switch on and reconnect to the best saved network (a phone hotspot joined once before).
   - **ADB**: on / off. What [ADBUtil](https://github.com/lkernan/ADBUtil) does, plus a relay from port 5556 to adbd's
     5555 (the car's firewall drops 5555), running inside the app until the next restart. The row shows the exact
-    `adb connect <ip>:5556` line to type.
+    `adb connect <ip>:5556` line to type. Off needs "Confirm" (it cuts a live session) and also switches adbd off;
+    ADBUtil's `persist.sys.service.otg_gadget=1` stays set (what 0 does to the USB port is untested).
   - **Phone**: make the phone the media source.
   - **Reverse**: our reverse view ⇄ SAIC's (kept across restarts).
   - **Power**: reset the power bar to its starting limits (then "Confirm" within 3 s).
