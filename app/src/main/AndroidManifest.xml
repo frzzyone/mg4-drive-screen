@@ -28,7 +28,7 @@
     <!-- policy_control: hide the car's top and side bars while this app is in front -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
 
-    <application android:label="MG4 Drive Screen"
+    <application android:name=".App" android:label="MG4 Drive Screen"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <!-- Puts android.car on the class path; Vhal reaches it by reflection -->
         <uses-library android:name="android.car" android:required="false" />
@@ -44,6 +44,18 @@
             </intent-filter>
             <!-- The Home app only while SAIC's home activity is switched off (Home.java): SAIC's has priority 2. -->
             <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- Before unlock, while ours is the Home app: starts SAIC's launcher service as early as SAIC's home would -->
+        <activity android:name=".BootHome"
+            android:directBootAware="true" android:exported="true"
+            android:launchMode="singleTask" android:stateNotNeeded="true" android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+            <intent-filter android:priority="-1">
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />

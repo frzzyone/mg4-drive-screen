@@ -22,7 +22,7 @@ import java.util.List;
  *
  * Settings.Global HOME_KEY, which MG4 Rescue reads: "1" = ours, kept; "pending:<ms>" = switched, waiting for the
  * driver's "keep" (KEEP_MS, else back to SAIC's); anything else = SAIC's. Back to SAIC's: the panel, a switch not
- * kept, 3 crashes in 3 minutes, and from MG4 Rescue (an unkept switch at boot or older than 45 s, the driving screen
+ * kept, 2 crashes within a minute, and from MG4 Rescue (an unkept switch at boot or older than 45 s, the driving screen
  * not running for 30 s, its app entry, the USB stick, an uninstall).
  */
 final class Home {
@@ -138,20 +138,23 @@ final class Home {
         LauncherLink.poke();
     }
 
-    /** From the crash handler: the 3rd crash within 3 minutes puts SAIC's home back. */
+    /**
+     * From the crash handler (App): the 2nd crash within a minute puts SAIC's home back. That is when Android shows
+     * "keeps stopping" and stops restarting our filter; the dialog then keeps the process alive until it's tapped.
+     */
     static void crashed(Context ctx) {
         long now = System.currentTimeMillis();
         String list = recentCrashes(Settings.Global.getString(ctx.getContentResolver(), CRASHES), now);
         Settings.Global.putString(ctx.getContentResolver(), CRASHES, list);
-        if (list.split(",").length >= 3 && ours(ctx)) switchOff(ctx, "3 crashes in 3 minutes", true);
+        if (list.split(",").length >= 2 && ours(ctx)) switchOff(ctx, "2 crashes within a minute", true);
     }
 
-    /** The crash times in `list` from the last 3 minutes, plus `now`. */
+    /** The crash times in `list` from the last minute, plus `now`. */
     static String recentCrashes(String list, long now) {
         StringBuilder out = new StringBuilder();
         if (list != null) for (String t : list.split(",")) {
             try {
-                if (now - Long.parseLong(t.trim()) < 180_000) out.append(t.trim()).append(',');
+                if (now - Long.parseLong(t.trim()) < 60_000) out.append(t.trim()).append(',');
             } catch (NumberFormatException ignored) { }
         }
         return out.append(now).toString();

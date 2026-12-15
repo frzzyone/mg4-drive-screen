@@ -10,7 +10,10 @@ import android.os.HandlerThread;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.Parcel;
+import android.provider.Settings;
 import android.widget.Toast;
+
+import com.saicmotor.common.CommandParcelable;
 
 /**
  * Stands in for SAIC's home with SAIC's launcher service while ours is the Home app (design/launcher-replacement.md,
@@ -29,6 +32,8 @@ final class LauncherLink {
     private static final String CALLBACK = "com.saicmotor.launcher.ILauncherCallback";
     private static final int REGISTER = IBinder.FIRST_CALL_TRANSACTION;          // ILauncherService.registerCallback
     private static final long EVERY_MS = 30_000;
+    private static final String VOICE = "com.saicmotor.voiceservice";
+    private static final String READY_BOOT = "mg4drive_ready_boot";         // the boot SYSTEM_READY was sent in
 
     private static Context app;
     private static Handler h;
@@ -98,11 +103,36 @@ final class LauncherLink {
             reply.readException();
             if (!registered) Logbook.i("launcher link: registered as SAIC's home");
             registered = true;
+            systemReady();
         } catch (Exception e) {
             Logbook.w("launcher link: register failed", e);
         } finally {
             data.recycle();
             reply.recycle();
+        }
+    }
+
+    /**
+     * What SAIC's home sends once its first screen is up (BaseWelcomeView.startMainPage): SYSTEM_READY, event 0x4008,
+     * type 2, state 1, to the launcher service and the voice service. The screen and media-source state machines leave
+     * their start-up state only on it (type 2; registering sends type 3, which they ignore). Once per boot, and only
+     * early in it: after a switch mid-drive SAIC's home already sent it.
+     */
+    private static void systemReady() {
+        int boot = Settings.Global.getInt(app.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+        if (android.os.SystemClock.elapsedRealtime() > 180_000
+                || Settings.Global.getInt(app.getContentResolver(), READY_BOOT, -2) == boot) return;
+        Settings.Global.putInt(app.getContentResolver(), READY_BOOT, boot);
+        CommandParcelable ready = new CommandParcelable(0x4008, 2, PKG, 1);
+        try {
+            app.startService(new Intent(SERVICE).setPackage(PKG).putExtra(CommandParcelable.EXTRA, ready));
+            java.util.List<android.content.pm.ResolveInfo> voice = app.getPackageManager()
+                    .queryIntentServices(new Intent().setPackage(VOICE), 0);
+            if (!voice.isEmpty()) app.startService(new Intent().putExtra(CommandParcelable.EXTRA, ready)
+                    .setComponent(new ComponentName(VOICE, voice.get(0).serviceInfo.name)));
+            Logbook.i("launcher link: system ready sent" + (voice.isEmpty() ? " (no voice service)" : ""));
+        } catch (RuntimeException e) {
+            Logbook.w("launcher link: system ready not sent", e);
         }
     }
 
@@ -148,7 +178,7 @@ final class LauncherLink {
         switch (pkg) {
             case "com.saicmotor.evs":                 // the ★ key's camera shortcut: state 1 open, 0 close
                 service = new Intent().setComponent(new ComponentName(pkg, "com.saicmotor.evs.service.EvsService"))
-                        .putExtra("state", type == 0 ? 0 : 1);
+                        .putExtra("state", component ? (type == 0 ? 0 : 1) : type);
                 break;
             case "com.saicmotor.launcher":
                 activity = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);   // that's us now

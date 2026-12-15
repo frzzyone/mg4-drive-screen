@@ -230,10 +230,10 @@ public class LogicTest {
         assertFalse(ScreenView.confirms(1000 + ScreenView.ARM_MS, 1000));   // too late: arms again
     }
 
-    @Test public void crashGuardCountsTheLastThreeMinutes() {
+    @Test public void crashGuardCountsTheLastMinute() {
         assertEquals("1000", Home.recentCrashes(null, 1000));
-        assertEquals("400000", Home.recentCrashes("1000,61000", 400_000));           // older than 3 minutes: dropped
-        assertEquals(3, Home.recentCrashes(Home.recentCrashes("1000", 60_000), 120_000).split(",").length);
+        assertEquals("400000", Home.recentCrashes("1000,61000", 400_000));           // older than a minute: dropped
+        assertEquals("1000,50000", Home.recentCrashes("1000", 50_000));              // two within a minute
         assertEquals("200000", Home.recentCrashes("1000,junk", 200_000));
     }
 }

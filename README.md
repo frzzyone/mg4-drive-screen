@@ -169,7 +169,10 @@ home screen: open an app, open Settings, show a notice; the Home button and the 
 SAIC's home. Not yet: CarPlay / Android Auto launches and SAIC's screen-off clock (details in
 [design/launcher-replacement.md](design/launcher-replacement.md)).
 
-Ways back to SAIC's home screen: the Home row; a switch not kept within 30 s; 3 crashes within 3 minutes; and from
+A small black start screen (direct-boot aware) stands in before Android unlocks, so SAIC's service starts as early
+as with SAIC's home, and the app sends the "system ready" SAIC's home would.
+
+Ways back to SAIC's home screen: the Home row; a switch not kept within 30 s; 2 crashes within a minute; and from
 MG4 Rescue: an unkept switch at boot or older than 45 s, the app's filter not running for 30 s, opening MG4 Rescue,
 the USB stick, or uninstalling MG4 Drive Screen.
 

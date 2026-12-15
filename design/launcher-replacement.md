@@ -121,13 +121,26 @@ second = screen off and the CarPlay / AA state reports. Each nice-to-have gets o
 
 ## Built: 5.5 + Rescue 1.5 (2026-12-15)
 
-`Home.java` (the switch, the 30 s keep, the crash guard, `LAUNCHER_RESUME` to the phone app), `LauncherLink.java`
-(bind + register every 30 s, requests 3/4/9 carried out), the service panel's Home row (it replaced "Started"),
-MG4 Rescue's boot and watch checks. Read for it: `unRegisterCallback` ignores its argument (so SAIC's home closing
-clears ours: re-registered every 30 s, as MG4Dash does on SWI173); registering ends the start-up state itself
-(`ModeManager.setCallback` sends SYSTEM_READY type 3), so we don't send it; the parking view in R is EVS's own, only
-the ★-key camera shortcut goes through the home. Emulator findings: a crash dialog keeps the crashed process alive
-until dismissed; after two crashes within a minute Android 9 never binds the accessibility filter again until a
-restart (re-listing it doesn't help), so Rescue's 30 s watch, not our crash counter, catches a crash loop; component
-switches reach disk ~10 s after they're made, and an abrupt restart before that loses them (always towards SAIC's).
-Car checklist: design/next-car-session.md §8.
+- `Home.java`: the switch (SAIC's home activity off, ours preferred), the 30 s keep, `LAUNCHER_RESUME` to the phone
+  app on every resume, the crash guard (2 crashes within a minute → SAIC's home back).
+- `App.java`: the crash handler, installed at process start (a crash dialog keeps the crashed process alive until
+  tapped, and after 2 crashes within a minute Android 9 never binds the accessibility filter again until a restart;
+  re-listing it doesn't help). Emulator: 2× `am crash`, no taps → SAIC's home back at the 2nd.
+- `BootHome.java`: direct-boot-aware HOME at priority -1 (as MG4Dash's BootSplashActivity): shown ~6 s after boot,
+  before unlock, starts LauncherLink, hands over to MainActivity at unlock.
+- `LauncherLink.java`: bind + register every 30 s (`unRegisterCallback` ignores its argument, so SAIC's home closing
+  clears ours; MG4Dash does the same on SWI173), requests 3/4/9 carried out, and SYSTEM_READY once per boot.
+- SYSTEM_READY: both start-up states (ScreenStateMachine$StartUpScreen, SourceStateMachine$StartUpSourceState) leave
+  only on event 0x4008 with type 2. SAIC's home sends 0x4008 / 2 / 1 (BaseWelcomeView.startMainPage) to the launcher
+  service and the voice service; `ModeManager.setCallback` sends type 3, which both ignore. Sent once per boot, only
+  in the first 3 minutes (a switch mid-drive: SAIC's home already sent it; CommonSourceState also handles 0x4008).
+- EVS: the parking view in R is EVS's own. The only EVS launches through the service are the ★-key camera shortcut
+  (`ModeManager.handleKeyStarRVC`) and a button on SAIC's home (`doLaunchAvmOrRvc`); traced every
+  "com.saicmotor.evs" string (the constants are inlined).
+- Service panel: the Home row replaced "Started" (that line stays in the log). MG4 Rescue: boot and watch checks.
+- Emulator, Launcher3 standing in (`Settings.Global mg4drive_test_home`): unkept switch reverts at 30 s; kept switch
+  survives a restart with BootHome first; an unkept switch at a restart is undone by Rescue at boot; component
+  switches reach disk ~10 s after they're made (an abrupt restart before that loses them, always towards SAIC's).
+- Not yet: a frozen (hung, not crashed) app looks healthy to Rescue's watch. Needed before daily use, not for the
+  first parked tests. CarPlay / Android Auto launches and the screen-off clock: second version.
+- Car checklist: design/next-car-session.md §8.
