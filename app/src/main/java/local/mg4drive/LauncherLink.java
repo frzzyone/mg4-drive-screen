@@ -28,7 +28,8 @@ import com.saicmotor.common.CommandParcelable;
  */
 final class LauncherLink {
     private static final String PKG = "com.saicmotor.launcher";
-    private static final String SERVICE = "com.saicmotor.launcher.ILauncherService";
+    private static final String SERVICE = "com.saicmotor.launcher.ILauncherService";   // interface token
+    private static final String ACTION = "com.saicmotor.ILauncherService";             // the service's intent (car, 2026-12-15)
     private static final String CALLBACK = "com.saicmotor.launcher.ILauncherCallback";
     private static final int REGISTER = IBinder.FIRST_CALL_TRANSACTION;          // ILauncherService.registerCallback
     private static final long EVERY_MS = 30_000;
@@ -62,7 +63,7 @@ final class LauncherLink {
             boolean ours = Home.ours(app);
             if (ours && !bound) {
                 try {
-                    bound = app.bindService(new Intent(SERVICE).setPackage(PKG), conn, Context.BIND_AUTO_CREATE);
+                    bound = app.bindService(new Intent(ACTION).setPackage(PKG), conn, Context.BIND_AUTO_CREATE);
                     if (bound || !missingLogged) Logbook.i("launcher link: SAIC's launcher service " + (bound ? "binding" : "not found"));
                     missingLogged = !bound;
                 } catch (RuntimeException e) {
@@ -125,7 +126,7 @@ final class LauncherLink {
         Settings.Global.putInt(app.getContentResolver(), READY_BOOT, boot);
         CommandParcelable ready = new CommandParcelable(0x4008, 2, PKG, 1);
         try {
-            app.startService(new Intent(SERVICE).setPackage(PKG).putExtra(CommandParcelable.EXTRA, ready));
+            app.startService(new Intent(ACTION).setPackage(PKG).putExtra(CommandParcelable.EXTRA, ready));
             java.util.List<android.content.pm.ResolveInfo> voice = app.getPackageManager()
                     .queryIntentServices(new Intent().setPackage(VOICE), 0);
             if (!voice.isEmpty()) app.startService(new Intent().putExtra(CommandParcelable.EXTRA, ready)

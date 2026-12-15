@@ -101,7 +101,7 @@ Install **mg4rescue.apk first**, then mg4drive.apk (5.4 has no fog guard of its 
 (1.5) first, then `mg4drive.apk` (5.5). Emulator-tested (Launcher3 standing in for SAIC's home): unkept switch reverts
 in 30 s, keep survives a restart (BootHome first), an unkept switch at a restart is undone by Rescue, 2 crashes within
 a minute put SAIC's home back. Not testable there: SAIC's launcher service (binding, the callback, system ready).
-- [ ] **Before any switch**: the USB stick test (`mg4drive_rescue.txt`, §5) passes in the car: with our home broken
+- [x] (2026-12-15, 5.5 + 1.5: toast seen; log `USB stick …: SAIC's reverse view on`, `SAIC home is on (switch permitted)` 80 ms after mount) **Before any switch**: the USB stick test (`mg4drive_rescue.txt`, §5) passes in the car: with our home broken
       there would be no app list and no ADB (the relay lives in our app). Also open MG4 Rescue once (toast).
 - [ ] `adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME`: only
       SAIC's (priority 2), ours (0) and maybe Settings' FallbackHome (-1000). Any other at 0 = a chooser: stop.
@@ -109,7 +109,7 @@ a minute put SAIC's home back. Not testable there: SAIC's launcher service (bind
       off on this car); 5.5 switches it off on the first switch (log: `Android's setup screen switched off`).
 - [ ] Home row → Confirm, don't keep. Log: `Home opens local.mg4drive/.MainActivity`, `launcher link: ... binding`,
       `registered as SAIC's home`. After 30 s: `SAIC's back (not kept within 30 s)` and SAIC's home in front.
-- [ ] Before switching: `adb shell dumpsys activity services com.saicmotor.launcher | grep -E "ServiceRecord|startRequested|bindings"`
+- [x] (2026-12-15 before: LauncherService startRequested=true, no other bindings listed) Before switching: `adb shell dumpsys activity services com.saicmotor.launcher | grep -E "ServiceRecord|startRequested|bindings"`
       (is LauncherService started, or only bound?). Again after switching and after a restart with ours kept.
 - [ ] Switch again and keep. Wait 15 s before any restart (Android saves the switch ~10 s later).
 - [ ] **Must pass**: Reverse row → SAIC's view, shift to R: the stock view appears. Then back to ours.
