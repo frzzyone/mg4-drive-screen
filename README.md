@@ -188,6 +188,20 @@ restarts). Rescue also runs the fog overlay's guard (above). It also brings SAIC
 home screen back when ours can't be the Home app (see above). Opening MG4 Rescue, or a USB stick with an empty
 `mg4drive_rescue.txt` at its top level, always restores SAIC's home screen.
 
+Rescue also checks that MG4 Drive Screen isn't **frozen**: it pings the app's main thread every second, and after 5 s
+without an answer it switches SAIC's parking view on and restarts the app; a second freeze within 3 minutes brings
+SAIC's home screen back too.
+
+**USB stick files** (empty files at the stick's top level, acted on when plugged in or at boot):
+
+| File | What MG4 Rescue does |
+|---|---|
+| `mg4drive_rescue.txt` | SAIC's home screen and parking view back; starts its own ADB relay (`adb connect <car ip>:5556`) |
+| `mg4drive_stock.txt` | **back to stock**: undoes every change MG4 Drive Screen made (Home, Android's setup screen, the parking view switch, the immersive setting, the accessibility filter, the fog overlay), uninstalls MG4 Drive Screen and the overlay, starts the ADB relay. MG4 Rescue stays; uninstall it in Settings if wanted |
+
+Nothing here writes to /system, so a factory reset in SAIC's Settings also returns the head unit to stock
+([design/replace-stock.md](design/replace-stock.md)).
+
 By hand: `adb shell appops set com.saicmotor.evs SYSTEM_ALERT_WINDOW default` brings SAIC's parking view back.
 
 ## Debugging

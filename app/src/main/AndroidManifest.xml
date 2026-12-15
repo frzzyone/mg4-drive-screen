@@ -100,5 +100,7 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- MG4 Rescue's hang check: it binds this (same uid) and pings our main thread every second. -->
+        <service android:name=".Alive" android:exported="false" />
     </application>
 </manifest>

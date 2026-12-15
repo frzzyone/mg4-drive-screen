@@ -119,3 +119,15 @@ a minute put SAIC's home back. Not testable there: SAIC's launcher service (bind
       `registered as SAIC's home`, `system ready sent`; no Rescue line about Home. Shift to R within 30 s of boot.
 - [ ] With ours kept: `adb shell kill -9 $(pidof local.mg4drive)`, shift to R before 30 s: SAIC's view or ours shows.
 - [ ] USB stick with ours kept: SAIC's home back. Then switch to ours again if wanted.
+
+## 9. 5.6 + Rescue 1.6: the safety net (P0 of design/replace-stock.md)
+
+Emulator-tested: a frozen app is ended 4-5 s after it stops answering and is back 0.8 s later; a second freeze within
+3 minutes brings SAIC's home back; the stock stick restores Home, setup screen, immersive setting, filter, uninstalls the
+app and overlay and starts Rescue's ADB relay. Install `mg4rescue.apk` (1.6) first, then `mg4drive.apk` (5.6).
+- [ ] Log after install: `watch: driving screen's filter running`; no `frozen` line during a normal drive (false alarms).
+- [ ] Rescue stick (`mg4drive_rescue.txt`) with ADB off in the panel: `adb connect <ip>:5556` works (Rescue's relay).
+- [ ] At the very end of a session only, and only if wanted: the stock stick (`mg4drive_stock.txt`). Afterwards SAIC's
+      home, its parking view in R, the fog button, no MG4 Drive Screen. Reinstall from Downloads with the Files app
+      (SAIC's home has no app list: open Downloads over the Rescue relay, `am start -a android.intent.action.VIEW_DOWNLOADS`).
+

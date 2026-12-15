@@ -9,8 +9,8 @@ android {
         applicationId = "local.mg4drive.rescue"
         minSdk = 28
         targetSdk = 28
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
     }
     lint { checkReleaseBuilds = false }
 }

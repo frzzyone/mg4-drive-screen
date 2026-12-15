@@ -20,7 +20,13 @@ import java.io.File;
  * - the Hide Fog Button overlay: off at boot when SystemUI changed or the driving screen is gone (fogGuard);
  * - SAIC's home activity, which the driving screen switches off while it is the Home app (adb pm enable is refused on
  *   the car): from the app entry, a USB stick with mg4drive_rescue.txt, at boot when the switch was never kept, and
- *   from the watch when an unkept switch is older than 45 s or the driving screen's filter has been down for 30 s.
+ *   from the watch when an unkept switch is older than 45 s or the driving screen's filter has been down for 30 s;
+ * - the driving screen itself when it freezes: the watch pings its main thread every second; 5 s without an answer =
+ *   SAIC's parking view on and its process killed (Android starts it again), a second time within 3 minutes = SAIC's
+ *   home back too;
+ * - ADB, which otherwise lives in the driving screen: a rescue stick starts this app's own relay on 5556;
+ * - everything (design/replace-stock.md, "the way back"): a USB stick with mg4drive_stock.txt undoes every change the
+ *   driving screen made to the car and uninstalls it and its overlay.
  */
 public final class Rescue {
     private Rescue() { }
@@ -35,7 +41,8 @@ public final class Rescue {
         ComponentName c = test == null ? null : ComponentName.unflattenFromString(test);
         return c != null ? c : SAIC_HOME;
     }
-    static final String STICK_FILE = "mg4drive_rescue.txt";
+    static final String STICK_FILE = "mg4drive_rescue.txt", STOCK_FILE = "mg4drive_stock.txt";
+    static final String APP = "local.mg4drive";
 
     /**
      * Restores SAIC's home and its reverse view; logs and shows what happened. The USB stick also chooses "use SAIC's
@@ -138,6 +145,7 @@ public final class Rescue {
                 boolean up = filterRunning(Watch.this);
                 long now = android.os.SystemClock.elapsedRealtime();
                 if (up) downSince = now;
+                hangCheck(up, now);
                 if (saicHomeOff(Watch.this)) {
                     String home = android.provider.Settings.Global.getString(getContentResolver(), HOME_KEY);
                     if (now - downSince > 30_000) restore(Watch.this, "watch: driving screen not running for 30 s");
@@ -160,13 +168,86 @@ public final class Rescue {
 
         @Override public void onDestroy() {
             h.removeCallbacks(check);
+            if (alive != null) try { unbindService(aliveConn); } catch (RuntimeException ignored) { }
             super.onDestroy();
+        }
+
+        // ---- hang check: the driving screen's Alive service answers each ping from its main thread ----
+
+        private android.os.Messenger alive;
+        private boolean aliveBound;
+        private long answeredAt, lastHang = -HANG_REPEAT_MS;
+        private int pid;
+        private final android.os.Messenger replies = new android.os.Messenger(new android.os.Handler(android.os.Looper.getMainLooper()) {
+            @Override public void handleMessage(android.os.Message m) {
+                answeredAt = android.os.SystemClock.elapsedRealtime();
+                pid = m.arg1;
+            }
+        });
+        private final android.content.ServiceConnection aliveConn = new android.content.ServiceConnection() {
+            @Override public void onServiceConnected(ComponentName n, android.os.IBinder b) {
+                alive = new android.os.Messenger(b);
+                answeredAt = android.os.SystemClock.elapsedRealtime();   // the clock starts at connecting
+                pid = 0;                                     // a new process counts only once it has answered
+            }
+            @Override public void onServiceDisconnected(ComponentName n) {
+                // Its process ended: a binding that doesn't create the service stays dead, so bind again (next tick)
+                alive = null;
+                try { unbindService(this); } catch (RuntimeException ignored) { }
+                aliveBound = false;
+            }
+        };
+
+        private void hangCheck(boolean filterUp, long now) {
+            if (!aliveBound) {
+                try {   // flags 0: never creates it, so a stopped driving screen stays stopped
+                    aliveBound = bindService(new Intent().setComponent(new ComponentName(APP, APP + ".Alive")), aliveConn, 0);
+                } catch (RuntimeException e) {
+                    aliveBound = false;
+                }
+            }
+            android.os.Messenger a = alive;
+            if (a == null || !filterUp) return;
+            if (now - answeredAt > HANG_MS && pid > 0) {
+                boolean again = now - lastHang < HANG_REPEAT_MS;
+                lastHang = now;
+                Log.i(TAG, "watch: driving screen frozen for " + (now - answeredAt) / 1000 + " s, "
+                        + saicReverseView(this) + ", its process ended" + (again ? " (again within 3 minutes)" : ""));
+                android.os.Process.killProcess(pid);         // same uid: allowed; Android starts the filter again
+                alive = null;
+                try { unbindService(aliveConn); } catch (RuntimeException ignored) { }
+                aliveBound = false;
+                answeredAt = now;
+                if (again && saicHomeOff(this)) {
+                    restore(this, "watch: driving screen froze twice within 3 minutes");
+                    return;
+                }
+                // Start its process now: Android would restart the filter only after its crash back-off (44 s seen),
+                // and a process coming up brings its waiting services up at once.
+                h.postDelayed(() -> {
+                    try {
+                        startService(new Intent().setComponent(new ComponentName(APP, APP + ".Alive")));
+                    } catch (RuntimeException e) {
+                        Log.w(TAG, "watch: driving screen not restarted", e);
+                    }
+                }, 500);
+                return;
+            }
+            try {
+                android.os.Message ping = android.os.Message.obtain();
+                ping.replyTo = replies;
+                a.send(ping);
+            } catch (android.os.RemoteException e) {
+                alive = null;
+            }
         }
 
         @Override public void onAccessibilityEvent(android.view.accessibility.AccessibilityEvent e) { }
 
         @Override public void onInterrupt() { }
     }
+
+    static final long HANG_MS = 5_000, HANG_REPEAT_MS = 180_000;
 
     /** Whether Android has the driving screen's filter bound (running), not just listed as enabled. */
     static boolean filterRunning(Context ctx) {
@@ -269,16 +350,72 @@ public final class Rescue {
             Log.i(TAG, "fog guard: ok");
             return;
         }
+        Boolean done = setOverlay(false);
+        Log.i(TAG, "fog guard: " + why + ", overlay " + (done == null ? "could not be switched off"
+                : done ? "switched off" : "already off"));
+    }
+
+    /** The Hide Fog Button overlay on / off (applies at the next restart); true = changed, null = failed. */
+    static Boolean setOverlay(boolean on) {
         try {
             android.os.IBinder b = (android.os.IBinder) Class.forName("android.os.ServiceManager")
                     .getMethod("getService", String.class).invoke(null, "overlay");
             Object om = Class.forName("android.content.om.IOverlayManager$Stub")
                     .getMethod("asInterface", android.os.IBinder.class).invoke(null, b);
-            Object done = om.getClass().getMethod("setEnabled", String.class, boolean.class, int.class)
-                    .invoke(om, OVERLAY, false, 0);
-            Log.i(TAG, "fog guard: " + why + ", overlay " + (Boolean.TRUE.equals(done) ? "switched off" : "already off"));
+            return (Boolean) om.getClass().getMethod("setEnabled", String.class, boolean.class, int.class)
+                    .invoke(om, OVERLAY, on, 0);
         } catch (Exception e) {
-            Log.w(TAG, "fog guard: " + why + ", could not switch the overlay off", e);
+            Log.w(TAG, "overlay not switched " + (on ? "on" : "off"), e);
+            return null;
+        }
+    }
+
+    /**
+     * Back to stock: every change the driving screen makes to the car, undone, then the driving screen and its
+     * overlay uninstalled. Every feature that changes the car adds its undo here (design/replace-stock.md, rule 1).
+     * MG4 Rescue itself stays (it does nothing without the driving screen); uninstall it in Settings if wanted.
+     */
+    static void restoreStock(Context ctx, String why) {
+        restore(ctx, why);                                   // SAIC's home, Home preference, SAIC's parking view
+        PackageManager pm = ctx.getPackageManager();
+        android.content.ContentResolver cr = ctx.getContentResolver();
+        try {   // Android's setup screen: the Home switch turns it off (stock: on, harmless below SAIC's home)
+            pm.setComponentEnabledSetting(new ComponentName("com.android.provision", "com.android.provision.DefaultActivity"),
+                    PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
+        } catch (RuntimeException e) {
+            Log.w(TAG, why + ": setup screen not switched back on", e);
+        }
+        String policy = android.provider.Settings.Global.getString(cr, "policy_control");
+        if (policy != null && policy.contains(APP)) android.provider.Settings.Global.putString(cr, "policy_control", null);
+        String key = android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES;
+        String list = android.provider.Settings.Secure.getString(cr, key);
+        if (list != null) {
+            StringBuilder rest = new StringBuilder();
+            for (String s : list.split(":")) {
+                ComponentName c = ComponentName.unflattenFromString(s.trim());
+                if (c != null && !FILTER.equals(c)) rest.append(rest.length() > 0 ? ":" : "").append(s.trim());
+            }
+            android.provider.Settings.Secure.putString(cr, key, rest.toString());
+        }
+        setOverlay(false);
+        for (String p : new String[]{APP, OVERLAY}) uninstall(ctx, p);
+        Log.i(TAG, why + ": stock restored (setup screen, immersive policy, filter, overlay; uninstalling the driving screen)");
+        Toast.makeText(ctx.getApplicationContext(), "MG4 Rescue: back to stock", Toast.LENGTH_LONG).show();
+    }
+
+    private static void uninstall(Context ctx, String pkg) {
+        try {
+            ctx.getPackageManager().getPackageInfo(pkg, 0);
+        } catch (Exception notInstalled) {
+            return;
+        }
+        try {
+            android.app.PendingIntent done = android.app.PendingIntent.getBroadcast(ctx, 0,
+                    new Intent("local.mg4drive.rescue.UNINSTALLED").setPackage(ctx.getPackageName()), 0);
+            ctx.getPackageManager().getPackageInstaller().uninstall(pkg, done.getIntentSender());
+            Log.i(TAG, "uninstalling " + pkg);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "can't uninstall " + pkg, e);
         }
     }
 
@@ -299,10 +436,12 @@ public final class Rescue {
                     : new File("/storage").listFiles();
             if (roots == null) return;
             for (File root : roots) {
-                if (new File(root, STICK_FILE).isFile()) {
-                    restore(ctx, "USB stick " + root);
-                    return;
-                }
+                boolean stock = new File(root, STOCK_FILE).isFile();
+                if (!stock && !new File(root, STICK_FILE).isFile()) continue;
+                if (stock) restoreStock(ctx, "USB stick " + root + " (stock)");
+                else restore(ctx, "USB stick " + root);
+                Adb.start(ctx);
+                return;
             }
         }
     }
