@@ -238,7 +238,7 @@ public class LogicTest {
     }
 
     @Test public void volumeSwipeGainRisesWithSpeed() {
-        assertEquals(1f, ScreenView.volumeGain(0.2f), 0.001f);      // slow: 80 px per step
+        assertEquals(1f, ScreenView.volumeGain(0.2f), 0.001f);      // slow: 60 px per step
         assertEquals(1f, ScreenView.volumeGain(0.5f), 0.001f);
         assertEquals(2f, ScreenView.volumeGain(1.25f), 0.001f);
         assertEquals(3f, ScreenView.volumeGain(2f), 0.001f);        // a flick: 3x

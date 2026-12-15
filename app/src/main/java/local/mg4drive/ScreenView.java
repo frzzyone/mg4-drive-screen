@@ -416,7 +416,7 @@ final class ScreenView extends View {
     // ---- slides: two fingers ◀▶ temperature, two fingers ▲▼ fan, one finger ◀▶ volume (design px per step) ----
     // The longer range takes the wide axis: the screen is 1920 wide but only 720 tall.
     enum Slide { TEMP, FAN, VOLUME }
-    static final float SLIDE_START = 24, STEP_TEMP = 80, STEP_FAN = 40, STEP_VOLUME = 80;
+    static final float SLIDE_START = 24, STEP_TEMP = 80, STEP_FAN = 40, STEP_VOLUME = 60;
     /** (kind, steps): steps 0 = the slide just began; otherwise +/- steps since the last call. */
     java.util.function.BiConsumer<Slide, Integer> onSlide = (k, n) -> { };
     private Slide sliding;
