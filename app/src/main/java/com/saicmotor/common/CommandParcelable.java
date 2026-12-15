@@ -19,6 +19,10 @@ public final class CommandParcelable implements Parcelable {
         this(event, targetType, targetPackage, -1, new Bundle());
     }
 
+    public CommandParcelable(int event, int targetType, String targetPackage, int targetState) {
+        this(event, targetType, targetPackage, targetState, new Bundle());
+    }
+
     private CommandParcelable(int event, int targetType, String targetPackage, int targetState, Bundle param) {
         this.event = event;
         this.targetType = targetType;

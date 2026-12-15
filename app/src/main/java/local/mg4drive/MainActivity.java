@@ -149,6 +149,7 @@ public class MainActivity extends Activity {
                         }
                     });
                     break;
+                case ScreenView.HOME: Home.tap(this); break;
                 case ScreenView.PHONE_SOURCE: PhoneAudio.toPhone(this, "service panel"); break;
                 case ScreenView.REVERSE_SOURCE: {                   // ours ⇄ SAIC's, kept across restarts
                     boolean saic = android.provider.Settings.Global.getInt(getContentResolver(), ReverseWatch.USE_SAIC, 0) == 1;
@@ -213,6 +214,11 @@ public class MainActivity extends Activity {
         Logbook.i("screen started");
         startPolling();
         ui.post(uiTick);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        Home.resumed(this);                               // as the Home app: what SAIC's home did on coming back
     }
 
     @Override protected void onStop() {
@@ -495,8 +501,6 @@ public class MainActivity extends Activity {
     private String[][] serviceRows() {
         String version;
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { version = "?"; }
-        String started = BootReceiver.openedBy == null ? "opened by hand"
-                : BootReceiver.openedAfterS + " s after boot · " + BootReceiver.openedBy;
         String ok = " ✓", bad = " ✗";
         String carRow = "climate" + (climate.on != null ? ok : bad) + " · gear" + (lastSaicGear != null ? ok : bad)
                 + " · properties" + (car.connected() ? ok : bad);
@@ -509,7 +513,7 @@ public class MainActivity extends Activity {
         String adb = Rescue.adbRow();
         return new String[][]{
                 {"App", version + " · " + systemProperty("ro.build.mt2712.version") + " · poll " + lastPollMs + " ms"},
-                {"Started", started},
+                Home.row(this),
                 {"Wi-Fi", Rescue.wifiRow(this)},
                 adb.startsWith("adb connect") ? new String[]{"ADB", adb, "amber"} : new String[]{"ADB", adb},
                 {"Car", carRow},

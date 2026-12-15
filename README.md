@@ -72,9 +72,11 @@ While you slide, a card shows what's changing and its value, and fades a second 
 Three taps on the gear indicator open it (and take a snapshot of the raw values into the log):
 
 - **Log** (left; drag up / down to scroll through the last 200 lines) and a **live status** column (right): app and firmware version, how long one read of the car takes,
-  which boot signal opened the screen and when, Wi-Fi network / IP / signal, ADB, the car connections, phone and
-  media source, the power bar's learned limits, the fog overlay, and the reverse view.
+  which Home app is in use, Wi-Fi network / IP / signal, ADB, the car connections, phone and media source, the power
+  bar's learned limits, the fog overlay, and the reverse view.
 - **Tap a status row** to act on it:
+  - **Home**: SAIC's home screen ⇄ ours as the Home app (tap, then "Confirm"). After switching to ours, tap the row
+    again within 30 s to keep it; otherwise SAIC's comes back by itself. See *Our screen as the Home app*.
   - **Wi-Fi**: switch on and reconnect to the best saved network (a phone hotspot joined once before).
   - **ADB**: on / off. What [ADBUtil](https://github.com/lkernan/ADBUtil) does, plus a relay from port 5556 to adbd's
     5555 (the car's firewall drops 5555), running inside the app until the next restart. The row shows the exact
@@ -102,6 +104,9 @@ It reads, and changes only these:
    because the head unit doesn't do it by itself. A phone you disconnect on purpose is left alone.
 5. **Media source**: each time the phone's music link connects, it makes the phone the media source (if it isn't
    already), with the same command SAIC's launcher sends to SAIC's Media app. A source chosen afterwards is kept.
+
+6. **Home app**, only when switched in the service panel: SAIC's home screen activity off, ours the preferred Home
+   (see *Our screen as the Home app*).
 
 Drive mode, regen and everything else are display only.
 
@@ -155,6 +160,19 @@ every boot if SystemUI's ids or its version changed, or if MG4 Drive Screen is g
 *following* starts (the check runs once SystemUI is already up), so disabling it before an update is still the real
 protection. The service panel's Fog row switches it on only when the ids match.
 
+## Our screen as the Home app
+
+Optional, from the service panel's **Home** row. SAIC's launcher wins Home by priority, so only its home screen
+*activity* is switched off; its service, which runs the media sources, steering-wheel keys and SAIC's parking view,
+keeps running. Our app binds it and registers in the home screen's place, so it carries out what the service asks of a
+home screen: open an app, open Settings, show a notice; the Home button and the phone's call window behave as with
+SAIC's home. Not yet: CarPlay / Android Auto launches and SAIC's screen-off clock (details in
+[design/launcher-replacement.md](design/launcher-replacement.md)).
+
+Ways back to SAIC's home screen: the Home row; a switch not kept within 30 s; 3 crashes within 3 minutes; and from
+MG4 Rescue: an unkept switch at boot or older than 45 s, the app's filter not running for 30 s, opening MG4 Rescue,
+the USB stick, or uninstalling MG4 Drive Screen.
+
 ## MG4 Rescue
 
 `rescue/` builds **MG4 Rescue** (`mg4rescue.apk`, signed by `sign.sh`), a small separate app that puts SAIC's own
@@ -163,9 +181,9 @@ Screen only switches SAIC's parking view off while Rescue's watchdog runs. The w
 back on within a second whenever MG4 Drive Screen's filter isn't running (force-stop, uninstall, crash). Rescue also
 does so at every boot and when MG4 Drive Screen is uninstalled, and MG4 Drive Screen itself before Restart MHU and
 on Android's shutdown. The service panel's **Reverse** row switches between our view and SAIC's (kept across
-restarts). Rescue also runs the fog overlay's guard (above). A USB stick
-with an empty `mg4drive_rescue.txt` at its top level makes it restore SAIC's home screen too (groundwork for a
-launcher replacement, see [design/launcher-replacement.md](design/launcher-replacement.md)).
+restarts). Rescue also runs the fog overlay's guard (above). It also brings SAIC's
+home screen back when ours can't be the Home app (see above). Opening MG4 Rescue, or a USB stick with an empty
+`mg4drive_rescue.txt` at its top level, always restores SAIC's home screen.
 
 By hand: `adb shell appops set com.saicmotor.evs SYSTEM_ALERT_WINDOW default` brings SAIC's parking view back.
 

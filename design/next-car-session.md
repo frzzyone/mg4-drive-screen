@@ -94,3 +94,22 @@ Install **mg4rescue.apk first**, then mg4drive.apk (5.4 has no fog guard of its 
 
 - [ ] `dumpsys display` / DRM connectors: is there a display 1 (LVDS-1 connected)?
 - [ ] On the cluster: are there Navigation / Music pages?
+
+## 8. 5.5 + Rescue 1.5: our screen as the Home app (only after §6 passes on 5.4.2)
+
+5.4.2 + Rescue 1.4 are kept in `release/5.4.2/` (tag v5.4.2): test those first. Then install `mg4rescue.apk`
+(1.5) first, then `mg4drive.apk` (5.5). Emulator-tested (Launcher3 standing in for SAIC's home): unkept switch reverts
+in 30 s, keep survives a restart, an unkept switch at a restart is undone by Rescue, a crash loop is caught by
+Rescue's watch. Not testable there: SAIC's launcher service (binding, the callback).
+- [ ] **Before any switch**: the USB stick test (`mg4drive_rescue.txt`, §5) passes in the car: with our home broken
+      there would be no app list and no ADB (the relay lives in our app). Also open MG4 Rescue once (toast).
+- [ ] `adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME`: only
+      SAIC's (priority 2), ours (0) and maybe Settings' FallbackHome (-1000). Any other at 0 = a chooser: stop.
+- [ ] Home row → Confirm, don't keep. Log: `Home opens local.mg4drive/.MainActivity`, `launcher link: ... binding`,
+      `registered as SAIC's home`. After 30 s: `SAIC's back (not kept within 30 s)` and SAIC's home in front.
+- [ ] Switch again and keep. Wait 15 s before any restart (Android saves the switch ~10 s later).
+- [ ] **Must pass**: Reverse row → SAIC's view, shift to R: the stock view appears. Then back to ours.
+- [ ] Home button → our screen. Steering-wheel media keys, media source, volume work. A phone call: Home shrinks the
+      full-screen call window. Voice button. Log lines `launcher link: open ...` for anything the car asks to open.
+- [ ] Restart MHU: our screen first, music resumes, log `registered as SAIC's home`, no Rescue line about Home.
+- [ ] USB stick with ours kept: SAIC's home back. Then switch to ours again if wanted.

@@ -34,7 +34,7 @@ final class ScreenView extends View {
     static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Files", "Restart MHU"};
     static final int[][] BUTTON_COLS = {{8, 8}, {9, 9}, {11, 12}};   // first and last column of each
     static final int WIFI_SETTINGS = 0, FILES = 1, RESTART = 2;
-    static final int WIFI = 3, ADB = 4, FOG = 5, RESET_POWER = 6, PHONE_SOURCE = 7, REVERSE_SOURCE = 8;   // rows
+    static final int WIFI = 3, ADB = 4, FOG = 5, RESET_POWER = 6, PHONE_SOURCE = 7, REVERSE_SOURCE = 8, HOME = 9;   // rows
 
     /** Status rows that act when tapped: label → its action. */
     static int rowAction(String label) {
@@ -45,6 +45,7 @@ final class ScreenView extends View {
             case "Power": return RESET_POWER;
             case "Phone": return PHONE_SOURCE;
             case "Reverse": return REVERSE_SOURCE;
+            case "Home": return HOME;
             default: return -1;
         }
     }
@@ -252,6 +253,7 @@ final class ScreenView extends View {
             boolean ask = armedNow && armed >= 0 && armed == rowAction(rows[i][0]);
             num.setColor(ask || rows[i].length > 2 ? AMBER : WHITE);
             String value = !ask ? rows[i][1] : armed == ADB ? "Confirm: switch ADB off"
+                    : armed == HOME ? (rows[i][1].startsWith("SAIC") ? "Confirm: ours as Home" : "Confirm: SAIC's as Home")
                     : "Confirm: reset to " + Math.round(PowerScale.START_DRAW) + " / "
                     + Math.round(PowerScale.START_REGEN) + " kW";
             c.drawText(fit(value, num, colEnd(12) - colStart(9)), colStart(9), base, num);
@@ -331,11 +333,13 @@ final class ScreenView extends View {
         invalidate();
     }
 
-    /** Restart, the power bar reset and ADB off (it cuts a live session) need a second tap within ARM_MS. */
+    /** Restart, the power bar reset, ADB off (it cuts a live session) and a Home switch need a second tap within ARM_MS. */
     private boolean needsConfirm(int i) {
         if (i == RESTART || i == RESET_POWER) return true;
-        if (i != ADB) return false;
-        for (String[] row : serviceRows) if ("ADB".equals(row[0])) return adbIsOn(row[1]);
+        for (String[] row : serviceRows) {
+            if (i == ADB && "ADB".equals(row[0])) return adbIsOn(row[1]);
+            if (i == HOME && "Home".equals(row[0])) return !row[1].contains("keep");   // "keep" is the confirmation
+        }
         return false;
     }
 

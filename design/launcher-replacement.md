@@ -118,3 +118,16 @@ from the Stub's onTransact before writing the binder.
 **Priority (user, 2026-12-15):** CarPlay / Android Auto and screen off aren't used, but are wanted as nice-to-haves:
 first version = boot hand-off, opening apps (CarPlay / AA included: it's the same switch), call window, notices;
 second = screen off and the CarPlay / AA state reports. Each nice-to-have gets one test at the car with a phone.
+
+## Built: 5.5 + Rescue 1.5 (2026-12-15)
+
+`Home.java` (the switch, the 30 s keep, the crash guard, `LAUNCHER_RESUME` to the phone app), `LauncherLink.java`
+(bind + register every 30 s, requests 3/4/9 carried out), the service panel's Home row (it replaced "Started"),
+MG4 Rescue's boot and watch checks. Read for it: `unRegisterCallback` ignores its argument (so SAIC's home closing
+clears ours: re-registered every 30 s, as MG4Dash does on SWI173); registering ends the start-up state itself
+(`ModeManager.setCallback` sends SYSTEM_READY type 3), so we don't send it; the parking view in R is EVS's own, only
+the ★-key camera shortcut goes through the home. Emulator findings: a crash dialog keeps the crashed process alive
+until dismissed; after two crashes within a minute Android 9 never binds the accessibility filter again until a
+restart (re-listing it doesn't help), so Rescue's 30 s watch, not our crash counter, catches a crash loop; component
+switches reach disk ~10 s after they're made, and an abrupt restart before that loses them (always towards SAIC's).
+Car checklist: design/next-car-session.md §8.

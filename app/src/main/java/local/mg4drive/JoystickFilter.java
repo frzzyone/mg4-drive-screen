@@ -30,6 +30,7 @@ public class JoystickFilter extends AccessibilityService {
             Thread.UncaughtExceptionHandler crash = Thread.getDefaultUncaughtExceptionHandler();
             Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
                 ReverseWatch.endForGood(app, "crash");        // dead first: no tick switches it off again
+                try { Home.crashed(app); } catch (RuntimeException ignored) { }   // the 3rd in 3 min: SAIC's home back
                 if (crash != null) crash.uncaughtException(t, e);
             });
         }
@@ -37,6 +38,7 @@ public class JoystickFilter extends AccessibilityService {
             reverse = new ReverseWatch(this);             // always running: our reverse view in R, over any app
             reverse.start();
         }
+        LauncherLink.start(this);                         // stands in for SAIC's home while ours is the Home app
         if (phoneAudio == null) phoneAudio = PhoneAudio.register(this);   // always running: phone → media source
         new Thread(() -> Rescue.resumeRelay(this), "adb-resume").start();   // ADB relay switched on earlier this boot
         try {
@@ -85,6 +87,16 @@ public class JoystickFilter extends AccessibilityService {
         }
         phoneAudio = null;
         super.onDestroy();
+    }
+
+    /** Android has this filter bound (running), not just listed as enabled. */
+    static boolean running(Context ctx) {
+        android.content.ComponentName me = android.content.ComponentName.unflattenFromString(COMPONENT);
+        for (AccessibilityServiceInfo i : ctx.getSystemService(android.view.accessibility.AccessibilityManager.class)
+                .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)) {
+            if (me.equals(android.content.ComponentName.unflattenFromString(i.getId()))) return true;
+        }
+        return false;
     }
 
     /** Adds this filter to Android's enabled accessibility services (we hold WRITE_SECURE_SETTINGS); keeps others. */

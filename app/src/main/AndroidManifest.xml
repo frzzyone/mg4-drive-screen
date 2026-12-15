@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REBOOT" />
+    <!-- Home app: SAIC's home activity off / on, ours the preferred Home (Home.java) -->
+    <uses-permission android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE" />
+    <uses-permission android:name="android.permission.SET_PREFERRED_APPLICATIONS" />
     <!-- reverse view: SAIC's parking view off (its app-op) while ours shows (ReverseWatch) -->
     <uses-permission android:name="android.permission.MANAGE_APP_OPS_MODES" />
     <uses-permission android:name="android.permission.UPDATE_APP_OPS_STATS" />
@@ -38,6 +41,12 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- The Home app only while SAIC's home activity is switched off (Home.java): SAIC's has priority 2. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
         <!-- Climate popup. MG4Control's "open app" only opens a package's main screen, so the ★ key uses a custom

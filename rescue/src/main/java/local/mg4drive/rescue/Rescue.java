@@ -18,15 +18,23 @@ import java.io.File;
  * - SAIC's parking view (the driving screen switches it off while its own reverse view is healthy): on at every
  *   boot, when the driving screen is uninstalled, and within a second whenever its filter isn't running (Watch);
  * - the Hide Fog Button overlay: off at boot when SystemUI changed or the driving screen is gone (fogGuard);
- * - SAIC's home activity (never disabled today; the way back for a later launcher replacement): from the app entry
- *   or a USB stick with mg4drive_rescue.txt (adb pm enable is refused on the car).
+ * - SAIC's home activity, which the driving screen switches off while it is the Home app (adb pm enable is refused on
+ *   the car): from the app entry, a USB stick with mg4drive_rescue.txt, at boot when the switch was never kept, and
+ *   from the watch when an unkept switch is older than 45 s or the driving screen's filter has been down for 30 s.
  */
 public final class Rescue {
     private Rescue() { }
 
     static final String TAG = "MG4Rescue";
-    static final ComponentName SAIC_HOME =
+    private static final ComponentName SAIC_HOME =
             new ComponentName("com.saicmotor.launcher", "com.saicmotor.launcher.view.MainActivity");
+
+    /** SAIC's home, or on the emulator the launcher standing in for it (the driving screen's mg4drive_test_home). */
+    static ComponentName saicHome(Context ctx) {
+        String test = android.provider.Settings.Global.getString(ctx.getContentResolver(), "mg4drive_test_home");
+        ComponentName c = test == null ? null : ComponentName.unflattenFromString(test);
+        return c != null ? c : SAIC_HOME;
+    }
     static final String STICK_FILE = "mg4drive_rescue.txt";
 
     /**
@@ -40,9 +48,11 @@ public final class Rescue {
         if (why.startsWith("USB stick")) android.provider.Settings.Global.putInt(ctx.getContentResolver(), USE_SAIC, 1);
         Log.i(TAG, why + ": " + saicReverseView(ctx));
         try {
-            int before = pm.getComponentEnabledSetting(SAIC_HOME);
-            pm.setComponentEnabledSetting(SAIC_HOME, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+            int before = pm.getComponentEnabledSetting(saicHome(ctx));
+            pm.setComponentEnabledSetting(saicHome(ctx), PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
                     PackageManager.DONT_KILL_APP);   // same state again = no change, but still proves the permission
+            android.provider.Settings.Global.putString(ctx.getContentResolver(), HOME_KEY, "0");
+            try { pm.clearPackagePreferredActivities("local.mg4drive"); } catch (RuntimeException ignored) { }
             if (before == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
                 ctx.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -58,6 +68,27 @@ public final class Rescue {
         Log.i(TAG, why + ": " + result);
         Toast.makeText(ctx.getApplicationContext(), "MG4 Rescue: " + result, Toast.LENGTH_LONG).show();
         return result;
+    }
+
+    /** The driving screen's Home switch (local.mg4drive.Home): "1" kept, "pending:<ms>" waiting for the driver. */
+    static final String HOME_KEY = "mg4drive_home";
+
+    static boolean saicHomeOff(Context ctx) {
+        try {
+            return ctx.getPackageManager().getComponentEnabledSetting(saicHome(ctx)) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** A switch waiting for the driver's "keep" for longer than 45 s (the driving screen gives up after 30 s). */
+    static boolean unkept(String home, long now) {
+        if (home == null || !home.startsWith("pending:")) return false;
+        try {
+            return Math.abs(now - Long.parseLong(home.substring(8))) > 45_000;
+        } catch (NumberFormatException e) {
+            return true;
+        }
     }
 
     static final String EVS = "com.saicmotor.evs";
@@ -101,9 +132,17 @@ public final class Rescue {
     public static class Watch extends android.accessibilityservice.AccessibilityService {
         private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
         private Boolean filterWasUp;
+        private long downSince = android.os.SystemClock.elapsedRealtime();   // from the start: the grace at boot
         private final Runnable check = new Runnable() {
             @Override public void run() {
                 boolean up = filterRunning(Watch.this);
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (up) downSince = now;
+                if (saicHomeOff(Watch.this)) {
+                    String home = android.provider.Settings.Global.getString(getContentResolver(), HOME_KEY);
+                    if (now - downSince > 30_000) restore(Watch.this, "watch: driving screen not running for 30 s");
+                    else if (unkept(home, System.currentTimeMillis())) restore(Watch.this, "watch: Home switch not kept");
+                }
                 String note = up ? null : saicReverseView(Watch.this);   // every second while it's down, not once
                 if (!Boolean.valueOf(up).equals(filterWasUp)) {
                     Log.i(TAG, "watch: driving screen's filter " + (up ? "running" : "not running")
@@ -179,6 +218,9 @@ public final class Rescue {
                 // Before the driving screen starts: what this says is what the last shutdown left.
                 Log.i(TAG, "boot: SAIC's reverse view was " + (saicViewWasOn(ctx) ? "on" : "OFF (not restored at the last shutdown)")
                         + "; " + saicReverseView(ctx));
+            }
+            if (saicHomeOff(ctx) && !"1".equals(android.provider.Settings.Global.getString(ctx.getContentResolver(), HOME_KEY))) {
+                restore(ctx, "boot: Home switch never kept");
             }
             enableWatch(ctx);                             // both boot broadcasts: either may be the one that arrives
             fogGuard(ctx);
