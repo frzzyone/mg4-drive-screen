@@ -77,3 +77,40 @@ since 4.7), and the Home button brings back the driving screen.
   registers a callback).
 - Not done: a "SAIC home" row / switch in the service panel. Its 9 status rows are full, and it's only needed
   with the switch-over itself.
+
+## Parity: what SAIC's home does besides drawing cards (R27, A9_Launcher_V1.0.1.63, read 2026-12-15)
+
+Kept anyway, because they live in `LauncherService` / `ModeManager`, not the home: media sources and last-source
+recovery (`LastModeManager`), steering-wheel keys (`SwcManager`), volume (`VolumeManager`), climate (`HvacManager`),
+`ActivityMonitor`. Everything below lives in the home (`MainActivity`, `LauncherPresenter`, its models) and is lost
+when it is disabled, unless we do it.
+
+**Must do (car functions depend on it)**
+
+| What | SAIC's home | Ours |
+|---|---|---|
+| Boot hand-off | `ModeManager.setCallback` (a home registering) and `SYSTEM_READY` (event 0x4008, type 2, state 1, `sendEvent` to the service; sent when the welcome page ends / on `start_up`) move the screen and source state machines out of start-up; the last-source recovery waits for it | bind, register our callback, send SYSTEM_READY once |
+| `onLaunchComponent` / `onLaunchPackage` (3, 4) | the service asks the home to open things: EVS (`startService` EvsService with `state`), CarPlay (`CPAAModel.launchCarPlay`), Android Auto (`com.allgo.app.androidauto/.ProjectionActivity`), Settings (`com.saicmotor.settings.MANUAL_SETTINGS`, or Bluetooth settings), SAIC account login, else the package's MAIN/LAUNCHER activity | same switch |
+| Call window on Home | every home `onResume` sends `MODE_COMMAND_LAUNCHER_RESUME` (0x4020, type 1, state 0) to `com.saicmotor.btphone/.service.PhoneService`: it shrinks the full-screen call window ("receive HOME keyevent") | send it from our onResume |
+| Screen off (`onScreenLockState`, 5) | the home adds a `ScreenOffView` window (clock), broadcasts `com.saicmotor.SCREEN_LOCK_STATE` (state), wakes on a tap, Home, a phone call or CarPlay/AA connecting | our own black clock window, or the screen-off button does nothing |
+| CarPlay / AA state | `CarplayAAPModel` (home side) reports connect, screen and call state to the mode service (`CommandParcelable` to com.saicmotor.launcher), listens to `com.saicmotor.ENABLE_DISABLE_CP_AA`; `onSwitchCarPlayAASourceOnly` / `onControlCarplayAAMedia` (10, 11) control CarPlay/AA media | only if CarPlay / AA is used |
+| `onShowNotice` (9) | shows a notice (title, text) | a toast |
+
+**Nothing to do:** `onMenuBarDisplay/DismissRequest` (1, 2: empty in the home), `onMakeCall` (6: T-box iCall,
+`com.saicmotor.tboxphone`: no T-box), `onUpdateRvcAvm` (7: no camera), `onInterruptStartUp` (8: ends SAIC's welcome
+screen), 12–41 (charge, range, climate, lights, fog, units, time format, speed limit, media available: display only;
+we read the car ourselves).
+
+**First run only** (done on this car, SAIC's home can be brought back for them): `DEVICE_PROVISIONED`=1, emergency
+contact prompt, PDPA consent (`Settings.System` + broadcast), user guide, setting guide (SystemUI opens it itself),
+language picker, permission requests.
+
+**Lost UI:** the cards (map via the navi service, media / radio, weather, phone, vehicle / battery, climate, date),
+SAIC account avatar, the advert banner, skins. The app list is `MoreActivity`, kept.
+
+**AIDL** (codes = FIRST_CALL_TRANSACTION + n). `ILauncherService`: 1 registerCallback, 2 unRegisterCallback,
+3 displayMenuBar, 4 dismissMenuBar, 5 setTargetApp, 6 sendEvent(int,int,String), 7 launch(String,int), 8 setACTemp.
+`ILauncherCallback`: 1 onMenuBarDisplayRequest, 2 onMenuBarDismissRequest, 3 onLaunchComponent, 4 onLaunchPackage,
+5 onScreenLockState, 6 onMakeCall, 7 onUpdateRvcAvm, 8 onInterruptStartUp, 9 onShowNotice,
+10 onSwitchCarPlayAASourceOnly, 11 onControlCarplayAAMedia, 12–41 display events. Argument types still to read
+from the Stub's onTransact before writing the binder.
