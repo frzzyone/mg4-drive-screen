@@ -103,7 +103,7 @@ in 30 s, keep survives a restart (BootHome first), an unkept switch at a restart
 a minute put SAIC's home back. Not testable there: SAIC's launcher service (binding, the callback, system ready).
 - [x] (2026-12-15, 5.5 + 1.5: toast seen; log `USB stick …: SAIC's reverse view on`, `SAIC home is on (switch permitted)` 80 ms after mount) **Before any switch**: the USB stick test (`mg4drive_rescue.txt`, §5) passes in the car: with our home broken
       there would be no app list and no ADB (the relay lives in our app). Also open MG4 Rescue once (toast).
-- [ ] `adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME`: only
+- [x] (2026-12-15: SAIC's, ours, setup screen at 1 → 5.5 switches it off) `adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME`: only
       SAIC's (priority 2), ours (0) and maybe Settings' FallbackHome (-1000). Any other at 0 = a chooser: stop.
       2026-12-15: also Android's setup screen `com.android.provision/.DefaultActivity` at priority 1 (never switched
       off on this car); 5.5 switches it off on the first switch (log: `Android's setup screen switched off`).
@@ -111,11 +111,11 @@ a minute put SAIC's home back. Not testable there: SAIC's launcher service (bind
       `registered as SAIC's home`. After 30 s: `SAIC's back (not kept within 30 s)` and SAIC's home in front.
 - [x] (2026-12-15 before: LauncherService startRequested=true, no other bindings listed) Before switching: `adb shell dumpsys activity services com.saicmotor.launcher | grep -E "ServiceRecord|startRequested|bindings"`
       (is LauncherService started, or only bound?). Again after switching and after a restart with ours kept.
-- [ ] Switch again and keep. Wait 15 s before any restart (Android saves the switch ~10 s later).
+- [x] (2026-12-15: kept on the first switch by a third tap; the unkept revert is still to see in the car) Switch again and keep. Wait 15 s before any restart (Android saves the switch ~10 s later).
 - [ ] **Must pass**: Reverse row → SAIC's view, shift to R: the stock view appears. Then back to ours.
 - [ ] Home button → our screen. Steering-wheel media keys, media source, volume work. A phone call: Home shrinks the
       full-screen call window. Voice button. Log lines `launcher link: open ...` for anything the car asks to open.
-- [ ] Restart MHU: black start screen, then ours; music resumes (last source); log `boot home: shown N s`,
+- [x] (2026-12-15, after two fixes: service action name; system ready again after SAIC's launcher crashes at BOOT_COMPLETED. Start screen 8 s, registered + ready 9 s, ours 22 s, phone restored as source at 29 s; user: all good) Restart MHU: black start screen, then ours; music resumes (last source); log `boot home: shown N s`,
       `registered as SAIC's home`, `system ready sent`; no Rescue line about Home. Shift to R within 30 s of boot.
 - [ ] With ours kept: `adb shell kill -9 $(pidof local.mg4drive)`, shift to R before 30 s: SAIC's view or ours shows.
 - [ ] USB stick with ours kept: SAIC's home back. Then switch to ours again if wanted.
