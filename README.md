@@ -3,6 +3,14 @@
 A full-screen, glanceable driving display for the MG4 EV's centre screen (Android Automotive 9, SAIC head unit).
 Built for one car (SWI131 firmware, left-hand drive) and tested in it; other A9-family firmwares may work.
 
+Optionally it replaces SAIC's own screens step by step: our screen as the **Home app**, our **reverse view**, no SAIC
+**call window** (calls taken on the phone), our **volume card** instead of SAIC's volume bar, no SAIC **fog button**.
+Every replacement can be undone, from the app, from **MG4 Rescue** (a separate safety-net app, with a USB stick that
+returns the head unit to stock) or by a factory reset: nothing is written to /system
+([design/replace-stock.md](design/replace-stock.md)).
+
+Three APKs: `mg4drive.apk` (the app), `mg4rescue.apk` (MG4 Rescue) and `mg4overlay.apk` (MG4 Overlay, optional).
+
 ![Driving screen](design/emulator/phone_driving.png)
 
 ## What it shows
@@ -14,7 +22,8 @@ Built for one car (SWI131 firmware, left-hand drive) and tested in it; other A9-
 - **Regen level** (Low … Adaptive, 1PD) and **drive mode**, with the three Custom-mode settings as small meters.
 - **Climate**: AUTO, A/C, ECO, recirculation, demisters, outside / set temperature, fan (A = automatic).
 - **Phone** over Bluetooth: signal, battery and name; the name is white while the phone's audio is the
-  media source.
+  media source. During a call (with ours as the Home app) a green handset replaces the signal bars.
+- **Volume card** whenever a volume key changes the volume (steering wheel or the keys under the screen), over any app.
 - **Rear fog light** button, shown while the lights are on.
 - **Reverse view** in R, over whatever app is in front: the closest obstacle behind in cm, large, and the four rear
   parking sensors around the car's rear (7 steps each, red when close). It replaces SAIC's parking view, which is
@@ -57,11 +66,12 @@ On the driving screen:
 
 - **Two fingers left / right**: set temperature ±1° (LO, 18–32, HI).
 - **Two fingers up / down**: fan ±1 (1–11).
-- **One finger left / right**: media volume (0–32).
+- **One finger left / right**: media volume (0–32), speed sensitive: 60 px per step when slow, up to 3 × faster
+  on a quick swipe.
 - **Tap the fog button**: rear fog on / off.
 - **Tap the gear indicator three times**: show / hide the service panel (below).
 
-To leave the driving screen, use the car's Home button.
+To leave the driving screen, use the car's Home button (with ours as the Home app it brings you back here).
 
 While you slide, a card shows what's changing and its value, and fades a second after you let go:
 
@@ -85,8 +95,8 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
   - **Phone**: make the phone the media source.
   - **Reverse**: our reverse view ⇄ SAIC's (kept across restarts).
   - **Power**: reset the power bar to its starting limits (then "Confirm" within 3 s).
-  - **Fog**: hide or show SAIC's floating fog button (the MG4 Overlay overlay). The row says what a tap
-    does; in amber, a switch waiting for the next restart, or that SystemUI changed and the overlay isn't safe.
+  - **Overlay**: MG4 Overlay on / off: SAIC's floating fog button and volume bar hidden or shown. The row says what
+    a tap does; in amber, a switch waiting for the next restart, or that SystemUI changed and the overlay isn't safe.
 - **Buttons**, under the status column: **Wi-Fi** (Android's Wi-Fi settings, to add a network), **Files** (the Files
   app on Downloads, where an APK pushed over ADB lands: tap it to install) and **Restart MHU** (tap, then "Confirm"
   within 3 s).
@@ -105,8 +115,10 @@ It reads, and changes only these:
 5. **Media source**: each time the phone's music link connects, it makes the phone the media source (if it isn't
    already), with the same command SAIC's launcher sends to SAIC's Media app. A source chosen afterwards is kept.
 
-6. **Home app**, only when switched in the service panel: SAIC's home screen activity off, ours the preferred Home
-   (see *Our screen as the Home app*).
+6. **Home app**, only when switched in the service panel: SAIC's home screen activity off (and Android's leftover
+   setup screen, a Home app above ours), ours the preferred Home (see *Our screen as the Home app*).
+7. **Calls**, with ours as the Home app: ours is the car's call screen instead of SAIC's phone app; during a call the
+   steering-wheel phone key answers or hangs up (held 1 s: hangs up everything), as SAIC's phone app did.
 
 Drive mode, regen and everything else are display only.
 
@@ -131,9 +143,10 @@ Requirements: JDK 17 and the Android SDK command-line tools.
 ./sign.sh            # signs with the public AOSP test platform key (downloaded into keys/), as MG4 head units expect
 ```
 
-Copy `mg4drive.apk` to a USB stick and install it with the car's Files app. The app runs as the system user
-(`sharedUserId android.uid.system`); that is how sideloaded apps work on this head unit. It opens by itself
-when the head unit boots.
+Copy the APKs to a USB stick (or `adb push` them to `/sdcard/Download`: `adb install` is refused on this head unit)
+and install them with the car's Files app: **`mg4rescue.apk` first**, then `mg4drive.apk`, then (optional)
+`mg4overlay.apk`. The apps run as the system user (`sharedUserId android.uid.system`); that is how sideloaded apps
+work on this head unit. MG4 Drive Screen opens by itself when the head unit boots.
 
 It changes two Android settings for itself, keeping what other apps put there:
 
@@ -142,31 +155,37 @@ It changes two Android settings for itself, keeping what other apps put there:
 
 The `policy_control` entry stays after uninstalling; it is harmless.
 
-## Optional: hide SAIC's floating fog button
+## Optional: MG4 Overlay (SAIC's fog button and volume bar hidden)
 
-`overlay/` builds **MG4 Overlay**, a SystemUI resource overlay that hides SAIC's fog-light bubble (MG4 Drive Screen
-has its own).
-The two view ids it keeps **must** match the car's SystemUI, or SystemUI can crash at boot. Check them first:
+`overlay/` builds **MG4 Overlay** (`local.mg4drive.overlay`), a SystemUI resource overlay that hides SAIC's fog-light
+bubble and empties SAIC's volume bar (MG4 Drive Screen has its own of both). The view ids it keeps **must** match the
+car's SystemUI, or SystemUI can crash at boot. Check them first:
 
 ```sh
-aapt2 dump resources SystemUI.apk | grep -E "img_(front|rear)_lamp"   # SWI131: 0x7f0800ae / 0x7f0800b0
-sh overlay/build.sh                                                   # → mg4overlay.apk
+aapt2 dump resources SystemUI.apk | grep -E "img_(front|rear)_lamp|id/(layout_root|iv_volume_type|seekbar_volume|tv_volume_(type|value))$"
+# SWI131: img_front_lamp 0x7f0800ae, img_rear_lamp 0x7f0800b0, layout_root 0x7f08010c, iv_volume_type 0x7f0800f5,
+#         seekbar_volume 0x7f08015c, tv_volume_type 0x7f0801ce, tv_volume_value 0x7f0801cf
+sh overlay/build.sh                                                   # → mg4overlay.apk (checks the ids)
 ```
+
+Until version 3 it was called "Hide Fog Button" (`local.mg4drive.overlay.nofog`, `mg4nofog.apk`): uninstall that one
+(`adb shell pm uninstall local.mg4drive.overlay.nofog`) when installing MG4 Overlay; the back-to-stock stick removes
+both.
 
 Install `mg4overlay.apk`, then `adb shell cmd overlay enable local.mg4drive.overlay` and restart the
 head unit. Undo: `cmd overlay disable local.mg4drive.overlay` and restart. **Disable the overlay before a
 firmware update** and re-check the ids afterwards. As a safety net, MG4 Rescue (below) switches the overlay off at
 every boot if SystemUI's ids or its version changed, or if MG4 Drive Screen is gone. That only protects the
 *following* starts (the check runs once SystemUI is already up), so disabling it before an update is still the real
-protection. The service panel's Fog row switches it on only when the ids match.
+protection. The service panel's Overlay row switches it on only when the ids match.
 
 ## Our screen as the Home app
 
 Optional, from the service panel's **Home** row. SAIC's launcher wins Home by priority, so only its home screen
 *activity* is switched off; its service, which runs the media sources, steering-wheel keys and SAIC's parking view,
 keeps running. Our app binds it and registers in the home screen's place, so it carries out what the service asks of a
-home screen: open an app, open Settings, show a notice; the Home button and the phone's call window behave as with
-SAIC's home. Not yet: CarPlay / Android Auto launches and SAIC's screen-off clock (details in
+home screen: open an app, open Settings, show a notice, send "system ready" at boot (again when SAIC's service
+restarts: it crashes once at every boot without its home screen, and Android brings it back). Not yet: CarPlay / Android Auto launches and SAIC's screen-off clock (details in
 [design/launcher-replacement.md](design/launcher-replacement.md)).
 
 A small black start screen (direct-boot aware) stands in before Android unlocks, so SAIC's service starts as early
