@@ -62,6 +62,27 @@ receiving calls, so we take over what it did in a call:
 Our UI: a card over our screen (mockup first), full screen for incoming. Rescue gives the slot back (disables our
 in-call service) on our crash and from the USB stick.
 
+P1 findings (firmware dumps, 2026-12-15):
+- **The slot.** Telecom's car-mode UI wins over the default dialer (btphone) while UI mode is CAR, and the car reports
+  `mCurUiMode=0x13` (type CAR; Telecom logged "carmodechange false => true"). So our InCallService with
+  `IN_CALL_SERVICE_CAR_MODE_UI=true`, `BIND_INCALL_SERVICE` and `CONTROL_INCALL_EXPERIENCE` (platform-signed: granted)
+  replaces btphone, which is then unbound. Rescue's undo: disable that component. Fallback if car mode ever ends:
+  btphone again.
+- **Wheel keys.** 291 / KEYCODE_CALL reach SAIC's launcher as Android key events (WindowManager reports hard keys); a
+  short press = answer / hang up (btphone's 0x8004 type 5), a long press = hang up all (type 1). Our joystick filter
+  sees 291 (MG4Control logged it), so during a call it takes those keys and acts on the Call itself; outside calls they
+  pass through (291 opens the phone app).
+- **Call state to SAIC.** btphone sends event 16398, type 0, state 0 dialing / 1 incoming / 2 ongoing / 4 ended, as
+  `com.saicmotor.btphone`, to the launcher service and to `com.saicmotor.settings/.service.BootService`. The launcher
+  only uses it to wake a dimmed screen and block the source-switch key; media interruption comes from the framework's
+  audio-source callback, not from 16398. We send the same (with our package the source-switch block is lost: minor).
+- **Driver display.** No firmware app calls `notifyIpkShowCallHmi` (ICarIpkService transaction 21 via caradapter
+  `queryClient(5)`): nothing to reproduce; optional later.
+- **Missed calls.** btphone has no working missed-call popup (its notifier is empty). After the last call it refreshes
+  the call log over PBAP; ours: optional.
+- **Mute:** `AudioManager.setMicrophoneMute`, as btphone does. **eCall:** btphone drops a BT call when eCall starts
+  (state 12); this car has no T-box, so eCall over the SIM isn't expected; to check before P1 ships.
+
 **P2 — SystemUI surfaces.** Volume bar, status / side bar for all apps, ★ key and climate, brightness, QS panel.
 
 **P3 — media.** Our media screen: sources, track, controls, browse, radio tuning, against SAIC's media browser
