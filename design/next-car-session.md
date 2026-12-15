@@ -126,7 +126,7 @@ Emulator-tested: a frozen app is ended 4-5 s after it stops answering and is bac
 3 minutes brings SAIC's home back; the stock stick restores Home, setup screen, immersive setting, filter, uninstalls the
 app and overlay and starts Rescue's ADB relay. Install `mg4rescue.apk` (1.6) first, then `mg4drive.apk` (5.6).
 - [ ] Log after install: `watch: driving screen's filter running`; no `frozen` line during a normal drive (false alarms).
-- [ ] Rescue stick (`mg4drive_rescue.txt`) with ADB off in the panel: `adb connect <ip>:5556` works (Rescue's relay).
+- [x] (2026-12-15: our relay off 20:41:12; stick in 20:41:28; Rescue relay listening 20:41:31, Mac connected 20:41:32. With our relay on, Rescue logs "port 5556 already taken" and leaves it) Rescue stick (`mg4drive_rescue.txt`) with ADB off in the panel: `adb connect <ip>:5556` works (Rescue's relay).
 - [ ] At the very end of a session only, and only if wanted: the stock stick (`mg4drive_stock.txt`). Afterwards SAIC's
       home, its parking view in R, the fog button, no MG4 Drive Screen. Reinstall from Downloads with the Files app
       (SAIC's home has no app list: open Downloads over the Rescue relay, `am start -a android.intent.action.VIEW_DOWNLOADS`).
