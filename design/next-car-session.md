@@ -118,7 +118,7 @@ a minute put SAIC's home back. Not testable there: SAIC's launcher service (bind
 - [x] (2026-12-15, after two fixes: service action name; system ready again after SAIC's launcher crashes at BOOT_COMPLETED. Start screen 8 s, registered + ready 9 s, ours 22 s, phone restored as source at 29 s; user: all good) Restart MHU: black start screen, then ours; music resumes (last source); log `boot home: shown N s`,
       `registered as SAIC's home`, `system ready sent`; no Rescue line about Home. Shift to R within 30 s of boot.
 - [ ] With ours kept: `adb shell kill -9 $(pidof local.mg4drive)`, shift to R before 30 s: SAIC's view or ours shows.
-- [ ] USB stick with ours kept: SAIC's home back. Then switch to ours again if wanted.
+- [x] (2026-12-15 20:39: "USB stick: SAIC home restored" with ours kept) USB stick with ours kept: SAIC's home back. Then switch to ours again if wanted.
 
 ## 9. 5.6 + Rescue 1.6: the safety net (P0 of design/replace-stock.md)
 
