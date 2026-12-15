@@ -147,9 +147,9 @@ With ours kept as Home (5.7 switches its call screen on when our screen opens). 
 
 Install `mg4overlay.apk` (overlay version 3) too, then Restart MHU (overlays apply at boot). Not testable on the emulator
 (no car audio, AOSP SystemUI); the card itself was drawn there with a test hook.
-- [ ] After the restart: SystemUI didn't crash (status bar, fog button still hidden), log `overlay guard: ok`,
+- [x] (2026-12-15: user "all good") After the restart: SystemUI didn't crash (status bar, fog button still hidden), log `overlay guard: ok`,
       `volume band: listening`.
-- [ ] Steering-wheel volume and the keys under the screen, on our screen and in another app (Settings): our card,
+- [x] (2026-12-15: user "all good") Steering-wheel volume and the keys under the screen, on our screen and in another app (Settings): our card,
       **no SAIC bar at all**, and taps at the top of the screen still work right after a volume press.
 - [ ] During a call, the wheel volume key: "Call volume".
 - [ ] In R: no card.
