@@ -7,7 +7,7 @@ Everything parked; reverse tests with the foot on the brake.
 
 - [ ] **Phone reconnect**: restart the head unit (hold Home ~10 s). The phone should reconnect within ~15 s of
       MG4 Drive Screen opening (log: `reconnecting <phone>`).
-- [ ] **Fog overlay guard**: after that restart the log says `fog overlay guard: SystemUI ids match` and SAIC's
+- [ ] **Overlay guard**: after that restart the log says `overlay guard: SystemUI ids match` and SAIC's
       fog bubble stays hidden.
 - [ ] **Climate off**: with the climate off, what do ▲▼ / ◀▶ (popup, joystick, slides) do — switch it on, or nothing?
 - [ ] **HI read-back**: after reaching HI, tap the gears 3 times (log + snapshot); the snapshot's `set=` shows how the car reads HI
@@ -65,7 +65,7 @@ rescue app, because `adb shell pm enable` is refused on the car: only a system-u
 ## Results 2026-12-14 (5.1 → 5.2 installed)
 
 - [x] Boot: "19 s after boot · locked boot completed"; our screen 12.6 s after SAIC's home is created.
-- [x] Fog overlay guard: SystemUI ids match.
+- [x] Overlay guard: SystemUI ids match.
 - [x] ADB without ADB Util: the panel's ADB button, `adb connect 192.168.1.73:5556`; after installing 5.2 the
       relay came back by itself ("relay resumed (switched on earlier this boot)").
 - [x] Reverse view: SAIC's EVS view is a SYSTEM_ERROR window above every app (its `state=0` dismiss does nothing in
@@ -78,9 +78,9 @@ rescue app, because `adb shell pm enable` is refused on the car: only a system-u
 
 ## 6. 5.4 + Rescue 1.3 (review fixes)
 
-Install **mg4rescue.apk first**, then mg4drive.apk (5.4 has no fog guard of its own any more).
+Install **mg4rescue.apk first**, then mg4drive.apk (5.4 has no overlay guard of its own any more).
 - [ ] Reverse row reads "ours in R · SAIC's view off"; tapping it switches to "SAIC's view (chosen in the panel)" and back.
-- [ ] Restart MHU, then `logcat -s MG4Rescue`: "boot: SAIC's reverse view was on" (the restart hook worked) and "fog guard: ok".
+- [ ] Restart MHU, then `logcat -s MG4Rescue`: "boot: SAIC's reverse view was on" (the restart hook worked) and "overlay guard: ok".
 - [ ] A normal car off / on, then the same lines. "was OFF" means the shutdown hook didn't run at key-off: R had no
       parking view until Rescue's boot reset (~19 s). Tell the user plainly if so.
 - [ ] In R from SAIC's home: `adb shell kill -9 $(pidof local.mg4drive)`, then `am crash local.mg4drive`: SAIC's view
@@ -147,10 +147,10 @@ With ours kept as Home (5.7 switches its call screen on when our screen opens). 
 
 Install `mg4overlay.apk` (overlay version 3) too, then Restart MHU (overlays apply at boot). Not testable on the emulator
 (no car audio, AOSP SystemUI); the card itself was drawn there with a test hook.
-- [ ] After the restart: SystemUI didn't crash (status bar, fog button still hidden), log `fog guard: ok`,
+- [ ] After the restart: SystemUI didn't crash (status bar, fog button still hidden), log `overlay guard: ok`,
       `volume band: listening`.
 - [ ] Steering-wheel volume and the keys under the screen, on our screen and in another app (Settings): our card,
       **no SAIC bar at all**, and taps at the top of the screen still work right after a volume press.
 - [ ] During a call, the wheel volume key: "Call volume".
 - [ ] In R: no card.
-- If SystemUI misbehaves: `adb shell cmd overlay disable local.mg4drive.overlay.nofog`, restart.
+- If SystemUI misbehaves: `adb shell cmd overlay disable local.mg4drive.overlay`, restart.

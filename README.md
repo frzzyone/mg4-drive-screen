@@ -73,7 +73,7 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
 
 - **Log** (left; drag up / down to scroll through the last 200 lines) and a **live status** column (right): app and firmware version, how long one read of the car takes,
   which Home app is in use, Wi-Fi network / IP / signal, ADB, the car connections, phone and media source, the power
-  bar's learned limits, the fog overlay, and the reverse view.
+  bar's learned limits, the overlay, and the reverse view.
 - **Tap a status row** to act on it:
   - **Home**: SAIC's home screen ⇄ ours as the Home app (tap, then "Confirm"). After switching to ours, tap the row
     again within 30 s to keep it; otherwise SAIC's comes back by itself. See *Our screen as the Home app*.
@@ -153,8 +153,8 @@ aapt2 dump resources SystemUI.apk | grep -E "img_(front|rear)_lamp"   # SWI131: 
 sh overlay/build.sh                                                   # → mg4overlay.apk
 ```
 
-Install `mg4overlay.apk`, then `adb shell cmd overlay enable local.mg4drive.overlay.nofog` and restart the
-head unit. Undo: `cmd overlay disable local.mg4drive.overlay.nofog` and restart. **Disable the overlay before a
+Install `mg4overlay.apk`, then `adb shell cmd overlay enable local.mg4drive.overlay` and restart the
+head unit. Undo: `cmd overlay disable local.mg4drive.overlay` and restart. **Disable the overlay before a
 firmware update** and re-check the ids afterwards. As a safety net, MG4 Rescue (below) switches the overlay off at
 every boot if SystemUI's ids or its version changed, or if MG4 Drive Screen is gone. That only protects the
 *following* starts (the check runs once SystemUI is already up), so disabling it before an update is still the real
@@ -194,7 +194,7 @@ Screen only switches SAIC's parking view off while Rescue's watchdog runs. The w
 back on within a second whenever MG4 Drive Screen's filter isn't running (force-stop, uninstall, crash). Rescue also
 does so at every boot and when MG4 Drive Screen is uninstalled, and MG4 Drive Screen itself before Restart MHU and
 on Android's shutdown. The service panel's **Reverse** row switches between our view and SAIC's (kept across
-restarts). Rescue also runs the fog overlay's guard (above). It also brings SAIC's
+restarts). Rescue also runs the overlay's guard (above). It also brings SAIC's
 home screen back when ours can't be the Home app (see above). Opening MG4 Rescue, or a USB stick with an empty
 `mg4drive_rescue.txt` at its top level, always restores SAIC's home screen.
 
@@ -207,7 +207,7 @@ SAIC's home screen back too.
 | File | What MG4 Rescue does |
 |---|---|
 | `mg4drive_rescue.txt` | SAIC's home screen and parking view back; starts its own ADB relay (`adb connect <car ip>:5556`) |
-| `mg4drive_stock.txt` | **back to stock**: undoes every change MG4 Drive Screen made (Home, Android's setup screen, the parking view switch, the immersive setting, the accessibility filter, the fog overlay), uninstalls MG4 Drive Screen and the overlay, starts the ADB relay. MG4 Rescue stays; uninstall it in Settings if wanted |
+| `mg4drive_stock.txt` | **back to stock**: undoes every change MG4 Drive Screen made (Home, Android's setup screen, the parking view switch, the immersive setting, the accessibility filter, the overlay), uninstalls MG4 Drive Screen and the overlay, starts the ADB relay. MG4 Rescue stays; uninstall it in Settings if wanted |
 
 Nothing here writes to /system, so a factory reset in SAIC's Settings also returns the head unit to stock
 ([design/replace-stock.md](design/replace-stock.md)).

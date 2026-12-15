@@ -139,7 +139,7 @@ public class MainActivity extends Activity {
                 case ScreenView.WIFI_SETTINGS: open(new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); break;
                 case ScreenView.ADB: new Thread(() -> { Rescue.adbTap(this); serviceWanted = true; }, "adb-enable").start(); break;
                 case ScreenView.FILES: open(new android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); break;
-                case ScreenView.FOG: bg.post(() -> Rescue.fogTap(this)); break;
+                case ScreenView.OVERLAY: bg.post(() -> Rescue.overlayTap(this)); break;
                 case ScreenView.RESTART:
                     bg.post(() -> {
                         try {
@@ -521,7 +521,7 @@ public class MainActivity extends Activity {
                 {"Car", carRow},
                 {"Phone", phoneRow},
                 {"Power", power},
-                Rescue.fogStatus(this),
+                Rescue.overlayStatus(this),
                 {"Reverse", ReverseWatch.status},
         };
     }

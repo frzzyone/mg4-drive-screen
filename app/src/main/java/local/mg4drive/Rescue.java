@@ -7,7 +7,7 @@ import android.os.IBinder;
 import android.provider.Settings;
 
 /**
- * The service panel's actions (log screen, design/service_panel*.png): Wi-Fi, wireless ADB, the fog overlay switch
+ * The service panel's actions (log screen, design/service_panel*.png): Wi-Fi, wireless ADB, the overlay switch
  * and a head-unit restart, all with the system uid we already run as. A restart ends the ADB relay (adbd itself
  * stays enabled, but the car's firewall keeps it unreachable without the relay); the Wi-Fi state persists; the
  * overlay switch only takes effect at the next restart.
@@ -212,18 +212,18 @@ final class Rescue {
         try { s.close(); } catch (Exception ignored) { }
     }
 
-    // ---- fog overlay (overlay/, "MG4 Overlay"): switching it only takes effect when SystemUI next starts ----
+    // ---- overlay (overlay/, "MG4 Overlay"): switching it only takes effect when SystemUI next starts ----
 
-    private static Boolean fogAtStart;                     // as this process first saw it: what SystemUI runs with
+    private static Boolean overlayAtStart;                     // as this process first saw it: what SystemUI runs with
 
     /** true / false, or null when the overlay isn't installed. */
-    static Boolean fogEnabled() {
+    static Boolean overlayEnabled() {
         try {
             Object info = overlays().getClass().getMethod("getOverlayInfo", String.class, int.class)
-                    .invoke(overlays(), FogOverlayGuard.OVERLAY, 0);
+                    .invoke(overlays(), OverlayGuard.OVERLAY, 0);
             if (info == null) return null;
             boolean on = (Boolean) info.getClass().getMethod("isEnabled").invoke(info);
-            if (fogAtStart == null) fogAtStart = on;
+            if (overlayAtStart == null) overlayAtStart = on;
             return on;
         } catch (Exception e) {
             return null;
@@ -232,37 +232,37 @@ final class Rescue {
 
     /** "on" / "off", "off after restart" / "on after restart" when switched since SystemUI started. */
     /**
-     * The service panel's "Fog" row: what you can't see on screen. Whether SAIC's floating fog button shows is
-     * visible, so the row says what a tap does, and in amber what is pending (a switch applies at the next restart)
-     * or unsafe (SystemUI's ids no longer match the overlay's). {label, value} or {label, value, "amber"}.
+     * The service panel's "Overlay" row (MG4 Overlay: SAIC's fog button and volume bar hidden). What
+     * it hides is visible, so the row says what a tap does, and in amber what is pending (a switch applies at the
+     * next restart) or unsafe (SystemUI's ids no longer match the overlay's). {label, value} or {label, value, "amber"}.
      */
-    static String[] fogStatus(Context ctx) {
-        String label = "Fog";
-        Boolean on = fogEnabled();
+    static String[] overlayStatus(Context ctx) {
+        String label = "Overlay";
+        Boolean on = overlayEnabled();
         if (on == null) return new String[]{label, "no overlay installed"};
-        if (fogAtStart != null && on != fogAtStart) {
+        if (overlayAtStart != null && on != overlayAtStart) {
             return new String[]{label, "SAIC's " + (on ? "hidden" : "shown") + " after restart", "amber"};
         }
-        if (!Boolean.TRUE.equals(FogOverlayGuard.idsMatch(ctx))) {
+        if (!Boolean.TRUE.equals(OverlayGuard.idsMatch(ctx))) {
             return new String[]{label, on ? "unsafe: system UI changed" : "can't hide: system UI changed", "amber"};
         }
         return new String[]{label, on ? "tap to show SAIC's" : "tap to hide SAIC's"};
     }
 
-    static void fogTap(Context ctx) {
-        Boolean on = fogEnabled();
+    static void overlayTap(Context ctx) {
+        Boolean on = overlayEnabled();
         if (on == null) return;
-        if (!on && !Boolean.TRUE.equals(FogOverlayGuard.idsMatch(ctx))) {   // SystemUI would crash at the next boot
-            Logbook.i("fog overlay: not switched on, SystemUI's ids don't match (MG4 Rescue's fog guard)");
+        if (!on && !Boolean.TRUE.equals(OverlayGuard.idsMatch(ctx))) {   // SystemUI would crash at the next boot
+            Logbook.i("overlay: not switched on, SystemUI's ids don't match (MG4 Rescue's overlay guard)");
             return;
         }
         try {
             overlays().getClass().getMethod("setEnabled", String.class, boolean.class, int.class)
-                    .invoke(overlays(), FogOverlayGuard.OVERLAY, !on, 0);
-            if (!on) FogOverlayGuard.approve(ctx);         // MG4 Rescue's guard: this SystemUI version is checked
-            Logbook.i("fog overlay: switched " + (on ? "off" : "on") + ", applies at the next restart");
+                    .invoke(overlays(), OverlayGuard.OVERLAY, !on, 0);
+            if (!on) OverlayGuard.approve(ctx);         // MG4 Rescue's guard: this SystemUI version is checked
+            Logbook.i("overlay: switched " + (on ? "off" : "on") + ", applies at the next restart");
         } catch (Exception e) {
-            Logbook.w("fog overlay: switch failed", e);
+            Logbook.w("overlay: switch failed", e);
         }
     }
 

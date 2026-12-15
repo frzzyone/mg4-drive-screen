@@ -112,7 +112,7 @@ Severity: **S** = safety, **D** = driving comfort / function, **C** = cosmetic. 
 | R5 | SAIC's backend services misbehave without their screens (e.g. launcher service crashes at every boot with ours as Home) | D | found once | read SAIC's processes' logs after each phase; keep their services running, replace screens only |
 | R6 | Reverse with no parking view | S | low | done: SAIC's view comes back on our crash / hang (Rescue watch); hang watchdog in P0 |
 | R7 | eCall broken | S | n/a | eCall is not touched |
-| R8 | Firmware update changes ids / behaviour | D | user stays on R26 | guards per feature (as the fog overlay's), re-verify before any update |
+| R8 | Firmware update changes ids / behaviour | D | user stays on R26 | guards per feature (as the overlay's), re-verify before any update |
 | R9 | 12 V battery drain from our services while the car is off | D | low | no wake locks; check current draw when the screen-off feature lands (P6) |
 | R10 | Distraction: more to operate while driving | S | — | large targets, the gestures / panel rules already used; nothing that needs reading while moving |
 

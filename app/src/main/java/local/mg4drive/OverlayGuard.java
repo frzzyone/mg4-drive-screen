@@ -5,16 +5,16 @@ import android.content.res.Resources;
 
 /**
  * overlay/ ("MG4 Overlay") keeps SystemUI's fog-button view ids 0x7f0800ae / 0x7f0800b0 (SWI131). If a firmware
- * update renumbers them, SystemUI can't find its views and may crash at every boot. MG4 Rescue's fog guard switches
+ * update renumbers them, SystemUI can't find its views and may crash at every boot. MG4 Rescue's overlay guard switches
  * the overlay off at boot on a mismatch or a new SystemUI version; here, the panel refuses to switch it on unless
  * the ids match, and records the SystemUI version it was switched on with.
  */
-final class FogOverlayGuard {
-    static final String OVERLAY = "local.mg4drive.overlay.nofog";
+final class OverlayGuard {
+    static final String OVERLAY = "local.mg4drive.overlay";
     private static final String SYSTEMUI = "com.android.systemui";
     static final int FRONT_LAMP = 0x7f0800ae, REAR_LAMP = 0x7f0800b0;
 
-    private FogOverlayGuard() { }
+    private OverlayGuard() { }
 
     /** SystemUI's fog view ids are the ones the overlay keeps: true / false, null if unreadable. */
     static Boolean idsMatch(Context ctx) {
@@ -45,7 +45,7 @@ final class FogOverlayGuard {
 
     /** Global setting: the SystemUI versionCode the overlay was last checked against. MG4 Rescue switches the
      *  overlay off at boot when SystemUI's version differs (a firmware update) or its ids don't match. */
-    static final String CHECKED_VERSION = "mg4drive_nofog_systemui";
+    static final String CHECKED_VERSION = "mg4drive_overlay_systemui";
 
     /** The overlay was switched on with matching ids: this SystemUI version is fine. */
     static void approve(Context ctx) {
@@ -53,7 +53,7 @@ final class FogOverlayGuard {
             long v = ctx.getPackageManager().getPackageInfo(SYSTEMUI, 0).getLongVersionCode();
             android.provider.Settings.Global.putLong(ctx.getContentResolver(), CHECKED_VERSION, v);
         } catch (Exception e) {
-            Logbook.w("fog overlay: SystemUI version not recorded", e);
+            Logbook.w("overlay: SystemUI version not recorded", e);
         }
     }
 }
