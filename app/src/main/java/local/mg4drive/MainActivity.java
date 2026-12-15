@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
         String phoneName;
         Integer phoneSignal, phoneBattery;     // 0..5
         Boolean phoneAudio;                    // phone audio over Bluetooth is the current media source
+        boolean inCall;                        // a call through the car (CallScreen): the call icon
         Boolean fog;                           // rear fog light on
         boolean fogShown;                      // the fog plate: lights on, or fog already on
         float barFraction;
@@ -416,6 +417,7 @@ public class MainActivity extends Activity {
         Float walking = temps.target();                 // while the car catches up, show where it's going
         s.set = Values.setTemp(walking != null ? walking : cl.set, cl.on);
         s.fan = Values.fan(cl.fan, cl.auto, cl.on);
+        s.inCall = CallScreen.inCall;
         Phone.Status ph = phoneStatus;
         if (ph != null) {
             s.phone = ph.connected;

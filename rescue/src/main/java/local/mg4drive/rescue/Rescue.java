@@ -60,6 +60,10 @@ public final class Rescue {
                     PackageManager.DONT_KILL_APP);   // same state again = no change, but still proves the permission
             android.provider.Settings.Global.putString(ctx.getContentResolver(), HOME_KEY, "0");
             try { pm.clearPackagePreferredActivities("local.mg4drive"); } catch (RuntimeException ignored) { }
+            try {   // SAIC's call screen back: ours is Telecom's car-mode call screen while ours is Home
+                pm.setComponentEnabledSetting(new ComponentName(APP, APP + ".CallScreen"),
+                        PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
+            } catch (RuntimeException ignored) { }               // driving screen not installed
             if (before == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
                 ctx.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

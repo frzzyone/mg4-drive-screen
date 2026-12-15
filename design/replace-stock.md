@@ -62,6 +62,11 @@ receiving calls, so we take over what it did in a call:
 Our UI: a card over our screen (mockup first), full screen for incoming. Rescue gives the slot back (disables our
 in-call service) on our crash and from the USB stick.
 
+**Built: 5.7** (emulator-tested in car mode: Telecom binds ours as type 3, car mode; incoming, answered, hung up by
+a held key and a short key; outgoing; SAIC's call state sent; Rescue's restore switches it off). Scope cut by the user:
+calls are taken on the phone / another device, so **no call card or buttons**, only a call icon (design/call_icon_grid.png)
+and the wheel key. The call-card mockups (design/call_*.png) are kept in case.
+
 P1 findings (firmware dumps, 2026-12-15):
 - **The slot.** Telecom's car-mode UI wins over the default dialer (btphone) while UI mode is CAR, and the car reports
   `mCurUiMode=0x13` (type CAR; Telecom logged "carmodechange false => true"). So our InCallService with

@@ -17,7 +17,8 @@ import android.view.View;
 final class ScreenView extends View {
     static final float W = 1920, H = 720, MARGIN = 32, COL = 140, GUT = 16;
     static final int ASPHALT = 0xFF1A1D21, KERB = 0xFF262A30, WHITE = 0xFFF4F5F0, HAZE = 0xFF8B939C,
-            DIM = 0xFF4F5660, TICK = 0xFF3A4048, AMBER = 0xFFF5A623, BLUE = 0xFF2D6CDF, RED = 0xFFE5483A;
+            DIM = 0xFF4F5660, TICK = 0xFF3A4048, AMBER = 0xFFF5A623, BLUE = 0xFF2D6CDF, RED = 0xFFE5483A,
+            GREEN = 0xFF37B26C;
     private static final String DASH = "–";
 
     static float colStart(int c) { return MARGIN + (c - 1) * (COL + GUT); }
@@ -571,8 +572,17 @@ final class ScreenView extends View {
     //   no phone = nothing
 
     private void drawPhone(Canvas c, float nameEnd) {
+        if (s.inCall) {                                   // a call: the handset instead of the signal bars, 40 tall
+            fill.setColor(GREEN);
+            float k = 40 / 18f;                           // the glyph spans 3..21 of its 24 box
+            c.save();
+            c.translate(colStart(8) - 3 * k, 120 - 21 * k);
+            c.scale(k, k);
+            c.drawPath(handset, fill);
+            c.restore();
+        }
         if (!Boolean.TRUE.equals(s.phone)) return;
-        if (s.phoneSignal != null) {                      // 5 bars, 8 wide, 8..40 tall
+        if (s.phoneSignal != null && !s.inCall) {         // 5 bars, 8 wide, 8..40 tall
             for (int i = 0; i < 5; i++) {
                 float bx = colStart(8) + i * 12, h = 8 * (i + 1);
                 fill.setColor(i < s.phoneSignal ? WHITE : DIM);
@@ -607,6 +617,30 @@ final class ScreenView extends View {
         }
     }
 
+
+    /** A phone handset in a 24 × 24 box (the Material "call" glyph, arcs as curves). Per view: no android.graphics
+     *  in static initialisers (the JVM unit tests load this class). */
+    private final Path handset = handset();
+
+    private static Path handset() {
+        Path p = new Path();
+        p.moveTo(6.6f, 10.8f);
+        p.quadTo(8.85f, 15.15f, 13.2f, 17.4f);
+        p.lineTo(15.4f, 15.2f);
+        p.quadTo(15.8f, 14.85f, 16.4f, 14.95f);
+        p.quadTo(18.2f, 15.5f, 20f, 15.52f);
+        p.quadTo(21f, 15.52f, 21f, 16.52f);
+        p.lineTo(21f, 20f);
+        p.quadTo(21f, 21f, 20f, 21f);
+        p.cubicTo(10.6f, 21f, 3f, 13.4f, 3f, 4f);
+        p.quadTo(3f, 3f, 4f, 3f);
+        p.lineTo(7.5f, 3f);
+        p.quadTo(8.5f, 3f, 8.5f, 4f);
+        p.cubicTo(8.5f, 5.25f, 8.7f, 6.45f, 9.07f, 7.57f);
+        p.quadTo(9.2f, 8.1f, 8.82f, 8.57f);
+        p.close();
+        return p;
+    }
 
     // ---- power bar: zero at column 4, sides scaled to the learned limits, no zero mark ----
 

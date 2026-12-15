@@ -42,6 +42,7 @@ public class JoystickFilter extends AccessibilityService {
     @Override protected boolean onKeyEvent(KeyEvent e) {
         try {
             int code = e.getKeyCode();
+            if (code == KeyEvent.KEYCODE_CALL || code == 291) return CallScreen.wheel(e);   // phone key, during a call
             if (code < 297 || code > 301) return false;
             int bit = 1 << (code - 297);
             if (e.getAction() == KeyEvent.ACTION_UP) {

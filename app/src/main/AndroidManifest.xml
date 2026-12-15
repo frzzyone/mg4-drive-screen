@@ -27,6 +27,7 @@
     <uses-permission android:name="android.car.permission.CONTROL_CAR_CLIMATE" />
     <!-- policy_control: hide the car's top and side bars while this app is in front -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.CONTROL_INCALL_EXPERIENCE" />
 
     <application android:name=".App" android:label="MG4 Drive Screen"
         android:theme="@android:style/Theme.Material.NoActionBar">
@@ -100,6 +101,14 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <!-- The car's call screen instead of SAIC's (Telecom's car-mode UI slot); switched on with the Home switch. -->
+        <service android:name=".CallScreen" android:enabled="false" android:exported="true"
+            android:permission="android.permission.BIND_INCALL_SERVICE">
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_CAR_MODE_UI" android:value="true" />
+            <intent-filter>
+                <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
         <!-- MG4 Rescue's hang check: it binds this (same uid) and pings our main thread every second. -->
         <service android:name=".Alive" android:exported="false" />
     </application>

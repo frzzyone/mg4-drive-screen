@@ -131,3 +131,15 @@ app and overlay and starts Rescue's ADB relay. Install `mg4rescue.apk` (1.6) fir
       home, its parking view in R, the fog button, no MG4 Drive Screen. Reinstall from Downloads with the Files app
       (SAIC's home has no app list: open Downloads over the Rescue relay, `am start -a android.intent.action.VIEW_DOWNLOADS`).
 
+## 10. 5.7: our call screen (P1)
+
+With ours kept as Home (5.7 switches its call screen on when our screen opens). Emulator: keys injected with
+`adb shell input` never reach accessibility filters; only real keys do, so the wheel key is tested here first.
+- [ ] `adb shell dumpsys telecom | grep -E "Car Mode|type: 3"`: `local.mg4drive/.CallScreen type: 3`, connected.
+- [ ] Incoming call: **no SAIC window at all**, green handset on our screen, audio in the car as before; log
+      `call: incoming`, `call: ongoing` once answered on the phone, `call: ended`.
+- [ ] Wheel phone key during a ringing call: answers (log `call: phone key, answering`); during a call: hangs up;
+      held 1 s: hangs up. Without a call: still opens SAIC's phone app.
+- [ ] SAIC's launcher after a call: media resumes as before (Android's audio focus, not ours).
+- [ ] Home row → SAIC's: next call shows SAIC's window again (`call screen: SAIC's`).
+

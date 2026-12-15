@@ -172,6 +172,12 @@ SAIC's home. Not yet: CarPlay / Android Auto launches and SAIC's screen-off cloc
 A small black start screen (direct-boot aware) stands in before Android unlocks, so SAIC's service starts as early
 as with SAIC's home, and the app sends the "system ready" SAIC's home would.
 
+**Calls** (5.7): while ours is the Home app it is also the car's call screen (Telecom's car-mode call screen, which
+wins over SAIC's phone app), so SAIC's call windows never show. Calls are taken on the phone or another device; our
+screen shows a green handset in place of the phone's signal bars during a call, and the steering-wheel phone key
+keeps working (short press: answer, or hang up; held 1 s: hang up everything). Call audio is unchanged (the phone's
+Bluetooth link). It switches with the Home row, and MG4 Rescue gives the call screen back to SAIC with its home.
+
 Ways back to SAIC's home screen: the Home row; a switch not kept within 30 s; 2 crashes within a minute; and from
 MG4 Rescue: an unkept switch at boot or older than 45 s, the app's filter not running for 30 s, opening MG4 Rescue,
 the USB stick, or uninstalling MG4 Drive Screen.

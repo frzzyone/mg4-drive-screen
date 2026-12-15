@@ -97,6 +97,7 @@ final class Home {
             return;
         }
         LauncherLink.poke();
+        CallScreen.use(ctx, true);
         new Handler(Looper.getMainLooper()).postDelayed(() -> { if (token.equals(value(ctx))) switchOff(ctx, "not kept within " + KEEP_MS / 1000 + " s", true); }, KEEP_MS);
     }
 
@@ -131,6 +132,7 @@ final class Home {
             ctx.getPackageManager().setComponentEnabledSetting(saic(ctx), PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
                     PackageManager.DONT_KILL_APP);
             ctx.getPackageManager().clearPackagePreferredActivities(ctx.getPackageName());
+            CallScreen.use(ctx, false);
             Logbook.i("home: SAIC's back (" + why + ")");
             if (open) ctx.startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
                     .setComponent(saic(ctx)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -151,6 +153,7 @@ final class Home {
         } catch (RuntimeException e) {
             Logbook.w("home: phone app not told", e);
         }
+        CallScreen.use(ctx, true);                          // also for a Home switch kept before 5.6
         ComponentName us = new ComponentName(ctx, MainActivity.class);
         if (!us.equals(current(ctx))) {
             setPreferred(ctx, us);
