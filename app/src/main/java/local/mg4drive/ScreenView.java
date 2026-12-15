@@ -491,6 +491,12 @@ final class ScreenView extends View {
         if (hudValue == null || t > 1250) return;
         postInvalidateOnAnimation();
         int a = t < 1000 ? 255 : (int) (255 * (1250 - t) / 250f);   // fade over the last 250 ms
+        drawCard(c, num, label, fill, stroke, r, hudLabel, hudValue, hudUnit, hudLit, hudCount, a);
+    }
+
+    /** The slide card, also MG4 Drive Screen's volume card over any app (VolumeBar): the same drawing for both. */
+    static void drawCard(Canvas c, Paint num, Paint label, Paint fill, Paint stroke, RectF r,
+                         String hudLabel, String hudValue, String hudUnit, int hudLit, int hudCount, int a) {
         int save = c.saveLayerAlpha(0, 0, W, H, a);
         fill.setColor(0x731A1D21);
         c.drawRect(0, 0, W, H, fill);

@@ -40,6 +40,7 @@ final class LauncherLink {
     private static Handler h;
     private static volatile IBinder service;
     private static boolean bound, registered, missingLogged;
+    private static final boolean[] unhandledLogged = new boolean[12];
     private static volatile boolean restarted;          // SAIC's service died and came back: it is in start-up again
     private static final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -164,8 +165,9 @@ final class LauncherLink {
                     String title = data.readString(), text = data.readString();
                     Logbook.i("launcher link: notice " + title + ": " + text);
                     ui.post(() -> Toast.makeText(app, text != null ? text : String.valueOf(title), Toast.LENGTH_LONG).show());
-                } else if (n <= 11) {
-                    Logbook.i("launcher link: request " + n + " not carried out (see Parity)");   // 1-2, 5-8, 10-11
+                } else if (n <= 11 && !unhandledLogged[n]) {           // once per run: 7 comes after every register
+                    unhandledLogged[n] = true;
+                    Logbook.i("launcher link: request " + n + " not carried out (see Parity; logged once)");   // 1-2, 5-8, 10-11
                 }
             } catch (RuntimeException e) {
                 Logbook.w("launcher link: request " + n + " failed", e);

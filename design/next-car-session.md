@@ -143,13 +143,14 @@ With ours kept as Home (5.7 switches its call screen on when our screen opens). 
 - [ ] SAIC's launcher after a call: media resumes as before (Android's audio focus, not ours).
 - [ ] Home row → SAIC's: next call shows SAIC's window again (`call screen: SAIC's`).
 
-## 11. 5.7: our volume band (P2)
+## 11. 5.7: our volume card (P2)
 
-Not testable on the emulator (no car audio there; the band itself was drawn with a test hook).
-- [ ] Log at start: `volume band: listening`.
-- [ ] Steering-wheel volume and the keys under the screen, on our screen and in another app (Settings): our band at
-      the top, **no SAIC bar visible at all**, not even a flash; gone 3 s after the last press.
-- [ ] Drag along the band: the volume follows, SAIC's bar doesn't appear.
-- [ ] During a call, the wheel volume key: the band says "Call".
-- [ ] In R: no band (as SAIC's).
-
+Install `mg4nofog.apk` (overlay version 3) too, then Restart MHU (overlays apply at boot). Not testable on the emulator
+(no car audio, AOSP SystemUI); the card itself was drawn there with a test hook.
+- [ ] After the restart: SystemUI didn't crash (status bar, fog button still hidden), log `fog guard: ok`,
+      `volume band: listening`.
+- [ ] Steering-wheel volume and the keys under the screen, on our screen and in another app (Settings): our card,
+      **no SAIC bar at all**, and taps at the top of the screen still work right after a volume press.
+- [ ] During a call, the wheel volume key: "Call volume".
+- [ ] In R: no card.
+- If SystemUI misbehaves: `adb shell cmd overlay disable local.mg4drive.overlay.nofog`, restart.

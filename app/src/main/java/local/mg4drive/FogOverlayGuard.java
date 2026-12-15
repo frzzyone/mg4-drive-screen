@@ -22,9 +22,24 @@ final class FogOverlayGuard {
             Resources r = ctx.getPackageManager().getResourcesForApplication(SYSTEMUI);
             return r.getIdentifier("img_front_lamp", "id", SYSTEMUI) == FRONT_LAMP
                     && r.getIdentifier("img_rear_lamp", "id", SYSTEMUI) == REAR_LAMP
-                    && r.getIdentifier("layout_ball", "layout", SYSTEMUI) > 0;
+                    && r.getIdentifier("layout_ball", "layout", SYSTEMUI) > 0
+                    && volumeIdsMatch(r);
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    /** The volume bar's views (overlay version 3 empties dialog_volume, keeping these ids; SWI131). */
+    private static boolean volumeIdsMatch(Resources r) {
+        try {
+            return r.getIdentifier("layout_root", "id", SYSTEMUI) == 0x7f08010c
+                    && r.getIdentifier("iv_volume_type", "id", SYSTEMUI) == 0x7f0800f5
+                    && r.getIdentifier("seekbar_volume", "id", SYSTEMUI) == 0x7f08015c
+                    && r.getIdentifier("tv_volume_type", "id", SYSTEMUI) == 0x7f0801ce
+                    && r.getIdentifier("tv_volume_value", "id", SYSTEMUI) == 0x7f0801cf
+                    && r.getIdentifier("dialog_volume", "layout", SYSTEMUI) > 0;
+        } catch (Exception e) {
+            return false;
         }
     }
 

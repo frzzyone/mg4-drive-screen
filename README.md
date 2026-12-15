@@ -178,9 +178,9 @@ screen shows a green handset in place of the phone's signal bars during a call, 
 keeps working (short press: answer, or hang up; held 1 s: hang up everything). Call audio is unchanged (the phone's
 Bluetooth link). It switches with the Home row, and MG4 Rescue gives the call screen back to SAIC with its home.
 
-**Volume** (5.7): when a volume key (steering wheel or under the screen) changes the volume, our own volume band
-covers SAIC's at the top of the screen, in any app: title, level, one pill per step; drag along it to set the volume.
-It needs nothing changed in SystemUI: if MG4 Drive Screen isn't running, SAIC's bar shows as before.
+**Volume** (5.7): when a volume key (steering wheel or under the screen) changes the volume, MG4 Drive Screen shows
+its volume card (the same as the one-finger slide's) over any app. SAIC's volume bar is emptied by the same SystemUI
+overlay as the fog button (version 3, effective after a restart).
 
 Ways back to SAIC's home screen: the Home row; a switch not kept within 30 s; 2 crashes within a minute; and from
 MG4 Rescue: an unkept switch at boot or older than 45 s, the app's filter not running for 30 s, opening MG4 Rescue,

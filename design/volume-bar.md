@@ -30,11 +30,14 @@ no SAIC bar.
   head-unit restart to switch, view ids pinned to this SystemUI build (a wrong id crashes SystemUI), no volume bar at
   all if our app stops, and it covers phone / navigation volume too.
 
-Status: **built in 5.7, a third way** (user, 2026-12-15: replace SAIC's screens completely). SystemUI's bar is a
-1920 × 200 band at the top (`dialog_volume`, `bg_dialog_volume` 1920 × 200 = 180 opaque + shadow), window type 2024,
-touchable (its slider), shown for flags 1024 / 4097 only, never while reversing (`mIsReverse`), dismissed 3 s after the
-last change. Ours (`VolumeBar`, hosted by JoystickFilter) registers the same `ICarVolumeCallback` (SAIC's version:
-transaction 1 = onGroupVolumeChanged(group, flags, usage)) and covers it with its own 1920 × 200 band on the
-accessibility-overlay layer (above 2024), for 3 s after the last change; dragging along it sets the volume (flags 0,
-so SystemUI stays quiet). Covers both the steering-wheel and the under-screen keys, everywhere, with no SystemUI
-change; if our app isn't running, SAIC's bar shows as before. Screenshot: design/volume_band_grid.png.
+Status: **built in 5.7** (user, 2026-12-15: replace SAIC's screens; "use the card for all"). SystemUI's bar is a
+1920 × 200 band at the top (`dialog_volume`, `bg_dialog_volume` 1920 × 200), window type 2024, touchable (its slider),
+shown for flags 1024 / 4097 only, never while reversing, dismissed 3 s after the last change. A card in the middle can't
+cover it, so the fog overlay (overlay/, version 3) also replaces `dialog_volume` (default, w1778dp, port) with the same
+five views and ids (VolumeDialogImpl only finds them and casts to FrameLayout / ImageView / TextView / SeekBar) at 0 × 0:
+its window has no size, nothing shown or touchable. Applies at the next restart; the fog guards (app and Rescue) now
+also check the five volume ids. Ours (`VolumeBar`, hosted by JoystickFilter) registers the same `ICarVolumeCallback`
+(SAIC's version: transaction 1 = onGroupVolumeChanged(group, flags, usage)) and shows the slide's card
+(`ScreenView.drawCard`) over any app, touches passing through, for 1.25 s after the last change. If our app isn't
+running there is no volume display (the overlay stays); MG4 Rescue's stock stick switches the overlay off.
+Screenshot: design/volume_card_grid.png.
