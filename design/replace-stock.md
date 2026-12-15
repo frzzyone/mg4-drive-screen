@@ -88,7 +88,7 @@ P1 findings (firmware dumps, 2026-12-15):
 - **Mute:** `AudioManager.setMicrophoneMute`, as btphone does. **eCall:** btphone drops a BT call when eCall starts
   (state 12); this car has no T-box, so eCall over the SIM isn't expected; to check before P1 ships.
 
-**P2 — SystemUI surfaces.** Volume bar, status / side bar for all apps, ★ key and climate, brightness, QS panel.
+**P2 — SystemUI surfaces.** Volume bar built in 5.7 (design/volume-bar.md). Volume bar, status / side bar for all apps, ★ key and climate, brightness, QS panel.
 
 **P3 — media.** Our media screen: sources, track, controls, browse, radio tuning, against SAIC's media browser
 services (`connectToMbs` in SAIC's launcher lists them: USB 1/2, Bluetooth, radio, video, CarPlay / AA).

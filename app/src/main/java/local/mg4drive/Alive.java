@@ -32,6 +32,10 @@ public final class Alive extends Service {
             Logbook.i("test: main thread frozen for 60 s (emulator only)");
             new Handler(Looper.getMainLooper()).post(() -> android.os.SystemClock.sleep(60_000));
         }
+        if (i != null && "local.mg4drive.TEST_VOLUME".equals(i.getAction()) && VolumeBar.instance != null
+                && android.provider.Settings.Global.getString(getContentResolver(), Home.TEST_HOME) != null) {
+            VolumeBar.instance.show(0, i.getIntExtra("level", 20), 32, "Media");   // emulator: no car audio there
+        }
         return START_STICKY;
     }
 }

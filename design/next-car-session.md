@@ -143,3 +143,13 @@ With ours kept as Home (5.7 switches its call screen on when our screen opens). 
 - [ ] SAIC's launcher after a call: media resumes as before (Android's audio focus, not ours).
 - [ ] Home row → SAIC's: next call shows SAIC's window again (`call screen: SAIC's`).
 
+## 11. 5.7: our volume band (P2)
+
+Not testable on the emulator (no car audio there; the band itself was drawn with a test hook).
+- [ ] Log at start: `volume band: listening`.
+- [ ] Steering-wheel volume and the keys under the screen, on our screen and in another app (Settings): our band at
+      the top, **no SAIC bar visible at all**, not even a flash; gone 3 s after the last press.
+- [ ] Drag along the band: the volume follows, SAIC's bar doesn't appear.
+- [ ] During a call, the wheel volume key: the band says "Call".
+- [ ] In R: no band (as SAIC's).
+

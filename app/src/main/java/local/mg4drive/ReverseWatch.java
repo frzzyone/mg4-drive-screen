@@ -52,6 +52,8 @@ final class ReverseWatch {
     private volatile boolean running, windowFailed, windowUp;
     private volatile long lastTickAt;             // uptime of the last finished tick (the screen side checks it)
     private ScreenView view;                      // main thread; one, reused for every R
+    /** Our reverse view is up (the volume band stays away then, as SAIC's bar does in R). */
+    static volatile boolean shown;
     private long lastGearAt, rSince;
     private int ticks;
     private volatile Boolean saicOff;             // what we last set
@@ -157,6 +159,7 @@ final class ReverseWatch {
             if (windowUp) {
                 try { wm.removeView(view); } catch (RuntimeException ignored) { }
                 windowUp = false;
+                shown = false;
                 Logbook.i("reverse view hidden");
             }
             return;
@@ -179,6 +182,7 @@ final class ReverseWatch {
             try {
                 wm.addView(view, lp);
                 windowUp = true;
+                shown = true;
                 Logbook.i("reverse view shown");
             } catch (RuntimeException e) {
                 windowFailed = true;                      // the next tick switches SAIC's view back on

@@ -24,6 +24,7 @@ public class JoystickFilter extends AccessibilityService {
             setServiceInfo(info);
         }
         Logbook.i("joystick filter connected");
+        if (VolumeBar.instance == null) new VolumeBar(this).start();   // our volume band over SAIC's
         if (reverse == null) {
             reverse = new ReverseWatch(this);             // always running: our reverse view in R, over any app
             reverse.start();
