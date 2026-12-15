@@ -144,3 +144,15 @@ second = screen off and the CarPlay / AA state reports. Each nice-to-have gets o
 - Not yet: a frozen (hung, not crashed) app looks healthy to Rescue's watch. Needed before daily use, not for the
   first parked tests. CarPlay / Android Auto launches and the screen-off clock: second version.
 - Car checklist: design/next-car-session.md §8.
+
+### Car, 2026-12-15 (5.5 first switch)
+
+- The service's intent action is `com.saicmotor.ILauncherService` (not the interface name): first 5.5 build logged
+  "not found". Fixed.
+- Android's setup screen `com.android.provision/.DefaultActivity` was still on at HOME priority 1: 5.5 switches it off.
+- With ours as Home, SAIC's launcher **process crashes at every boot** on BOOT_COMPLETED
+  (`LauncherService$1.onBootComplete` → `LauncherPresenter.retryServiceConnect()` on null: the presenter belongs to
+  SAIC's home screen). Android restarts the service ~1 s later, in start-up again (`StartUpScreen ... unhandled`), so
+  last-source recovery (phone music) never ran. 5.5 now sends SYSTEM_READY again after each service restart.
+- Boot with ours kept: BootHome 8 s after boot, registered and system ready at 9 s, screen at 22 s (user unlock).
+- Without SAIC's home its side bar is gone: our view is 1920 × 720 instead of 1778 × 720.
