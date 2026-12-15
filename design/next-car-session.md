@@ -105,6 +105,8 @@ a minute put SAIC's home back. Not testable there: SAIC's launcher service (bind
       there would be no app list and no ADB (the relay lives in our app). Also open MG4 Rescue once (toast).
 - [ ] `adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME`: only
       SAIC's (priority 2), ours (0) and maybe Settings' FallbackHome (-1000). Any other at 0 = a chooser: stop.
+      2026-12-15: also Android's setup screen `com.android.provision/.DefaultActivity` at priority 1 (never switched
+      off on this car); 5.5 switches it off on the first switch (log: `Android's setup screen switched off`).
 - [ ] Home row → Confirm, don't keep. Log: `Home opens local.mg4drive/.MainActivity`, `launcher link: ... binding`,
       `registered as SAIC's home`. After 30 s: `SAIC's back (not kept within 30 s)` and SAIC's home in front.
 - [ ] Before switching: `adb shell dumpsys activity services com.saicmotor.launcher | grep -E "ServiceRecord|startRequested|bindings"`

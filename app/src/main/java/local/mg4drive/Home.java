@@ -77,10 +77,12 @@ final class Home {
     }
 
     private static void switchOn(Context ctx) {
-        Settings.Global.putString(ctx.getContentResolver(), HOME_KEY, "pending:" + System.currentTimeMillis());
+        String token = "pending:" + System.currentTimeMillis();
+        Settings.Global.putString(ctx.getContentResolver(), HOME_KEY, token);
         PackageManager pm = ctx.getPackageManager();
         try {
             setPreferred(ctx, new ComponentName(ctx, MainActivity.class));
+            provisionOff(ctx);
             pm.setComponentEnabledSetting(saic(ctx), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
         } catch (RuntimeException e) {
             Logbook.w("home: switching SAIC's off refused", e);
@@ -95,7 +97,26 @@ final class Home {
             return;
         }
         LauncherLink.poke();
-        new Handler(Looper.getMainLooper()).postDelayed(() -> { if (pending(ctx)) switchOff(ctx, "not kept within " + KEEP_MS / 1000 + " s", true); }, KEEP_MS);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> { if (token.equals(value(ctx))) switchOff(ctx, "not kept within " + KEEP_MS / 1000 + " s", true); }, KEEP_MS);
+    }
+
+    /**
+     * Android's first-run setup screen is a Home app at priority 1 (ours: 0) and on this car it was never switched off
+     * (2026-12-15), so with SAIC's home off, Home would open it. Its own last step switches it off for good; do that,
+     * only once the car is set up. Never switched back on: SAIC's home (priority 2) wins over it anyway.
+     */
+    private static void provisionOff(Context ctx) {
+        if (Settings.Global.getInt(ctx.getContentResolver(), Settings.Global.DEVICE_PROVISIONED, 0) != 1) return;
+        ComponentName setup = new ComponentName("com.android.provision", "com.android.provision.DefaultActivity");
+        PackageManager pm = ctx.getPackageManager();
+        try {
+            if (pm.getComponentEnabledSetting(setup) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) return;
+            pm.getActivityInfo(setup, 0);                      // throws if this car has no setup screen
+            pm.setComponentEnabledSetting(setup, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            Logbook.i("home: Android's setup screen switched off (a Home app above ours)");
+        } catch (PackageManager.NameNotFoundException | RuntimeException e) {
+            // none, or refused: the "Home opens" check below switches back
+        }
     }
 
     private static void keep(Context ctx) {
