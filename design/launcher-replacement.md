@@ -114,3 +114,7 @@ SAIC account avatar, the advert banner, skins. The app list is `MoreActivity`, k
 5 onScreenLockState, 6 onMakeCall, 7 onUpdateRvcAvm, 8 onInterruptStartUp, 9 onShowNotice,
 10 onSwitchCarPlayAASourceOnly, 11 onControlCarplayAAMedia, 12–41 display events. Argument types still to read
 from the Stub's onTransact before writing the binder.
+
+**Priority (user, 2026-12-15):** CarPlay / Android Auto and screen off aren't used, but are wanted as nice-to-haves:
+first version = boot hand-off, opening apps (CarPlay / AA included: it's the same switch), call window, notices;
+second = screen off and the CarPlay / AA state reports. Each nice-to-have gets one test at the car with a phone.
