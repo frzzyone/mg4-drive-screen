@@ -416,13 +416,20 @@ final class ScreenView extends View {
     // ---- slides: two fingers ◀▶ temperature, two fingers ▲▼ fan, one finger ◀▶ volume (design px per step) ----
     // The longer range takes the wide axis: the screen is 1920 wide but only 720 tall.
     enum Slide { TEMP, FAN, VOLUME }
-    static final float SLIDE_START = 24, STEP_TEMP = 80, STEP_FAN = 40, STEP_VOLUME = 50;
+    static final float SLIDE_START = 24, STEP_TEMP = 80, STEP_FAN = 40, STEP_VOLUME = 80;
     /** (kind, steps): steps 0 = the slide just began; otherwise +/- steps since the last call. */
     java.util.function.BiConsumer<Slide, Integer> onSlide = (k, n) -> { };
     private Slide sliding;
     private boolean slideDecided;
     private float slideX, slideY;                          // start, in design px (centroid of the fingers)
     private int slideSteps, slideFingers;
+    private float volumeRun, lastX;                        // volume: distance with speed gain, the last x
+    private long lastT;
+
+    /** Volume slide gain by finger speed (design px per ms): 1 up to 0.5 (fine steps), rising to 3 at 2 and above. */
+    static float volumeGain(float pxPerMs) {
+        return Math.max(1f, Math.min(3f, 1f + (pxPerMs - 0.5f) * (2f / 1.5f)));
+    }
 
     private boolean slide(MotionEvent e) {
         if (reversing() || showLog) return false;          // reversing / service panel: no accidental volume or climate
@@ -452,10 +459,21 @@ final class ScreenView extends View {
                     gestures.onTouchEvent(cancel);         // no long-press / tap from this touch
                     cancel.recycle();
                     slideSteps = 0;
+                    volumeRun = 0;
+                    lastX = x;
+                    lastT = e.getEventTime();
                     onSlide.accept(sliding, 0);
                 }
                 if (sliding == null) return false;
                 float d = sliding == Slide.FAN ? -dy : dx;     // right = warmer / louder, up = more fan
+                if (sliding == Slide.VOLUME) {                 // speed sensitive: a quick swipe covers more steps
+                    float move = x - lastX;
+                    long dt = Math.max(1, e.getEventTime() - lastT);
+                    volumeRun += move * volumeGain(Math.abs(move) / dt);
+                    lastX = x;
+                    lastT = e.getEventTime();
+                    d = volumeRun;
+                }
                 int steps = (int) (d / (sliding == Slide.TEMP ? STEP_TEMP : sliding == Slide.FAN ? STEP_FAN : STEP_VOLUME));
                 if (steps != slideSteps) { onSlide.accept(sliding, steps - slideSteps); slideSteps = steps; }
                 return true;
