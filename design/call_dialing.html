@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600&display=block" rel="stylesheet"><style>
+*{margin:0;box-sizing:border-box}body{width:1920px;height:720px;position:relative;background:url(emulator/phone_driving.png) 0 0/1920px 720px no-repeat;font-family:Barlow}
+.card{position:absolute;left:656px;top:416px;width:1232px;height:128px;display:grid;grid-template-columns:repeat(8,140px);column-gap:16px}
+.who{grid-column:1/5;padding-left:24px;background:#26292F;border:1px solid #3A3F47;border-radius:12px;display:flex;flex-direction:column;justify-content:center;gap:2px;overflow:hidden}
+.what{font:500 28px Barlow;color:#9AA0A8;white-space:nowrap}
+.name{font:600 52px/1 Barlow;color:#F2F1EC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.time{font:600 52px/1 Barlow;color:#F2F1EC;font-variant-numeric:tabular-nums}
+.btn{height:128px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:12px;font:600 34px Barlow}
+.btn svg{width:40px;height:40px}
+.end{background:#E0493F;color:#fff}.answer{background:#37B26C;color:#fff}
+.mute{background:#3A3F47;color:#C9CCD1}.mute.on{background:#F2F1EC;color:#1E2024}
+</style>
+<div class="card"><div class="who"><span class="what">Calling…</span><span class="name">+84 900 000 000</span></div>
+<div class="btn mute" style="grid-column:5/7"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path d="M4 4l16 16"/></svg>Mute</div>
+<div class="btn end" style="grid-column:7/9"><svg viewBox="0 0 24 24" fill="currentColor" style="transform:rotate(135deg)"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>End</div></div>
