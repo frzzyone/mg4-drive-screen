@@ -19,5 +19,5 @@ for id in "0x7f08010c id/layout_root" "0x7f0800f5 id/iv_volume_type" "0x7f08015c
   "$BT/aapt2" dump resources build/unsigned.apk | grep -E "$id" >/dev/null || { echo "volume id wrong: $id" >&2; exit 1; }
 done
 "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
-"$BT/apksigner" sign --key ../keys/platform.pk8 --cert ../keys/platform.x509.pem --out ../mg4nofog.apk build/aligned.apk
-echo "signed: mg4nofog.apk"
+"$BT/apksigner" sign --key ../keys/platform.pk8 --cert ../keys/platform.x509.pem --out ../mg4overlay.apk build/aligned.apk
+echo "signed: mg4overlay.apk"

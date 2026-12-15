@@ -145,7 +145,7 @@ With ours kept as Home (5.7 switches its call screen on when our screen opens). 
 
 ## 11. 5.7: our volume card (P2)
 
-Install `mg4nofog.apk` (overlay version 3) too, then Restart MHU (overlays apply at boot). Not testable on the emulator
+Install `mg4overlay.apk` (overlay version 3) too, then Restart MHU (overlays apply at boot). Not testable on the emulator
 (no car audio, AOSP SystemUI); the card itself was drawn there with a test hook.
 - [ ] After the restart: SystemUI didn't crash (status bar, fog button still hidden), log `fog guard: ok`,
       `volume band: listening`.

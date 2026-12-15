@@ -17,7 +17,7 @@ import java.io.File;
  * keeps working when the driving screen is broken, stopped or gone:
  * - SAIC's parking view (the driving screen switches it off while its own reverse view is healthy): on at every
  *   boot, when the driving screen is uninstalled, and within a second whenever its filter isn't running (Watch);
- * - the Hide Fog Button overlay: off at boot when SystemUI changed or the driving screen is gone (fogGuard);
+ * - the MG4 Overlay overlay: off at boot when SystemUI changed or the driving screen is gone (fogGuard);
  * - SAIC's home activity, which the driving screen switches off while it is the Home app (adb pm enable is refused on
  *   the car): from the app entry, a USB stick with mg4drive_rescue.txt, at boot when the switch was never kept, and
  *   from the watch when an unkept switch is older than 45 s or the driving screen's filter has been down for 30 s;
@@ -312,7 +312,7 @@ public final class Rescue {
         }
     }
 
-    // ---- fog guard: overlay/ ("Hide Fog Button") hides SAIC's fog button; a wrong one can crash SystemUI ----
+    // ---- fog guard: overlay/ ("MG4 Overlay") hides SAIC's fog button; a wrong one can crash SystemUI ----
 
     static final String OVERLAY = "local.mg4drive.overlay.nofog", SYSTEMUI = "com.android.systemui";
     static final int FRONT_LAMP = 0x7f0800ae, REAR_LAMP = 0x7f0800b0;     // the ids the overlay keeps (SWI131)
@@ -366,7 +366,7 @@ public final class Rescue {
                 : done ? "switched off" : "already off"));
     }
 
-    /** The Hide Fog Button overlay on / off (applies at the next restart); true = changed, null = failed. */
+    /** The MG4 Overlay overlay on / off (applies at the next restart); true = changed, null = failed. */
     static Boolean setOverlay(boolean on) {
         try {
             android.os.IBinder b = (android.os.IBinder) Class.forName("android.os.ServiceManager")

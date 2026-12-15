@@ -212,7 +212,7 @@ final class Rescue {
         try { s.close(); } catch (Exception ignored) { }
     }
 
-    // ---- fog overlay (overlay/, "Hide Fog Button"): switching it only takes effect when SystemUI next starts ----
+    // ---- fog overlay (overlay/, "MG4 Overlay"): switching it only takes effect when SystemUI next starts ----
 
     private static Boolean fogAtStart;                     // as this process first saw it: what SystemUI runs with
 

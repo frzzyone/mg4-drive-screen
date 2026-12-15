@@ -4,7 +4,7 @@ import android.content.Context;
 import android.content.res.Resources;
 
 /**
- * overlay/ ("Hide Fog Button") keeps SystemUI's fog-button view ids 0x7f0800ae / 0x7f0800b0 (SWI131). If a firmware
+ * overlay/ ("MG4 Overlay") keeps SystemUI's fog-button view ids 0x7f0800ae / 0x7f0800b0 (SWI131). If a firmware
  * update renumbers them, SystemUI can't find its views and may crash at every boot. MG4 Rescue's fog guard switches
  * the overlay off at boot on a mismatch or a new SystemUI version; here, the panel refuses to switch it on unless
  * the ids match, and records the SystemUI version it was switched on with.

@@ -85,7 +85,7 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
   - **Phone**: make the phone the media source.
   - **Reverse**: our reverse view ⇄ SAIC's (kept across restarts).
   - **Power**: reset the power bar to its starting limits (then "Confirm" within 3 s).
-  - **Fog**: hide or show SAIC's floating fog button (the Hide Fog Button overlay). The row says what a tap
+  - **Fog**: hide or show SAIC's floating fog button (the MG4 Overlay overlay). The row says what a tap
     does; in amber, a switch waiting for the next restart, or that SystemUI changed and the overlay isn't safe.
 - **Buttons**, under the status column: **Wi-Fi** (Android's Wi-Fi settings, to add a network), **Files** (the Files
   app on Downloads, where an APK pushed over ADB lands: tap it to install) and **Restart MHU** (tap, then "Confirm"
@@ -144,16 +144,16 @@ The `policy_control` entry stays after uninstalling; it is harmless.
 
 ## Optional: hide SAIC's floating fog button
 
-`overlay/` builds **Hide Fog Button**, a SystemUI resource overlay that hides SAIC's fog-light bubble (MG4 Drive Screen
+`overlay/` builds **MG4 Overlay**, a SystemUI resource overlay that hides SAIC's fog-light bubble (MG4 Drive Screen
 has its own).
 The two view ids it keeps **must** match the car's SystemUI, or SystemUI can crash at boot. Check them first:
 
 ```sh
 aapt2 dump resources SystemUI.apk | grep -E "img_(front|rear)_lamp"   # SWI131: 0x7f0800ae / 0x7f0800b0
-sh overlay/build.sh                                                   # → mg4nofog.apk
+sh overlay/build.sh                                                   # → mg4overlay.apk
 ```
 
-Install `mg4nofog.apk`, then `adb shell cmd overlay enable local.mg4drive.overlay.nofog` and restart the
+Install `mg4overlay.apk`, then `adb shell cmd overlay enable local.mg4drive.overlay.nofog` and restart the
 head unit. Undo: `cmd overlay disable local.mg4drive.overlay.nofog` and restart. **Disable the overlay before a
 firmware update** and re-check the ids afterwards. As a safety net, MG4 Rescue (below) switches the overlay off at
 every boot if SystemUI's ids or its version changed, or if MG4 Drive Screen is gone. That only protects the
