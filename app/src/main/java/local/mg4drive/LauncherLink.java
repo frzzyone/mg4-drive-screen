@@ -40,6 +40,7 @@ final class LauncherLink {
     private static Handler h;
     private static volatile IBinder service;
     private static boolean bound, registered, missingLogged;
+    private static volatile boolean restarted;          // SAIC's service died and came back: it is in start-up again
     private static final Handler ui = new Handler(Looper.getMainLooper());
 
     /** From the joystick filter (always running). */
@@ -89,6 +90,7 @@ final class LauncherLink {
         @Override public void onServiceDisconnected(ComponentName n) {
             service = null;
             registered = false;
+            restarted = true;
             Logbook.i("launcher link: SAIC's launcher service gone (Android rebinds)");
         }
     };
@@ -117,12 +119,16 @@ final class LauncherLink {
      * What SAIC's home sends once its first screen is up (BaseWelcomeView.startMainPage): SYSTEM_READY, event 0x4008,
      * type 2, state 1, to the launcher service and the voice service. The screen and media-source state machines leave
      * their start-up state only on it (type 2; registering sends type 3, which they ignore). Once per boot, and only
-     * early in it: after a switch mid-drive SAIC's home already sent it.
+     * early in it: after a switch mid-drive SAIC's home already sent it. And again each time SAIC's service comes back
+     * after dying: it starts in start-up again. It dies at every boot with ours as Home (car, 2026-12-15): on
+     * BOOT_COMPLETED it calls its home screen's presenter, which only SAIC's home creates (NullPointerException).
      */
     private static void systemReady() {
         int boot = Settings.Global.getInt(app.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
-        if (android.os.SystemClock.elapsedRealtime() > 180_000
-                || Settings.Global.getInt(app.getContentResolver(), READY_BOOT, -2) == boot) return;
+        boolean again = restarted;
+        restarted = false;
+        if (!again && (android.os.SystemClock.elapsedRealtime() > 180_000
+                || Settings.Global.getInt(app.getContentResolver(), READY_BOOT, -2) == boot)) return;
         Settings.Global.putInt(app.getContentResolver(), READY_BOOT, boot);
         CommandParcelable ready = new CommandParcelable(0x4008, 2, PKG, 1);
         try {
@@ -131,7 +137,8 @@ final class LauncherLink {
                     .queryIntentServices(new Intent().setPackage(VOICE), 0);
             if (!voice.isEmpty()) app.startService(new Intent().putExtra(CommandParcelable.EXTRA, ready)
                     .setComponent(new ComponentName(VOICE, voice.get(0).serviceInfo.name)));
-            Logbook.i("launcher link: system ready sent" + (voice.isEmpty() ? " (no voice service)" : ""));
+            Logbook.i("launcher link: system ready sent" + (again ? " again (SAIC's service restarted)" : "")
+                    + (voice.isEmpty() ? " (no voice service)" : ""));
         } catch (RuntimeException e) {
             Logbook.w("launcher link: system ready not sent", e);
         }
