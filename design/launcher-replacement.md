@@ -155,4 +155,4 @@ second = screen off and the CarPlay / AA state reports. Each nice-to-have gets o
   SAIC's home screen). Android restarts the service ~1 s later, in start-up again (`StartUpScreen ... unhandled`), so
   last-source recovery (phone music) never ran. 5.5 now sends SYSTEM_READY again after each service restart.
 - Boot with ours kept: BootHome 8 s after boot, registered and system ready at 9 s, screen at 22 s (user unlock).
-- Without SAIC's home its side bar is gone: our view is 1920 × 720 instead of 1778 × 720.
+- Our view switches between 1920 and 1778 wide around a call: the side bar is SystemUI's navigation bar, not SAIC's home.
