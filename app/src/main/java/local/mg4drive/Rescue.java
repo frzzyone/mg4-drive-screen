@@ -232,12 +232,12 @@ final class Rescue {
 
     /** "on" / "off", "off after restart" / "on after restart" when switched since SystemUI started. */
     /**
-     * The service panel's "Fog button" row: what you can't see on screen. Whether SAIC's floating fog button shows is
+     * The service panel's "Fog" row: what you can't see on screen. Whether SAIC's floating fog button shows is
      * visible, so the row says what a tap does, and in amber what is pending (a switch applies at the next restart)
      * or unsafe (SystemUI's ids no longer match the overlay's). {label, value} or {label, value, "amber"}.
      */
     static String[] fogStatus(Context ctx) {
-        String label = "Fog button";
+        String label = "Fog";
         Boolean on = fogEnabled();
         if (on == null) return new String[]{label, "no overlay installed"};
         if (fogAtStart != null && on != fogAtStart) {
