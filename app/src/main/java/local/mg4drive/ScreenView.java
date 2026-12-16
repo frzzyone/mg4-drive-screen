@@ -530,7 +530,7 @@ final class ScreenView extends View {
     static android.graphics.Bitmap blurredScreen(android.content.Context ctx) {
         try {
             android.util.DisplayMetrics m = ctx.getResources().getDisplayMetrics();
-            int w = Math.max(1, m.widthPixels / 8), h = Math.max(1, m.heightPixels / 8);
+            int w = Math.max(1, m.widthPixels / 4), h = Math.max(1, m.heightPixels / 4);
             android.graphics.Bitmap shot = (android.graphics.Bitmap) Class.forName("android.view.SurfaceControl")
                     .getMethod("screenshot", android.graphics.Rect.class, int.class, int.class, int.class)
                     .invoke(null, new android.graphics.Rect(), w, h, 0);
@@ -544,7 +544,7 @@ final class ScreenView extends View {
                 android.renderscript.Allocation ao = android.renderscript.Allocation.createFromBitmap(rs, out);
                 android.renderscript.ScriptIntrinsicBlur blur =
                         android.renderscript.ScriptIntrinsicBlur.create(rs, android.renderscript.Element.U8_4(rs));
-                blur.setRadius(4f);            // on a 1/8 image: about 32 px on screen
+                blur.setRadius(4f);            // on a 1/4 image: about 16 px on screen
                 blur.setInput(ai);
                 blur.forEach(ao);
                 ao.copyTo(out);
