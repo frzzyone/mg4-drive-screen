@@ -643,10 +643,11 @@ final class ScreenView extends View {
         return p[0] >= colStart(6) - 8 && p[0] <= colEnd(6) + 8 && p[1] >= FOG_TOP - 16 && p[1] <= FOG_BOTTOM + 16;
     }
 
-    // ---- CarPlay / Android Auto: the car's own app icon, 40 px, left of the phone row (ends at column 7, bottom on
-    // the row's y 120), while a phone for it is plugged in; a tap opens it. The icon is read from the car's app, so
+    // ---- CarPlay / Android Auto: the car's own app icon, 40 px, first in the phone row: the row's 24 px gap before the
+    // signal bars (as bars to battery), bottom on y 120, while a phone for it is plugged in; a tap opens it. The icon is read from the car's app, so
     // none of Apple's or Google's artwork is in this repo; no app, no projection, nothing drawn ----
-    static final float PROJECTION_SIDE = 40, PROJECTION_BOTTOM = 120;
+    static final float PROJECTION_SIDE = 40, PROJECTION_BOTTOM = 120, PHONE_GAP = 24;
+    static float projectionRight() { return colStart(8) - PHONE_GAP; }
     private long projectionPressedAt = -10_000;
     private final android.graphics.drawable.Drawable[] projectionIcons = new android.graphics.drawable.Drawable[3];
 
@@ -668,8 +669,8 @@ final class ScreenView extends View {
         if (icon == null) return;
         boolean pressed = android.os.SystemClock.uptimeMillis() - projectionPressedAt < ClimatePopupView.FLASH_MS;
         if (pressed) postInvalidateOnAnimation();
-        icon.setBounds((int) (colEnd(7) - PROJECTION_SIDE), (int) (PROJECTION_BOTTOM - PROJECTION_SIDE),
-                (int) colEnd(7), (int) PROJECTION_BOTTOM);
+        icon.setBounds((int) (projectionRight() - PROJECTION_SIDE), (int) (PROJECTION_BOTTOM - PROJECTION_SIDE),
+                (int) projectionRight(), (int) PROJECTION_BOTTOM);
         icon.setAlpha(pressed ? 140 : 255);               // pressed: dims
         icon.draw(c);
     }
@@ -677,7 +678,7 @@ final class ScreenView extends View {
     private boolean onProjectionPlate(MotionEvent e) {
         if (s.projection == Projection.NONE || reversing() || projectionIcon(s.projection) == null) return false;
         float[] p = design(e);                            // the icon with the usual slack
-        return p[0] >= colEnd(7) - PROJECTION_SIDE - 16 && p[0] <= colEnd(7) + 8
+        return p[0] >= projectionRight() - PROJECTION_SIDE - 16 && p[0] <= projectionRight() + 12
                 && p[1] >= PROJECTION_BOTTOM - PROJECTION_SIDE - 16 && p[1] <= PROJECTION_BOTTOM + 16;
     }
 

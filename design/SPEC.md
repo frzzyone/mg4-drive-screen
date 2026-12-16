@@ -44,7 +44,8 @@ Baseline of all readouts: y 320 (bottom of the D plate).
 ## Drive row (baseline y 520)
 - Columns 1–2: regen as a word, 80 px: Low · Medium · High · Adaptive · 1PD.
 - Columns 3–4: drive mode as a word: Eco · Normal · Sport · Snow · Custom.
-- **CarPlay / Android Auto**: the car's own app icon, 40 px, left of the phone row (ends at column 7, bottom on y 120),
+- **CarPlay / Android Auto**: the car's own app icon, 40 px, first in the phone row (24 px before the signal bars,
+  the row's bars-to-battery gap; bottom on y 120),
   while the projection service (com.allgo.rui RemoteUIService, polled 1/s) reports an active phone of that kind; a tap
   opens it (`launchApp(0, type)`, as SAIC's home). SAIC's launcher service asking the Home to open it is ignored, but
   the car's CarPlay service still opens CarPlay itself when a phone connects (user accepts, 2026-12-16).
