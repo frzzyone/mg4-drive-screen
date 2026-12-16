@@ -759,8 +759,8 @@ final class ScreenView extends View {
         c.drawRect(half - 1, top + 18, half + 1, bottom - 18, fill);
         c.drawRect(halfRegen - 1, top + 18, halfRegen + 1, bottom - 18, fill);
 
-        // Peaks since the last shift into D: a thin line on the track, under the fill (hidden once the fill reaches
-        // it), and a notch under the bar pointing up at it (y 402-414, in the 16 px gap), in the side's colour.
+        // Peaks since the last shift into D: a notch under the bar pointing up at it (y 402-414, in the 16 px gap), in
+        // the side's colour (no line on the track: user, 2026-12-16).
         track.rewind();
         track.addRoundRect(left, top, right, bottom, rad, rad, Path.Direction.CW);
         if (s.peakDraw > 0) peakMark(c, zero + s.peakDraw * (right - zero), top, bottom, AMBER);
@@ -790,10 +790,6 @@ final class ScreenView extends View {
 
     private void peakMark(Canvas c, float x, float top, float bottom, int color) {
         fill.setColor(color);
-        mark.rewind();
-        mark.addRect(x - 2, top, x + 2, bottom, Path.Direction.CW);
-        mark.op(track, Path.Op.INTERSECT);                // inside the track's round ends too
-        c.drawPath(mark, fill);
         mark.rewind();
         mark.moveTo(x, bottom + 2);
         mark.lineTo(x + 8, bottom + 14);
