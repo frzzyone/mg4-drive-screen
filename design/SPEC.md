@@ -10,6 +10,9 @@ Display only, with one write: a tap on the rear-fog plate sends one press (`0x21
 
 ## Type and colour
 - Numbers: Barlow Semi Condensed 600, fixed-width digits (`tnum`). Labels: Barlow 500, 40 px, haze.
+- Type scale, every screen (driving, climate popup, volume card, settings): numbers 360 / 160 / 112 / 80 / 56;
+  labels, units and page names 40 (Barlow 500); text on a plate or button 32 (Barlow Semi Condensed 600). The
+  service panel's log (26) is the only other size.
 - asphalt `#1A1D21` background · kerb `#262A30` bar track · white `#F4F5F0` · haze `#8B939C` labels ·
   dim `#4F5660` inactive plates/letters · amber `#F5A623` drawing power · blue `#2D6CDF` regen.
 - Active = white plate with asphalt text (gears, climate). Every value has a fixed slot, right-aligned:

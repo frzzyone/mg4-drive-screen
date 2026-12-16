@@ -117,8 +117,8 @@ final class ClimatePopupView extends View {
             boolean l = Boolean.TRUE.equals(lit[i]);
             plate(cv, x0, R4, x1, R4 + SMALL, l, f != null && f.ordinal() == ClimatePopupActivity.Action.POWER.ordinal() + i);
             int ink = l ? ASPHALT : DIM;
-            if (i == 0) text(cv, on ? "On" : "Off", 28, cx, R4 + 38, ink);
-            else if (i == 2) text(cv, "ECO", 28, cx, R4 + 38, ink);
+            if (i == 0) text(cv, on ? "On" : "Off", 32, cx, R4 + SMALL / 2 + 11, ink);
+            else if (i == 2) text(cv, "ECO", 32, cx, R4 + SMALL / 2 + 11, ink);
             else ScreenView.icon(cv, stroke, i == 1 ? 1 : i == 3 ? 3 : i == 4 ? 4 : 5, cx, R4 + SMALL / 2, ink);
         }
     }

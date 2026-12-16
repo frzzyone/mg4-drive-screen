@@ -601,13 +601,11 @@ final class ScreenView extends View {
         if (pressed) postInvalidateOnAnimation();
         plate(c, colStart(5), PROJECTION_TOP, colEnd(6), PROJECTION_BOTTOM, pressed ? 0xFF4A525C : KERB);
         String name = s.projection == Projection.CARPLAY ? "Apple CarPlay" : "Android Auto";
-        float size = label.getTextSize();
-        int color = label.getColor();
-        label.setTextSize(32);
-        label.setColor(WHITE);
-        c.drawText(name, (colStart(5) + colEnd(6) - label.measureText(name)) / 2, PROJECTION_BOTTOM - 21, label);
-        label.setTextSize(size);
-        label.setColor(color);
+        num.setTextSize(32);                              // plate text, as AUTO / ECO
+        num.setColor(WHITE);
+        num.setTextAlign(Paint.Align.CENTER);
+        c.drawText(name, (colStart(5) + colEnd(6)) / 2, PROJECTION_BOTTOM - 21, num);
+        num.setTextAlign(Paint.Align.LEFT);
     }
 
     private boolean onProjectionPlate(MotionEvent e) {
