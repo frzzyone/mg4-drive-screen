@@ -69,7 +69,8 @@ Baseline of all readouts: y 320 (bottom of the D plate).
   media source = top of `MediaSessionManager.getActiveSessions()` (`com.android.bluetooth` = phone audio).
 
 ## Climate popup (2026-12-11, v3.0)
-Opened by the right ★ (taken by JoystickFilter since 5.8: 286 / 18, first down toggles, never passed on), the link
+Opened by the right ★ (taken by JoystickFilter since 5.8: 286 / 18, first down toggles, kept from SAIC; other
+key-filter services such as MG4Control still see it), the link
 `mg4drive://climate` or the app list entry "Climate"; ★ again, a tap outside the card or
 8 s idle closes it. Card = columns 4–9 (+32 px padding), y 64–576, over a blurred snapshot of the screen.
 - Cross like the wheel joystick: ▲ (amber) / ▼ (blue) temperature ±1° (LO, 18–32, HI; written as 17.5 / 32.5, as SAIC does) in columns 5–6;

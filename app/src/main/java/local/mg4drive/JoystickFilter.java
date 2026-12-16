@@ -69,15 +69,20 @@ public class JoystickFilter extends AccessibilityService {
     private static final int STAR_RIGHT = 286, STAR_RIGHT_ALT = 18;
 
     /**
-     * Right ★: ours, whole (down, repeats, up), so SAIC's ★ function and MG4Control never see it. The first down
-     * opens the climate popup, or closes it if open (singleInstance: onNewIntent). Not in R: the reverse view is up.
+     * Right ★: ours, whole (down, repeats, up), so SAIC's ★ function never runs. Other key-filter services (MG4Control)
+     * still get it: a ★ mapping there must go. The first down opens the climate popup, or closes it if open
+     * (singleInstance: onNewIntent). Not in R: the reverse view is up.
      */
     private boolean star(KeyEvent e) {
         if (e.getAction() != KeyEvent.ACTION_DOWN || e.getRepeatCount() > 0) return true;
         if (ReverseWatch.shown) return true;
         Logbook.i("★ right (" + e.getKeyCode() + "): climate popup");
-        startActivity(new android.content.Intent(this, ClimatePopupActivity.class)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        try {
+            startActivity(new android.content.Intent(this, ClimatePopupActivity.class)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException ex) {
+            Logbook.w("climate popup not opened", ex);   // the key stays ours whole: its up must not go out alone
+        }
         return true;
     }
 

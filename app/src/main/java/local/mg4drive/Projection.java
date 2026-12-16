@@ -18,10 +18,23 @@ final class Projection {
     private static final String DESCRIPTOR = "com.allgo.rui.IRemoteUIService";
     private static final int LAUNCH_APP = 8, GET_ACTIVE_DEVICE = 15, APP_HOME = 0;
     private static volatile IBinder service;
+    /** The active phone's kind, for the screen; polled on our own thread (a slow projection service must not stall
+     *  the car readings). */
+    static volatile int type = NONE;
+    private static android.os.Handler thread;
 
     /** Once per process; Android rebinds by itself if the service restarts. */
-    static void bind(Context app) {
-        if (service != null) return;
+    static synchronized void bind(Context app) {
+        if (thread != null) return;
+        android.os.HandlerThread t = new android.os.HandlerThread("projection");
+        t.start();
+        thread = new android.os.Handler(t.getLooper());
+        thread.post(new Runnable() {
+            @Override public void run() {
+                type = active();
+                thread.postDelayed(this, 1000);
+            }
+        });
         try {
             app.bindService(new Intent().setComponent(new ComponentName("com.allgo.rui", "com.allgo.rui.RemoteUIService")),
                     new ServiceConnection() {
@@ -33,8 +46,8 @@ final class Projection {
         }
     }
 
-    /** The active phone's kind (CARPLAY / ANDROID_AUTO), NONE without one or without the service. Background thread. */
-    static int active() {
+    /** The active phone's kind (CARPLAY / ANDROID_AUTO), NONE without one or without the service. */
+    private static int active() {
         IBinder b = service;
         if (b == null) return NONE;
         Parcel in = Parcel.obtain(), out = Parcel.obtain();
@@ -57,8 +70,13 @@ final class Projection {
         }
     }
 
-    /** Opens CarPlay / Android Auto's home, as SAIC's launchCarPlay / launchAndroidAuto. Background thread. */
+    /** Opens CarPlay / Android Auto's home, as SAIC's launchCarPlay / launchAndroidAuto (on our thread). */
     static void open(int type) {
+        android.os.Handler h = thread;
+        if (h != null) h.post(() -> launch(type));
+    }
+
+    private static void launch(int type) {
         IBinder b = service;
         Logbook.i("projection: open " + (type == CARPLAY ? "CarPlay" : "Android Auto") + (b == null ? " (no service)" : ""));
         if (b == null) return;

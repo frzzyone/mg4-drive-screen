@@ -529,7 +529,8 @@ final class ScreenView extends View {
     @SuppressWarnings("deprecation")
     static android.graphics.Bitmap blurredScreen(android.content.Context ctx) {
         try {
-            android.util.DisplayMetrics m = ctx.getResources().getDisplayMetrics();
+            android.util.DisplayMetrics m = new android.util.DisplayMetrics();   // the whole display, as captured
+            ctx.getSystemService(android.view.WindowManager.class).getDefaultDisplay().getRealMetrics(m);
             int w = Math.max(1, m.widthPixels / 4), h = Math.max(1, m.heightPixels / 4);
             android.graphics.Bitmap shot = (android.graphics.Bitmap) Class.forName("android.view.SurfaceControl")
                     .getMethod("screenshot", android.graphics.Rect.class, int.class, int.class, int.class)
@@ -548,6 +549,9 @@ final class ScreenView extends View {
                 blur.setInput(ai);
                 blur.forEach(ao);
                 ao.copyTo(out);
+                ai.destroy();
+                ao.destroy();
+                blur.destroy();
             } finally {
                 rs.destroy();
                 in.recycle();
