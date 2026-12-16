@@ -35,7 +35,7 @@ Packages from the car (`pm list packages -f`, 2026-12-15).
 | Volume bar | SystemUI | steering-wheel keys: ours on our screen; under-screen keys: overlay (design/volume-bar.md) | P2 |
 | Status bar, side bar (navigation bar) | SystemUI | hidden for every app (immersive policy), our own bar where needed | P2 |
 | Climate popup (★ key) | SystemUI / `com.saicmotor.hvac` | **done** (5.8): JoystickFilter takes the right ★ and opens ours; car untested | P2 |
-| Brightness bar, quick settings panel | SystemUI | ours in the panel; QS pull-down disabled | P2 |
+| Brightness bar, quick settings panel | SystemUI | brightness dialog never shows in landscape (nothing to do); SAIC's pull-down ("HiBoard") kept until P5 replaces its vehicle tiles (ESP, lane departure, regen, ...): design/systemui-surfaces.md | P2 / P5 |
 | Media player (BT, USB), radio | `com.saicmotor.media`, `com.saicmotor.radio` | our media screen as a client of their media services (kept as backend) | P3 |
 | Phone app: contacts, recents, dialer | `com.saicmotor.btphone` | ours, from the phone book SAIC downloads (PBAP) | P4 |
 | Vehicle settings (drive mode, regen, lights, locks, ...) | `com.saicmotor.vehiclesetting` | ours; **each write needs the user's OK** | P5 |
@@ -88,7 +88,11 @@ P1 findings (firmware dumps, 2026-12-15):
 - **Mute:** `AudioManager.setMicrophoneMute`, as btphone does. **eCall:** btphone drops a BT call when eCall starts
   (state 12); this car has no T-box, so eCall over the SIM isn't expected; to check before P1 ships.
 
-**P2 — SystemUI surfaces.** Volume bar built in 5.7 (design/volume-bar.md); right ★ → our climate popup in 5.8. Volume bar, status / side bar for all apps, ★ key and climate, brightness, QS panel.
+**P2 — SystemUI surfaces.** Volume bar built in 5.7 (design/volume-bar.md); right ★ → our climate popup in 5.8. Brightness / pull-down (design/systemui-surfaces.md, 2026-12-16): SAIC's
+SystemUI ignores `StatusBarManager.disable`; its brightness dialog returns early in landscape; the pull-down opens only
+by dragging SAIC's status bar (hidden behind our immersive screen) or the ★ broadcast when `star_key_function` = 1.
+It holds vehicle tiles (ESP, lane departure, ...), so it stays until P5; if it can be pulled over our screen (car
+test), a touch strip over the top edge while ours is in front. Volume bar, status / side bar for all apps, ★ key and climate, brightness, QS panel.
 
 **P3 — media.** Our media screen: sources, track, controls, browse, radio tuning, against SAIC's media browser
 services (`connectToMbs` in SAIC's launcher lists them: USB 1/2, Bluetooth, radio, video, CarPlay / AA).
