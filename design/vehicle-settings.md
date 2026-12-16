@@ -591,3 +591,29 @@ Charging app: 9 charge controls + 2 discharge controls. QS tiles: 12 classes, 9 
    - RESER_CTRL "commit" rewrite
 4. **SAIC's app does not check speed or gear** for any VS row except Power Off. Rows with a pre-write gate: regen (VCU available, regen not disabled), one-pedal and energy saving (VCU available), auto hold (SCS available), HDC (SCS state). Everything else is gated only by dialogs (§4, §9). The car's ECUs presumably refuse what is unsafe. Our UI should still add at least the same dialogs.
 5. **We load SAIC's client classes from the launcher first** (`CarAdapter.SETTINGS_PACKAGES`). Only the VehicleSettings and CarAdapterService copies of the AIDL were verified here. Route A by raw transact codes avoids depending on the launcher copy.
+
+## Probe on the car (2026-12-16, read only, `--ez probe5 true`)
+
+`persist.product.carmode` = 0x83 = **131** (EH32 family → model 69 screens, not MCE24 132); `ro.product.carmode` =
+`OIMT_CR`. Every property below answered (our app holds the vendor-extension permission), except the two config bytes:
+
+| Property | Read | Meaning |
+|---|---|---|
+| drive mode 0x2140a17c | 7 | Custom |
+| custom power / steering / pedal 0x2140a18c-e | 3 / 3 / 1 | per §Driving tables; check against SAIC's screen |
+| regen 0x2140a191 | **6** | not in the 0–3 table: to check against SAIC's screen before any write |
+| one-pedal 0x2140a193 | 1 | |
+| energy saving 0x2140a195 | 0 | |
+| AC current 0x2140f40b | 4 | Max |
+| charge limit 0x2140f40c | 7 | 100 % |
+| scheduled charging 0x2140f40d | 2 | off |
+| schedule start / end 0x2140f40e-f / 0x2140f410-1 | 22:00 / 06:00 | |
+| start/stop 0x2140f412, gun lock 0x2140f413 | 2 / 2 | stopped / unlocked |
+| V2L floor 0x2140f42f, V2L 0x2140f430 | 4 / 2 | 50 %, off |
+| battery type 0x21704244, charger function 0x21704261 | null | byte-array type: `readAny` doesn't read it; needed for the charge-limit / V2L row gates |
+| auto hold 0x2140a1a0 | 1 | |
+| lane assist 0x2140a104 | 1 | off |
+| FCW 0x2140a108, FCW mode 0x2140a10b | 0 / 0 | 0 not in the tables: not reported? |
+| speed-limit warning 0x2140a16c | 0 | (inverted on write, see §Assist) |
+| speed assist 0x2140a102 | 0 | off |
+| ACC / TJA 0x2140a17f | 2 | TJA |
