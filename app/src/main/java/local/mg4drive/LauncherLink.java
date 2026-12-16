@@ -195,9 +195,12 @@ final class LauncherLink {
                 break;
             case "com.allgo.carplay.service":
             case "com.allgo.app.androidauto":
+                // Never by itself (user, 2026-12-16): the drive row's button opens CarPlay / Android Auto (Projection).
+                Logbook.i("launcher link: " + pkg + " not opened (the screen's button opens it)");
+                return;
             case "com.saic.avnlogin":
                 if (component) {
-                    Logbook.i("launcher link: " + pkg + " not carried out yet (CarPlay / Android Auto: second version)");
+                    Logbook.i("launcher link: " + pkg + " not carried out yet");
                     return;
                 }
                 break;
