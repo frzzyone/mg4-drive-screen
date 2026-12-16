@@ -44,10 +44,10 @@ Baseline of all readouts: y 320 (bottom of the D plate).
 ## Drive row (baseline y 520)
 - Columns 1–2: regen as a word, 80 px: Low · Medium · High · Adaptive · 1PD.
 - Columns 3–4: drive mode as a word: Eco · Normal · Sport · Snow · Custom.
-- Column 5, y 448–520: the **CarPlay / Android Auto** icon (the car's own app icon, 72 px; without it the name on a
-  kerb plate, columns 5–6) while the projection
-  service (com.allgo.rui RemoteUIService, polled 1/s) reports an active phone of that kind; a tap opens it
-  (`launchApp(0, type)`, as SAIC's home). Never opened by itself (user, 2026-12-16). design/projection_aa_grid.png.
+- **CarPlay / Android Auto**: the car's own app icon, 40 px, left of the phone row (ends at column 7, bottom on y 120),
+  while the projection service (com.allgo.rui RemoteUIService, polled 1/s) reports an active phone of that kind; a tap
+  opens it (`launchApp(0, type)`, as SAIC's home). SAIC's launcher service asking the Home to open it is ignored, but
+  the car's CarPlay service still opens CarPlay itself when a phone connects (user accepts, 2026-12-16).
 - Custom only: `pwr` `str` `brk` as 3-bar meters in columns 7–8, 9–10, 11–12
   (1 bar = Eco/Comfort, 2 = Normal, 3 = Sport). Hidden in other modes.
 
