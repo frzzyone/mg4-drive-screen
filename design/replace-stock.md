@@ -100,6 +100,9 @@ services (`connectToMbs` in SAIC's launcher lists them: USB 1/2, Bluetooth, radi
 **P4 — phone app.** Contacts, recents, dial, from the phone book SAIC's phone app downloads.
 
 **P5 — settings.** Vehicle settings and charging (writes to the car), the common system settings.
+Inventory (read / write path per setting, from the firmware): design/vehicle-settings.md. Mockups (2026-12-16, not
+approved): design/settings_driving_grid.png, design/settings_charging_grid.png. First car step, read-only: the model
+number (client 8 #4) and the config bytes that decide which rows exist, and one read of the charge limit 0x2140f40c.
 
 **P6 — the rest of the home's parity list.** Screen-off clock, CarPlay / AA launch (design/launcher-replacement.md).
 
