@@ -36,6 +36,7 @@ final class VolumeBar {
     private int level, max;
     private long shownAt;
     private String label = "Volume";
+    private android.graphics.Bitmap backdrop;
 
     VolumeBar(AccessibilityService ctx) {
         this.ctx = ctx;
@@ -111,6 +112,7 @@ final class VolumeBar {
         shownAt = android.os.SystemClock.uptimeMillis();
         if (card == null) card = new Card(ctx);
         if (!up) {
+            backdrop = ScreenView.blurredScreen(ctx);    // before our window: the app under it, blurred
             WindowManager wm = ctx.getSystemService(WindowManager.class);
             android.graphics.Point size = new android.graphics.Point();
             wm.getDefaultDisplay().getRealSize(size);
@@ -163,7 +165,7 @@ final class VolumeBar {
             int a = t < 1000 ? 255 : (int) (255 * (1250 - t) / 250f);
             float k = getWidth() / ScreenView.W;          // design px (1920 wide) to this window
             c.scale(k, k);
-            ScreenView.drawCard(c, num, text, fill, stroke, r, label, String.valueOf(level), "/ " + max, level, max, a);
+            ScreenView.drawCard(c, num, text, fill, stroke, r, label, String.valueOf(level), "/ " + max, level, max, a, backdrop);
         }
     }
 }

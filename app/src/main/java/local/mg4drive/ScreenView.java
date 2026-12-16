@@ -496,6 +496,8 @@ final class ScreenView extends View {
 
     // ---- slide feedback card: columns 5-8, centred; title top left, value top right, bar below; fades 1 s after ----
     static final float HUD_T = 228, HUD_B = 492;          // card; content inset 32 px
+    static final Paint BLUR_PAINT = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private android.graphics.Bitmap hudBackdrop;
     private String hudLabel, hudValue, hudUnit;
     private int hudLit, hudCount;
     private long hudAt = -10_000;
@@ -506,7 +508,9 @@ final class ScreenView extends View {
         hudUnit = unit;
         hudLit = lit;
         hudCount = count;
-        hudAt = android.os.SystemClock.uptimeMillis();
+        long now = android.os.SystemClock.uptimeMillis();
+        if (now - hudAt > 1250) hudBackdrop = blurredScreen(getContext());   // card not up yet: the screen without it
+        hudAt = now;
         invalidate();
     }
 
@@ -515,15 +519,59 @@ final class ScreenView extends View {
         if (hudValue == null || t > 1250) return;
         postInvalidateOnAnimation();
         int a = t < 1000 ? 255 : (int) (255 * (1250 - t) / 250f);   // fade over the last 250 ms
-        drawCard(c, num, label, fill, stroke, r, hudLabel, hudValue, hudUnit, hudLit, hudCount, a);
+        drawCard(c, num, label, fill, stroke, r, hudLabel, hudValue, hudUnit, hudLit, hudCount, a, hudBackdrop);
+    }
+
+    /**
+     * The screen as it is now, small and blurred, for behind a popup or card (climate popup, slide and volume cards). Android 9 can't blur another app live, so this
+     * is a snapshot (system uid: SurfaceControl.screenshot) taken as we open; null → plain dark background.
+     */
+    @SuppressWarnings("deprecation")
+    static android.graphics.Bitmap blurredScreen(android.content.Context ctx) {
+        try {
+            android.util.DisplayMetrics m = ctx.getResources().getDisplayMetrics();
+            int w = Math.max(1, m.widthPixels / 8), h = Math.max(1, m.heightPixels / 8);
+            android.graphics.Bitmap shot = (android.graphics.Bitmap) Class.forName("android.view.SurfaceControl")
+                    .getMethod("screenshot", android.graphics.Rect.class, int.class, int.class, int.class)
+                    .invoke(null, new android.graphics.Rect(), w, h, 0);
+            if (shot == null) return null;
+            android.graphics.Bitmap in = shot.copy(android.graphics.Bitmap.Config.ARGB_8888, false),
+                    out = in.copy(android.graphics.Bitmap.Config.ARGB_8888, true);
+            shot.recycle();
+            android.renderscript.RenderScript rs = android.renderscript.RenderScript.create(ctx);
+            try {
+                android.renderscript.Allocation ai = android.renderscript.Allocation.createFromBitmap(rs, in);
+                android.renderscript.Allocation ao = android.renderscript.Allocation.createFromBitmap(rs, out);
+                android.renderscript.ScriptIntrinsicBlur blur =
+                        android.renderscript.ScriptIntrinsicBlur.create(rs, android.renderscript.Element.U8_4(rs));
+                blur.setRadius(4f);            // on a 1/8 image: about 32 px on screen
+                blur.setInput(ai);
+                blur.forEach(ao);
+                ao.copyTo(out);
+            } finally {
+                rs.destroy();
+                in.recycle();
+            }
+            return out;
+        } catch (Throwable t) {
+            Logbook.w("no screen snapshot, plain card background", t);
+            return null;
+        }
     }
 
     /** The slide card, also MG4 Drive Screen's volume card over any app (VolumeBar): the same drawing for both. */
     static void drawCard(Canvas c, Paint num, Paint label, Paint fill, Paint stroke, RectF r,
-                         String hudLabel, String hudValue, String hudUnit, int hudLit, int hudCount, int a) {
-        int save = c.saveLayerAlpha(0, 0, W, H, a);
-        fill.setColor(0x731A1D21);
-        c.drawRect(0, 0, W, H, fill);
+                         String hudLabel, String hudValue, String hudUnit, int hudLit, int hudCount, int a,
+                         android.graphics.Bitmap backdrop) {
+        android.graphics.Rect all = c.getClipBounds();     // the whole window, in design px
+        int save = c.saveLayerAlpha(all.left, all.top, all.right, all.bottom, a);
+        if (backdrop != null) {                            // as the climate popup: blurred snapshot, darkened
+            c.drawBitmap(backdrop, null, all, BLUR_PAINT);
+            fill.setColor(0x8C1A1D21);
+        } else {
+            fill.setColor(0x731A1D21);
+        }
+        c.drawRect(all, fill);
         float l = colStart(5) - 32, rt = colEnd(8) + 32, top = HUD_T + 32;
         fill.setColor(ASPHALT);
         r.set(l, HUD_T, rt, HUD_B);

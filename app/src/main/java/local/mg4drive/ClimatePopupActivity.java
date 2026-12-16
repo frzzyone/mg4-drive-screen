@@ -2,8 +2,6 @@ package local.mg4drive;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Bitmap;
-import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -56,7 +54,7 @@ public class ClimatePopupActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        view = new ClimatePopupView(this, blurredScreen());   // before our window is drawn
+        view = new ClimatePopupView(this, ScreenView.blurredScreen(this));   // before our window is drawn
         view.onAction = this::act;
         view.onTouched = () -> lastInput = SystemClock.uptimeMillis();   // any touch, even in the card's gaps
         setContentView(view);
@@ -189,39 +187,4 @@ public class ClimatePopupActivity extends Activity {
         });
     }
 
-    /**
-     * The screen under us, small and blurred, for the background. Android 9 can't blur another app live, so this
-     * is a snapshot (system uid: SurfaceControl.screenshot) taken as we open; null → plain dark background.
-     */
-    @SuppressWarnings("deprecation")
-    private Bitmap blurredScreen() {
-        try {
-            android.util.DisplayMetrics m = getResources().getDisplayMetrics();
-            int w = Math.max(1, m.widthPixels / 8), h = Math.max(1, m.heightPixels / 8);
-            Bitmap shot = (Bitmap) Class.forName("android.view.SurfaceControl")
-                    .getMethod("screenshot", Rect.class, int.class, int.class, int.class)
-                    .invoke(null, new Rect(), w, h, 0);
-            if (shot == null) return null;
-            Bitmap in = shot.copy(Bitmap.Config.ARGB_8888, false), out = in.copy(Bitmap.Config.ARGB_8888, true);
-            shot.recycle();
-            android.renderscript.RenderScript rs = android.renderscript.RenderScript.create(this);
-            try {
-                android.renderscript.Allocation ai = android.renderscript.Allocation.createFromBitmap(rs, in);
-                android.renderscript.Allocation ao = android.renderscript.Allocation.createFromBitmap(rs, out);
-                android.renderscript.ScriptIntrinsicBlur blur =
-                        android.renderscript.ScriptIntrinsicBlur.create(rs, android.renderscript.Element.U8_4(rs));
-                blur.setRadius(4f);            // on a 1/8 image: about 32 px on screen
-                blur.setInput(ai);
-                blur.forEach(ao);
-                ao.copyTo(out);
-            } finally {
-                rs.destroy();
-                in.recycle();
-            }
-            return out;
-        } catch (Throwable t) {
-            Logbook.w("popup: no screen snapshot, plain background", t);
-            return null;
-        }
-    }
 }
