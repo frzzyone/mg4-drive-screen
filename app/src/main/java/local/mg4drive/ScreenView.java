@@ -64,6 +64,7 @@ final class ScreenView extends View {
     private final GestureDetector gestures;
     Runnable onLogShown = () -> { }, onFogTap = () -> { };
     java.util.function.IntConsumer onProjectionTap = type -> { };
+    Runnable onChargingTap = () -> { };
     private final android.graphics.Bitmap rear;   // the reverse view's car photo, or null (not in the public repo)
 
     ScreenView(Context c) {
@@ -98,6 +99,9 @@ final class ScreenView extends View {
                     playSoundEffect(android.view.SoundEffectConstants.CLICK);
                     invalidate();
                     onProjectionTap.accept(s.projection);
+                } else if (onCharge(e)) {                  // % / range: the charging page
+                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                    onChargingTap.run();
                 } else if (onGears(e)) {
                     long now = android.os.SystemClock.uptimeMillis();
                     gearTaps = now - gearTapAt < TAP_GAP_MS ? gearTaps + 1 : 1;
@@ -680,6 +684,13 @@ final class ScreenView extends View {
         float[] p = design(e);                            // the icon with the usual slack
         return p[0] >= projectionRight() - PROJECTION_SIDE - 16 && p[0] <= projectionRight() + 12
                 && p[1] >= PROJECTION_BOTTOM - PROJECTION_SIDE - 16 && p[1] <= PROJECTION_BOTTOM + 16;
+    }
+
+    /** The touch is on the % / range readouts (columns 9-12, their digits y 200-320). */
+    private boolean onCharge(MotionEvent e) {
+        if (reversing()) return false;
+        float[] p = design(e);
+        return p[0] >= colStart(9) && p[0] <= colEnd(12) && p[1] >= 200 && p[1] <= 336;
     }
 
     /** The touch is on the gear column (P R N D, y 64-320), with the same slack. */

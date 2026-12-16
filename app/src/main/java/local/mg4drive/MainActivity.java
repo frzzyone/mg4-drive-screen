@@ -172,6 +172,7 @@ public class MainActivity extends Activity {
         };
         screen.onSlide = (kind, steps) -> bg.post(() -> slide(kind, steps));
         screen.onProjectionTap = Projection::open;
+        screen.onChargingTap = () -> startActivity(new android.content.Intent(this, ChargingActivity.class));
         screen.onFogTap = () -> bg.post(() -> {
             if (demo != null) return;                   // the demo's fog plate must never press the real light
             long now = android.os.SystemClock.uptimeMillis();

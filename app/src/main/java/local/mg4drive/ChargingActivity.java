@@ -1,0 +1,222 @@
+package local.mg4drive;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.view.MotionEvent;
+import android.view.View;
+
+import static local.mg4drive.ScreenView.ASPHALT;
+import static local.mg4drive.ScreenView.DIM;
+import static local.mg4drive.ScreenView.H;
+import static local.mg4drive.ScreenView.HAZE;
+import static local.mg4drive.ScreenView.KERB;
+import static local.mg4drive.ScreenView.TICK;
+import static local.mg4drive.ScreenView.W;
+import static local.mg4drive.ScreenView.WHITE;
+import static local.mg4drive.ScreenView.colEnd;
+import static local.mg4drive.ScreenView.colStart;
+
+/**
+ * P5, first page: charging (design/settings_charging_grid.png, design/vehicle-settings.md). The car's charging
+ * properties, read once a second. READ ONLY for now: every write is switched on one at a time, after the user
+ * has tried it in the car (user, 2026-12-16); until then the controls show the car's values and do nothing.
+ * Opened from the driving screen (a tap on % / range) or the app list ("Charging").
+ */
+public class ChargingActivity extends Activity {
+    static final int LIMIT = 0x2140f40c,         // 1..7 = 40..100 %
+            CURRENT = 0x2140f40b,                // 1 = 6 A, 2 = 8 A, 3 = 16 A, 4 = max
+            SCHEDULE = 0x2140f40d,               // 1 window, 2 off, 3 window then on to full
+            START_H = 0x2140f40e, START_M = 0x2140f40f, END_H = 0x2140f410, END_M = 0x2140f411,
+            CHARGE = 0x2140f412,                 // 1 charging asked, 2 stopped
+            LOCK = 0x2140f413;                   // 1 cable locked, 2 unlocked
+
+    /** One reading; null = unreadable. */
+    static final class Values {
+        Integer limit, current, schedule, startH, startM, endH, endM, charge, lock;
+    }
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private HandlerThread thread;
+    private Handler bg;
+    private final Vhal car = new Vhal();
+    private Page page;
+    private volatile boolean running;
+
+    private final Runnable poll = new Runnable() {
+        @Override public void run() {
+            if (!running) return;
+            Values v = new Values();
+            v.limit = read(LIMIT); v.current = read(CURRENT); v.schedule = read(SCHEDULE);
+            v.startH = read(START_H); v.startM = read(START_M); v.endH = read(END_H); v.endM = read(END_M);
+            v.charge = read(CHARGE); v.lock = read(LOCK);
+            ui.post(() -> page.show(v));
+            bg.postDelayed(this, 1000);
+        }
+    };
+
+    private Integer read(int id) { return car.connected() ? car.getInt(id, Vhal.AREA_GLOBAL, 0) : null; }
+
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        page = new Page(this);
+        setContentView(page);
+        thread = new HandlerThread("charging");
+        thread.start();
+        bg = new Handler(thread.getLooper());
+        car.connect(this, () -> { });
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        running = true;
+        bg.post(poll);
+    }
+
+    @Override protected void onStop() {
+        running = false;
+        bg.removeCallbacks(poll);
+        super.onStop();
+    }
+
+    @Override protected void onDestroy() {
+        thread.quitSafely();
+        car.disconnect();
+        super.onDestroy();
+    }
+
+    // ---- the page, in the driving screen's 1920 × 720 design px and type scale ----
+
+    static final float ROW1 = 104, ROW2 = 296, ROW3 = 488, PH = 112;   // plate tops; labels 48 above
+    static final float NAV_DIVIDER = colStart(3) - 10, CLOSE_T = 544;
+
+    private final class Page extends View {
+        private final Paint num = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG),
+                fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+        private Values v = new Values();
+
+        Page(Context c) {
+            super(c);
+            setBackgroundColor(ASPHALT);
+            num.setTypeface(getResources().getFont(R.font.barlow_sc_semibold));
+            num.setFontFeatureSettings("tnum");
+            num.setTextAlign(Paint.Align.CENTER);
+            label.setTypeface(getResources().getFont(R.font.barlow_medium));
+            label.setTextSize(40);
+        }
+
+        void show(Values values) {
+            v = values;
+            invalidate();
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float k = Math.min(getWidth() / W, getHeight() / H);
+            c.translate((getWidth() - W * k) / 2, (getHeight() - H * k) / 2);
+            c.scale(k, k);
+            drawNav(c);
+
+            rowLabel(c, 3, ROW1, "Charge limit");
+            control(c, 3, 2, ROW1, "−");
+            String pct = v.limit != null && v.limit >= 1 && v.limit <= 7 ? String.valueOf(30 + 10 * v.limit) : "–";
+            num.setTextSize(112);
+            num.setColor(WHITE);
+            float mid = (colStart(5) + colEnd(6)) / 2, base = ROW1 + PH / 2 + 40;
+            label.setColor(HAZE);
+            float pw = label.measureText("%"), nw = num.measureText(pct), x0 = mid - (nw + 12 + pw) / 2;
+            c.drawText(pct, x0 + nw / 2, base, num);     // number + "%" centred together, as the mockup
+            c.drawText("%", x0 + nw + 12, base, label);
+            control(c, 7, 2, ROW1, "+");
+            control(c, 9, 2, ROW1, Integer.valueOf(1).equals(v.charge) ? "Stop charging" : "Start charging");
+            control(c, 11, 2, ROW1, Integer.valueOf(1).equals(v.lock) ? "Unlock cable" : "Lock cable");
+
+            rowLabel(c, 3, ROW2, "AC charging current");
+            String[] amps = {"6 A", "8 A", "16 A", "Max"};
+            for (int i = 0; i < 4; i++) option(c, 3 + 2 * i, ROW2, amps[i], Integer.valueOf(i + 1).equals(v.current));
+
+            rowLabel(c, 3, ROW3, "Scheduled charging");
+            option(c, 3, ROW3, "Off", Integer.valueOf(2).equals(v.schedule));
+            option(c, 5, ROW3, "Window", Integer.valueOf(1).equals(v.schedule));
+            option(c, 7, ROW3, "Then full", Integer.valueOf(3).equals(v.schedule));
+            rowLabel(c, 9, ROW3, "Start");
+            rowLabel(c, 11, ROW3, "End");
+            control(c, 9, 2, ROW3, time(v.startH, v.startM));
+            control(c, 11, 2, ROW3, time(v.endH, v.endM));
+        }
+
+        private String time(Integer h, Integer m) {
+            return h == null || m == null ? "–" : String.format(java.util.Locale.ROOT, "%02d:%02d", h, m);
+        }
+
+        /** Page selector (design B): one page so far, the current one white with a bar; Close at the bottom. */
+        private void drawNav(Canvas c) {
+            fill.setColor(TICK);
+            c.drawRect(NAV_DIVIDER, 64, NAV_DIVIDER + 2, 656, fill);
+            fill.setColor(WHITE);
+            r.set(colStart(1), 64 + 24, colStart(1) + 8, 64 + 88);
+            c.drawRoundRect(r, 4, 4, fill);
+            label.setColor(WHITE);
+            c.drawText("Charging", 64, 64 + 56 + 14, label);
+            label.setColor(HAZE);
+            c.drawText("× Close", 64, CLOSE_T + 56 + 14, label);
+        }
+
+        private void rowLabel(Canvas c, int col, float plateTop, String text) {
+            label.setColor(HAZE);
+            c.drawText(text, colStart(col), plateTop - 16, label);
+        }
+
+        /** A selectable value: white when it is the car's. */
+        private void option(Canvas c, int col, float top, String text, boolean on) {
+            plate(c, col, 2, top, on ? WHITE : KERB);
+            plateText(c, col, 2, top, text, on ? ASPHALT : DIM);
+        }
+
+        /** A button or a value to change; dim text while its write isn't switched on. */
+        private void control(Canvas c, int col, int span, float top, String text) {
+            plate(c, col, span, top, KERB);
+            plateText(c, col, span, top, text, DIM);
+        }
+
+        private void plate(Canvas c, int col, int span, float top, int color) {
+            fill.setColor(color);
+            r.set(colStart(col), top, colEnd(col + span - 1), top + PH);
+            c.drawRoundRect(r, 12, 12, fill);
+        }
+
+        private void plateText(Canvas c, int col, int span, float top, String text, int color) {
+            float cx = (colStart(col) + colEnd(col + span - 1)) / 2, cy = top + PH / 2;
+            if (text.equals("−") || text.equals("+")) {     // drawn, 24 px, as the mockup's strokes
+                fill.setColor(color);
+                r.set(cx - 12, cy - 2, cx + 12, cy + 2);
+                c.drawRoundRect(r, 2, 2, fill);
+                if (text.equals("+")) {
+                    r.set(cx - 2, cy - 12, cx + 2, cy + 12);
+                    c.drawRoundRect(r, 2, 2, fill);
+                }
+                return;
+            }
+            num.setTextSize(32);
+            num.setColor(color);
+            c.drawText(text, (colStart(col) + colEnd(col + span - 1)) / 2, top + PH / 2 + 11, num);
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() != MotionEvent.ACTION_UP) return true;
+            float k = Math.min(getWidth() / W, getHeight() / H);
+            float x = (e.getX() - (getWidth() - W * k) / 2) / k, y = (e.getY() - (getHeight() - H * k) / 2) / k;
+            if (x < NAV_DIVIDER && y >= CLOSE_T) {
+                playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                finish();
+            }
+            return true;                                  // read only: nothing else acts yet
+        }
+    }
+}

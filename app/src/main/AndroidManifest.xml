@@ -85,6 +85,20 @@
                 <data android:scheme="mg4drive" android:host="climate" />
             </intent-filter>
         </activity>
+        <!-- P5's charging page (read only for now): from a tap on % / range, or the app list -->
+        <activity android:name=".ChargingActivity"
+            android:label="Charging"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|locale|layoutDirection|fontScale">
+            <meta-data android:name="distractionOptimized" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <service android:name=".JoystickFilter"
             android:label="MG4 Drive Screen joystick"
             android:exported="true"
