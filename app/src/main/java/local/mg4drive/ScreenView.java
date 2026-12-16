@@ -642,16 +642,38 @@ final class ScreenView extends View {
         return p[0] >= colStart(6) - 8 && p[0] <= colEnd(6) + 8 && p[1] >= FOG_TOP - 16 && p[1] <= FOG_BOTTOM + 16;
     }
 
-    // ---- CarPlay / Android Auto: a button in the drive row, columns 5-6, y 456-520, while a phone for it is
-    // plugged in (design/projection_aa_grid.png); a tap opens it, nothing opens by itself ----
-    static final float PROJECTION_TOP = 456, PROJECTION_BOTTOM = 520;
+    // ---- CarPlay / Android Auto: the car's own app icon in the drive row, column 5, y 448-520 (bottom on the
+    // words' baseline), while a phone for it is plugged in; a tap opens it. The icon is read from the car's app
+    // (none of Apple's or Google's artwork in this repo); without it, the name on a plate, columns 5-6 ----
+    static final float PROJECTION_TOP = 448, PROJECTION_BOTTOM = 520;
     private long projectionPressedAt = -10_000;
+    private final android.graphics.drawable.Drawable[] projectionIcons = new android.graphics.drawable.Drawable[3];
+
+    private android.graphics.drawable.Drawable projectionIcon(int type) {
+        if (projectionIcons[type] == null) {
+            try {
+                projectionIcons[type] = getContext().getPackageManager().getApplicationIcon(
+                        type == Projection.CARPLAY ? "com.allgo.carplay.service" : "com.allgo.app.androidauto");
+            } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                return null;
+            }
+        }
+        return projectionIcons[type];
+    }
 
     private void drawProjection(Canvas c) {
         if (s.projection == Projection.NONE) return;
         boolean pressed = android.os.SystemClock.uptimeMillis() - projectionPressedAt < ClimatePopupView.FLASH_MS;
         if (pressed) postInvalidateOnAnimation();
-        plate(c, colStart(5), PROJECTION_TOP, colEnd(6), PROJECTION_BOTTOM, pressed ? 0xFF4A525C : KERB);
+        android.graphics.drawable.Drawable icon = projectionIcon(s.projection);
+        if (icon != null) {
+            float side = PROJECTION_BOTTOM - PROJECTION_TOP;
+            icon.setBounds((int) colStart(5), (int) PROJECTION_TOP, (int) (colStart(5) + side), (int) PROJECTION_BOTTOM);
+            icon.setAlpha(pressed ? 140 : 255);           // pressed: dims, as a plate brightens
+            icon.draw(c);
+            return;
+        }
+        plate(c, colStart(5), 456, colEnd(6), PROJECTION_BOTTOM, pressed ? 0xFF4A525C : KERB);
         String name = s.projection == Projection.CARPLAY ? "Apple CarPlay" : "Android Auto";
         num.setTextSize(32);                              // plate text, as AUTO / ECO
         num.setColor(WHITE);
@@ -662,8 +684,9 @@ final class ScreenView extends View {
 
     private boolean onProjectionPlate(MotionEvent e) {
         if (s.projection == Projection.NONE || reversing()) return false;
-        float[] p = design(e);
-        return p[0] >= colStart(5) - 8 && p[0] <= colEnd(6) + 8 && p[1] >= PROJECTION_TOP - 16 && p[1] <= PROJECTION_BOTTOM + 16;
+        float[] p = design(e);                            // the icon, or the plate, with the usual slack
+        float right = projectionIcon(s.projection) != null ? colStart(5) + PROJECTION_BOTTOM - PROJECTION_TOP : colEnd(6);
+        return p[0] >= colStart(5) - 16 && p[0] <= right + 16 && p[1] >= PROJECTION_TOP - 16 && p[1] <= PROJECTION_BOTTOM + 16;
     }
 
     /** The touch is on the gear column (P R N D, y 64-320), with the same slack. */
