@@ -11,7 +11,8 @@ import android.view.accessibility.AccessibilityEvent;
  * Sees steering-wheel keys BEFORE SAIC's own handling (an accessibility key filter is the only place that can):
  * while the climate popup is open it hands the right joystick (297-301) to the popup and swallows it, so the media
  * doesn't change at the same time. Every other key, and the joystick with the popup closed, passes untouched.
- * As MG4Control's KeyCaptureService does for its own popups.
+ * Also takes the phone key during a call (CallScreen) and the right ★ (climate popup). As MG4Control's
+ * KeyCaptureService does for its own popups.
  */
 public class JoystickFilter extends AccessibilityService {
     static final String COMPONENT = "local.mg4drive/local.mg4drive.JoystickFilter";
@@ -44,6 +45,7 @@ public class JoystickFilter extends AccessibilityService {
         try {
             int code = e.getKeyCode();
             if (code == KeyEvent.KEYCODE_CALL || code == 291) return CallScreen.wheel(e);   // phone key, during a call
+            if (code == STAR_RIGHT || code == STAR_RIGHT_ALT) return star(e);
             if (code < 297 || code > 301) return false;
             int bit = 1 << (code - 297);
             if (e.getAction() == KeyEvent.ACTION_UP) {
@@ -61,6 +63,22 @@ public class JoystickFilter extends AccessibilityService {
         } catch (RuntimeException ex) {
             return false;                                 // never swallow a key by accident
         }
+    }
+
+    /** Right ★ (286, or 18 on some firmware, as MG4Control reads it). */
+    private static final int STAR_RIGHT = 286, STAR_RIGHT_ALT = 18;
+
+    /**
+     * Right ★: ours, whole (down, repeats, up), so SAIC's ★ function and MG4Control never see it. The first down
+     * opens the climate popup, or closes it if open (singleInstance: onNewIntent). Not in R: the reverse view is up.
+     */
+    private boolean star(KeyEvent e) {
+        if (e.getAction() != KeyEvent.ACTION_DOWN || e.getRepeatCount() > 0) return true;
+        if (ReverseWatch.shown) return true;
+        Logbook.i("★ right (" + e.getKeyCode() + "): climate popup");
+        startActivity(new android.content.Intent(this, ClimatePopupActivity.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        return true;
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) { }

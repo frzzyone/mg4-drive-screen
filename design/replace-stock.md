@@ -34,7 +34,7 @@ Packages from the car (`pm list packages -f`, 2026-12-15).
 | Call screen, call card, incoming / missed-call popups | `com.saicmotor.btphone` (InCallService) | take the call-screen slot, our call card | P1 |
 | Volume bar | SystemUI | steering-wheel keys: ours on our screen; under-screen keys: overlay (design/volume-bar.md) | P2 |
 | Status bar, side bar (navigation bar) | SystemUI | hidden for every app (immersive policy), our own bar where needed | P2 |
-| Climate popup (★ key) | SystemUI / `com.saicmotor.hvac` | ours exists (via MG4Control); own ★ receiver | P2 |
+| Climate popup (★ key) | SystemUI / `com.saicmotor.hvac` | **done** (5.8): JoystickFilter takes the right ★ and opens ours; car untested | P2 |
 | Brightness bar, quick settings panel | SystemUI | ours in the panel; QS pull-down disabled | P2 |
 | Media player (BT, USB), radio | `com.saicmotor.media`, `com.saicmotor.radio` | our media screen as a client of their media services (kept as backend) | P3 |
 | Phone app: contacts, recents, dialer | `com.saicmotor.btphone` | ours, from the phone book SAIC downloads (PBAP) | P4 |
@@ -88,7 +88,7 @@ P1 findings (firmware dumps, 2026-12-15):
 - **Mute:** `AudioManager.setMicrophoneMute`, as btphone does. **eCall:** btphone drops a BT call when eCall starts
   (state 12); this car has no T-box, so eCall over the SIM isn't expected; to check before P1 ships.
 
-**P2 — SystemUI surfaces.** Volume bar built in 5.7 (design/volume-bar.md). Volume bar, status / side bar for all apps, ★ key and climate, brightness, QS panel.
+**P2 — SystemUI surfaces.** Volume bar built in 5.7 (design/volume-bar.md); right ★ → our climate popup in 5.8. Volume bar, status / side bar for all apps, ★ key and climate, brightness, QS panel.
 
 **P3 — media.** Our media screen: sources, track, controls, browse, radio tuning, against SAIC's media browser
 services (`connectToMbs` in SAIC's launcher lists them: USB 1/2, Bluetooth, radio, video, CarPlay / AA).

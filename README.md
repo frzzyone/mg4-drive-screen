@@ -49,15 +49,14 @@ A popup card over whatever is on screen, for the steering wheel's **right ★ ke
 Touch it, or use the **right joystick** while it's open. It closes on ★ again, a tap outside the card, or after 8 s
 without input.
 
-**Set-up** (with [MG4Control](https://github.com/SliDeeN/MG4Control) catching the key):
-
-1. In the car's settings, set the right ★ to something other than climate, so SAIC's own climate popup stays away.
-2. In MG4Control: *Shortcuts* › new custom shortcut of type **Link**, address `mg4drive://climate`.
-3. *Shortcuts* › *Hardware buttons* › right ★ → that shortcut. ("Open app" won't do: it only opens an app's main screen.)
+**Set-up:** none since 5.8. The app's key filter (below) takes the right ★ itself, before SAIC or any other app sees
+it, so SAIC's own ★ function (climate popup, drive mode, ...) no longer runs. If you had mapped the right ★ in
+MG4Control to `mg4drive://climate`, remove that mapping, or each press opens and closes the popup at once.
 
 While the popup is open, the joystick would also skip tracks and change the volume. To stop that, MG4 Drive Screen
 switches on its own accessibility service, **MG4 Drive Screen joystick**, a key filter that takes the right joystick
-(keys 297–301) **only while the popup is open** and lets every other key through. It is added next to any other
+(keys 297–301) **only while the popup is open**, the right ★ (286, or 18 on some firmware) always, and the phone key
+during a call; every other key goes through. It is added next to any other
 accessibility services already enabled (MG4Control's, for example), which keep working.
 
 ## Gestures
