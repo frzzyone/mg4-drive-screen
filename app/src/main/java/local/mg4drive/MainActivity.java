@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
         Integer phoneSignal, phoneBattery;     // 0..5
         Boolean phoneAudio;                    // phone audio over Bluetooth is the current media source
         boolean inCall;                        // a call through the car (CallScreen): the call icon
+        int projection;                        // Projection.CARPLAY / ANDROID_AUTO plugged in: its button
         Boolean fog;                           // rear fog light on
         boolean fogShown;                      // the fog plate: lights on, or fog already on
         float barFraction;
@@ -69,6 +70,7 @@ public class MainActivity extends Activity {
     private long lastFogPress;                // background thread: one press per second at most
     private CarAdapter.Climate climate = new CarAdapter.Climate();
     private Phone.Status phoneStatus;
+    private int projection;                   // poll thread
     private final Phone phone = new Phone();
     private Integer[] customRaw;
 
@@ -125,6 +127,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideCarBars();
         JoystickFilter.ensureEnabled(this);   // the climate popup's joystick, without the media reacting
+        Projection.bind(getApplicationContext());
         Logbook.i("firmware " + systemProperty("ro.build.mt2712.version")
                 + " / " + systemProperty("ro.build.version.incremental"));
 
@@ -169,6 +172,7 @@ public class MainActivity extends Activity {
             serviceWanted = true;
         };
         screen.onSlide = (kind, steps) -> bg.post(() -> slide(kind, steps));
+        screen.onProjectionTap = type -> bg.post(() -> Projection.open(type));
         screen.onFogTap = () -> bg.post(() -> {
             if (demo != null) return;                   // the demo's fog plate must never press the real light
             long now = android.os.SystemClock.uptimeMillis();
@@ -398,6 +402,7 @@ public class MainActivity extends Activity {
                 Logbook.w("phone read failed", e);
             }
             customRaw = "Custom".equals(s.drive) ? adapter.custom() : null;
+            projection = Projection.active();
         }
         boolean anyCustom = customRaw != null && (customRaw[0] != null || customRaw[1] != null || customRaw[2] != null);
         if (anyCustom && "Custom".equals(s.drive)) {   // nothing readable: no meters at all
@@ -418,6 +423,7 @@ public class MainActivity extends Activity {
         s.set = Values.setTemp(walking != null ? walking : cl.set, cl.on);
         s.fan = Values.fan(cl.fan, cl.auto, cl.on);
         s.inCall = CallScreen.inCall;
+        s.projection = projection;
         Phone.Status ph = phoneStatus;
         if (ph != null) {
             s.phone = ph.connected;

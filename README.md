@@ -23,6 +23,8 @@ Three APKs: `mg4drive.apk` (the app), `mg4rescue.apk` (MG4 Rescue) and `mg4overl
 - **Climate**: AUTO, A/C, ECO, recirculation, demisters, outside / set temperature, fan (A = automatic).
 - **Phone** over Bluetooth: signal, battery and name; the name is white while the phone's audio is the
   media source. During a call (with ours as the Home app) a green handset replaces the signal bars.
+- **CarPlay / Android Auto**: while a phone for it is plugged in, a button in the drive row opens it. Nothing opens
+  by itself.
 - **Volume card** whenever a volume key changes the volume (steering wheel or the keys under the screen), over any app.
 - **Rear fog light** button, shown while the lights are on.
 - **Reverse view** in R, over whatever app is in front: the closest obstacle behind in cm, large, and the four rear
@@ -184,7 +186,7 @@ Optional, from the service panel's **Home** row. SAIC's launcher wins Home by pr
 *activity* is switched off; its service, which runs the media sources, steering-wheel keys and SAIC's parking view,
 keeps running. Our app binds it and registers in the home screen's place, so it carries out what the service asks of a
 home screen: open an app, open Settings, show a notice, send "system ready" at boot (again when SAIC's service
-restarts: it crashes once at every boot without its home screen, and Android brings it back). Not yet: CarPlay / Android Auto launches and SAIC's screen-off clock (details in
+restarts: it crashes once at every boot without its home screen, and Android brings it back). CarPlay / Android Auto: our button (5.8), not SAIC's automatic opening. Not yet: SAIC's screen-off clock (details in
 [design/launcher-replacement.md](design/launcher-replacement.md)).
 
 A small black start screen (direct-boot aware) stands in before Android unlocks, so SAIC's service starts as early

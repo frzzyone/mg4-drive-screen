@@ -41,7 +41,7 @@ Packages from the car (`pm list packages -f`, 2026-12-15).
 | Vehicle settings (drive mode, regen, lights, locks, ...) | `com.saicmotor.vehiclesetting` | ours; **each write needs the user's OK** | P5 |
 | Charging (limit, schedule) | `com.saicmotor.saicev` | ours; writes as above | P5 |
 | System settings (Bluetooth, Wi-Fi, display, sound, EQ) | `com.saicmotor.settings` | ours for the common ones; SAIC's stays reachable | P5 |
-| Screen off / clock, CarPlay / Android Auto launch, notices | launcher | ours | P6 |
+| Screen off / clock, CarPlay / Android Auto launch, notices | launcher | CarPlay / AA: **button** in 5.8 (never opens by itself, user 2026-12-16); clock, notices: ours | P6 |
 | **Keep stock** | eCall (`com.saicmotor.ecall`), updates (`saicupdate`, `upgrade`, `usbupdate`), diagnostics / EOL, CarPlay / AA projection itself, BindingVehicle | not replaced: safety, or no gain | — |
 | Boot animation | /system | can't (no /system writes) | — |
 

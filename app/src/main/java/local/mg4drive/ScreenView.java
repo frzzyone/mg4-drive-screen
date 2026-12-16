@@ -63,6 +63,7 @@ final class ScreenView extends View {
     private long gearTapAt;
     private final GestureDetector gestures;
     Runnable onLogShown = () -> { }, onFogTap = () -> { };
+    java.util.function.IntConsumer onProjectionTap = type -> { };
     private final android.graphics.Bitmap rear;   // the reverse view's car photo, or null (not in the public repo)
 
     ScreenView(Context c) {
@@ -92,6 +93,11 @@ final class ScreenView extends View {
                     playSoundEffect(android.view.SoundEffectConstants.CLICK);
                     invalidate();
                     onFogTap.run();
+                } else if (onProjectionPlate(e)) {
+                    projectionPressedAt = android.os.SystemClock.uptimeMillis();
+                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                    invalidate();
+                    onProjectionTap.accept(s.projection);
                 } else if (onGears(e)) {
                     long now = android.os.SystemClock.uptimeMillis();
                     gearTaps = now - gearTapAt < TAP_GAP_MS ? gearTaps + 1 : 1;
@@ -584,6 +590,32 @@ final class ScreenView extends View {
         return p[0] >= colStart(6) - 8 && p[0] <= colEnd(6) + 8 && p[1] >= FOG_TOP - 16 && p[1] <= FOG_BOTTOM + 16;
     }
 
+    // ---- CarPlay / Android Auto: a button in the drive row, columns 5-6, y 456-520, while a phone for it is
+    // plugged in (design/projection_aa_grid.png); a tap opens it, nothing opens by itself ----
+    static final float PROJECTION_TOP = 456, PROJECTION_BOTTOM = 520;
+    private long projectionPressedAt = -10_000;
+
+    private void drawProjection(Canvas c) {
+        if (s.projection == Projection.NONE) return;
+        boolean pressed = android.os.SystemClock.uptimeMillis() - projectionPressedAt < ClimatePopupView.FLASH_MS;
+        if (pressed) postInvalidateOnAnimation();
+        plate(c, colStart(5), PROJECTION_TOP, colEnd(6), PROJECTION_BOTTOM, pressed ? 0xFF4A525C : KERB);
+        String name = s.projection == Projection.CARPLAY ? "CarPlay" : "Android Auto";
+        float size = label.getTextSize();
+        int color = label.getColor();
+        label.setTextSize(32);
+        label.setColor(WHITE);
+        c.drawText(name, (colStart(5) + colEnd(6) - label.measureText(name)) / 2, PROJECTION_BOTTOM - 21, label);
+        label.setTextSize(size);
+        label.setColor(color);
+    }
+
+    private boolean onProjectionPlate(MotionEvent e) {
+        if (s.projection == Projection.NONE || reversing()) return false;
+        float[] p = design(e);
+        return p[0] >= colStart(5) - 8 && p[0] <= colEnd(6) + 8 && p[1] >= PROJECTION_TOP - 16 && p[1] <= PROJECTION_BOTTOM + 16;
+    }
+
     /** The touch is on the gear column (P R N D, y 64-320), with the same slack. */
     private boolean onGears(MotionEvent e) {
         float[] p = design(e);
@@ -729,6 +761,7 @@ final class ScreenView extends View {
         num.setTextSize(80);
         word(c, s.regen, colStart(1), 520);
         word(c, s.drive, colStart(3), 520);
+        drawProjection(c);
         if (!"Custom".equals(s.drive) || s.customBars == null) return;
         String[] labels = {"pwr", "str", "brk"};
         float[] ends = {colEnd(8), colEnd(10), colEnd(12)};
