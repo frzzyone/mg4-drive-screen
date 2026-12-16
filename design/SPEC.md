@@ -42,7 +42,7 @@ Baseline of all readouts: y 320 (bottom of the D plate).
 ## Drive row (baseline y 520)
 - Columns 1–2: regen as a word, 80 px: Low · Medium · High · Adaptive · 1PD.
 - Columns 3–4: drive mode as a word: Eco · Normal · Sport · Snow · Custom.
-- Columns 5–6, y 456–520: **CarPlay / Android Auto** button (kerb plate, 32 px white name) while the projection
+- Columns 5–6, y 456–520: **Apple CarPlay / Android Auto** button (kerb plate, 32 px white name) while the projection
   service (com.allgo.rui RemoteUIService, polled 1/s) reports an active phone of that kind; a tap opens it
   (`launchApp(0, type)`, as SAIC's home). Never opened by itself (user, 2026-12-16). design/projection_aa_grid.png.
 - Custom only: `pwr` `str` `brk` as 3-bar meters in columns 7–8, 9–10, 11–12

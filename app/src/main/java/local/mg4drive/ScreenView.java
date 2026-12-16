@@ -600,7 +600,7 @@ final class ScreenView extends View {
         boolean pressed = android.os.SystemClock.uptimeMillis() - projectionPressedAt < ClimatePopupView.FLASH_MS;
         if (pressed) postInvalidateOnAnimation();
         plate(c, colStart(5), PROJECTION_TOP, colEnd(6), PROJECTION_BOTTOM, pressed ? 0xFF4A525C : KERB);
-        String name = s.projection == Projection.CARPLAY ? "CarPlay" : "Android Auto";
+        String name = s.projection == Projection.CARPLAY ? "Apple CarPlay" : "Android Auto";
         float size = label.getTextSize();
         int color = label.getColor();
         label.setTextSize(32);
