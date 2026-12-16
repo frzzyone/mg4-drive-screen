@@ -206,6 +206,7 @@ public class MainActivity extends Activity {
         phone.connect(this);
         if (getIntent().getBooleanExtra("measure", false)) bg.postDelayed(this::measureRates, 3000);
         if (getIntent().getBooleanExtra("probe", false)) bg.postDelayed(this::probeLights, 3000);
+        if (getIntent().getBooleanExtra("probe5", false)) bg.postDelayed(this::probeSettings, 3000);
     }
 
     // Poll only while the screen is visible.
@@ -279,6 +280,27 @@ public class MainActivity extends Activity {
      * 0x..0exx) at 2 Hz for 60 s and logs each change. Read only; pauses the normal poll (same thread).
      * adb shell am start -S -n local.mg4drive/.MainActivity --ez probe true
      */
+    @Override protected void onNewIntent(android.content.Intent i) {        // singleTask: adb's probe reaches the running screen too
+        super.onNewIntent(i);
+        if (i.getBooleanExtra("probe5", false)) bg.post(this::probeSettings);
+    }
+
+    /** Read only (adb: --ez probe5 true): the P5 settings' properties, once (design/vehicle-settings.md). */
+    private void probeSettings() {
+        int[] ids = {0x2140a17c, 0x2140a18c, 0x2140a18d, 0x2140a18e, 0x2140a191, 0x2140a193, 0x2140a195,   // drive
+                0x2140f40b, 0x2140f40c, 0x2140f40d, 0x2140f40e, 0x2140f40f, 0x2140f410, 0x2140f411,          // charging
+                0x2140f412, 0x2140f413, 0x2140f42f, 0x2140f430, 0x21704244, 0x21704261,                      // + V2L, config
+                0x2140a1a0, 0x2140a104, 0x2140a108, 0x2140a10b, 0x2140a16c, 0x2140a102, 0x2140a17f};         // assist
+        java.util.Set<Integer> known = new java.util.HashSet<>();
+        for (int id : car.propertyIds()) known.add(id);
+        StringBuilder out = new StringBuilder();
+        for (int id : ids) {
+            out.append(' ').append(Integer.toHexString(id)).append('=')
+                    .append(known.contains(id) ? String.valueOf(car.readAny(id)) : "absent");
+        }
+        Logbook.i("probe5:" + out);
+    }
+
     private void probeLights() {
         java.util.List<Integer> ids = new java.util.ArrayList<>();
         for (int id : car.propertyIds()) {
