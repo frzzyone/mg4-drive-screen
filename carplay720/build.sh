@@ -3,8 +3,11 @@
 # Installs nothing: install with the Downloads list (tap carplay720.apk) or `adb install -r`, after the user's OK.
 #   sh carplay720/build.sh 192.168.1.73:5556     pull from the car, patch, sign, push
 #   sh carplay720/build.sh path/to/Allgo.apk     patch a local copy only
+#   add 60 as a second argument for 1920x720 @ 60 fps (build/carplay720-60.apk; default 30, build/carplay720.apk)
 # Undo on the car: adb shell pm uninstall com.allgo.carplay.service   (SAIC's original comes back)
 set -eu
+FPS="${2:-30}"
+OUT=build/carplay720$([ "$FPS" = 60 ] && echo -60).apk
 cd "$(dirname "$0")/.."
 SDK="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
 BT="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)"
@@ -22,14 +25,14 @@ else
 fi
 "$BT/aapt2" dump badging "$SRC" | head -1
 
-python3 carplay720/patch.py "$SRC" build/cp720-unsigned.apk
+python3 carplay720/patch.py "$SRC" build/cp720-unsigned.apk "$FPS"
 "$BT/zipalign" -f -p 4 build/cp720-unsigned.apk build/cp720-aligned.apk
-"$BT/apksigner" sign --key keys/platform.pk8 --cert keys/platform.x509.pem --out build/carplay720.apk build/cp720-aligned.apk
-"$BT/apksigner" verify --print-certs build/carplay720.apk | grep -q "$EXPECTED" || { echo "cert mismatch" >&2; exit 1; }
-echo "built: build/carplay720.apk"
+"$BT/apksigner" sign --key keys/platform.pk8 --cert keys/platform.x509.pem --out "$OUT" build/cp720-aligned.apk
+"$BT/apksigner" verify --print-certs "$OUT" | grep -q "$EXPECTED" || { echo "cert mismatch" >&2; exit 1; }
+echo "built: $OUT"
 
 if [ -n "$DEV" ]; then
-  adb -s "$DEV" push build/carplay720.apk /sdcard/Download/carplay720.apk
-  echo "local $(md5 -q build/carplay720.apk)"
-  echo "car   $(adb -s "$DEV" shell md5sum /sdcard/Download/carplay720.apk | cut -d' ' -f1)"
+  adb -s "$DEV" push "$OUT" "/sdcard/Download/$(basename "$OUT")"
+  echo "local $(md5 -q "$OUT")"
+  echo "car   $(adb -s "$DEV" shell md5sum "/sdcard/Download/$(basename "$OUT")" | cut -d' ' -f1)"
 fi

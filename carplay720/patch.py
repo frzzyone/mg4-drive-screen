@@ -1,17 +1,20 @@
 """Patches the car's CarPlay app (com.allgo.carplay.service, AllgoCarplay_EH32.apk) to use the whole 1920 x 720
 panel instead of 1920 x 640 placed 80 px down. Run on the APK pulled from the car; writes nothing to the car.
 
-    python3 carplay720/patch.py AllgoCarplay_EH32.apk build/carplay720-unsigned.apk
+    python3 carplay720/patch.py AllgoCarplay_EH32.apk build/carplay720-unsigned.apk [60]
 
 Changes (found by disassembly, not fixed offsets, so a firmware with the same code still patches):
   CarPlayService.createSession  const/16 640 -> 720   twice: touch Y range (sLogicalYMax) and setScreenInfo height
   CarPlayService.<init>         const/16 80  -> 90    SCREEN_HEIGHT_PHYSICAL (mm), keeps 244 mm x 90 mm ~ 1920:720
   res/layout/carplay_screen_layout.xml  SurfaceView height 640px -> 720px, marginTop 80px -> 0px
-fps stays 30. Undo on the car: `pm uninstall com.allgo.carplay.service` drops the update, SAIC's original returns.
+fps stays 30 unless the third argument is 60: CarPlayService.createSession setScreenInfo fps const/16 30 -> 60
+(its log line "FRAMES_PER_SEC 30" is only text and stays). Undo on the car: `pm uninstall com.allgo.carplay.service` drops the update, SAIC's original returns.
 """
 import hashlib, os, re, subprocess, sys, zipfile, zlib
 
 SRC, OUT = sys.argv[1], sys.argv[2]
+FPS = int(sys.argv[3]) if len(sys.argv) > 3 else 30
+assert FPS in (30, 60), "fps: 30 or 60"
 SDK = os.environ.get("ANDROID_HOME", "/opt/homebrew/share/android-commandlinetools")
 BT = os.path.join(SDK, "build-tools", sorted(os.listdir(os.path.join(SDK, "build-tools")))[-1])
 LAYOUT = "res/layout/carplay_screen_layout.xml"
@@ -20,7 +23,7 @@ LAYOUT = "res/layout/carplay_screen_layout.xml"
 DEX_PATCHES = [
     ("com.allgo.carplay.service.CarPlayService.createSession:()I", 640, 720, 2),
     ("com.allgo.carplay.service.CarPlayService.<init>:()V", 80, 90, 1),
-]
+] + ([("com.allgo.carplay.service.CarPlayService.createSession:()I", 30, 60, 1)] if FPS == 60 else [])
 
 
 def dex_fix(d):
@@ -75,5 +78,5 @@ with zipfile.ZipFile(SRC) as zin, zipfile.ZipFile(OUT, "w") as zout:
         elif info.filename.startswith("META-INF/"):
             continue                                    # old signature; re-signed with the platform key
         zout.writestr(info, data, compress_type=info.compress_type)
-assert done == 5, f"expected 5 changes, made {done}"
+assert done == (6 if FPS == 60 else 5), f"made {done} changes"
 print(f"wrote {OUT} (unsigned; zipalign + apksigner with keys/platform.*)")
