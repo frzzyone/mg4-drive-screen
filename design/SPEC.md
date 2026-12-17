@@ -84,8 +84,9 @@ key-filter services such as MG4Control still see it), the link
   open so SAIC's media doesn't react too; all other keys, and the joystick with the popup closed, pass through.
 - Opens with a 150 ms fade + 0.96→1 zoom, closes with its own 120 ms fade + slight shrink (the system skips close animations for a translucent popup).
 - Writes (caradapter ICarHvacService): presses 5 / 7 / 9 / 13 / 15 / 27 / 29, set temp 21 (float), fan 19 (int).
-- Press feedback on every touchable object (popup plates, small row, joystick presses, the driving screen's fog plate):
+- Press feedback on every touchable object, every screen (`ScreenView.FLASH_MS` / `pressed()`, 5.14):
   the plate flashes for 180 ms (unlit → #4A525C, lit white → #C9CCC4) with the system click (only if touch sounds are on).
+  A tap counts only if it ends on what it started on.
 
 ## Slides on the driving screen (2026-12-11, v3.8)
 - Two fingers ◀▶: set temperature ±1° per 80 design px; two fingers ▲▼: fan ±1 per 40 px (the screen is short:
@@ -139,7 +140,7 @@ newer lines are below; it reopens on the newest), a status panel on cols 8–12 
 label haze 26 px on col 8, value 32 px from col 9; amber = something to act on: the `adb connect` line, a fog switch
 pending the next restart), and under it 64 px plates on the climate row's line (y 600–664): Wi-Fi (Wi-Fi settings,
 col 8), Files (the Files app on Downloads, col 9) and Restart MHU (cols 11–12, col 10 left empty; first tap: amber
-"Confirm" for 3 s). The car's Home button leaves the app. Nothing under the panel takes taps. Status rows that act flash a lighter plate (0xFF3A4048, 200 ms) when tapped: Wi-Fi (reconnect), ADB (on / off), Fog button
+"Confirm" for 3 s). The car's Home button leaves the app. Nothing under the panel takes taps. Status rows and buttons that act flash like every other plate (180 ms, #4A525C; 5.14) when tapped: Wi-Fi (reconnect), ADB (on / off), Fog button
 ("tap to show / hide SAIC's"; amber: "SAIC's … after restart" pending, "can't hide: system UI changed"); Phone makes the phone the media source; Power resets the power bar (amber "Confirm: reset to 160 / 80 kW",
 confirmed as Restart).
 
