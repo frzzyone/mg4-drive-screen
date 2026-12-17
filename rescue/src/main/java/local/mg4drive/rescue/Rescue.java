@@ -26,7 +26,7 @@ import java.io.File;
  *   home back too;
  * - ADB, which otherwise lives in the driving screen: a rescue stick starts this app's own relay on 5556;
  * - everything (design/replace-stock.md, "the way back"): a USB stick with mg4drive_stock.txt undoes every change the
- *   driving screen made to the car and uninstalls it and its overlay.
+ *   driving screen made to the car and uninstalls it and its overlays.
  */
 public final class Rescue {
     private Rescue() { }
@@ -409,7 +409,9 @@ public final class Rescue {
             android.provider.Settings.Secure.putString(cr, key, rest.toString());
         }
         setOverlay(false);
-        for (String p : new String[]{APP, OVERLAY, "local.mg4drive.overlay.nofog"}) uninstall(ctx, p);   // + its old name
+        for (String p : new String[]{APP, OVERLAY, "local.mg4drive.overlay.nofog", "local.mg4drive.cpoverlay"}) {
+            uninstall(ctx, p);                               // + MG4 Overlay's old name, + MG4 CarPlay 720
+        }
         Log.i(TAG, why + ": stock restored (setup screen, immersive policy, filter, overlay; uninstalling the driving screen)");
         Toast.makeText(ctx.getApplicationContext(), "MG4 Rescue: back to stock", Toast.LENGTH_LONG).show();
     }

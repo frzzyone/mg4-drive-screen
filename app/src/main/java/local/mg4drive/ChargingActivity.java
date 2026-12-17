@@ -25,8 +25,8 @@ import static local.mg4drive.ScreenView.colStart;
 
 /**
  * P5, first page: charging (design/settings_charging_grid.png, design/vehicle-settings.md). The car's charging
- * properties, read once a second. READ ONLY for now: every write is switched on one at a time, after the user
- * has tried it in the car (user, 2026-12-16); until then the controls show the car's values and do nothing.
+ * properties, read once a second. Writes are switched on one at a time, after the user has tried each in the car
+ * (user, 2026-12-16). On so far: the charge limit −/+ (2026-12-17). The other controls show the car's values only.
  * Opened from the driving screen (a tap on % / range) or the app list ("Charging").
  */
 public class ChargingActivity extends Activity {
@@ -60,6 +60,19 @@ public class ChargingActivity extends Activity {
             bg.postDelayed(this, 1000);
         }
     };
+
+    /** −/+ on the charge limit: one 10 % step from the value on screen, then a fresh read. */
+    private void stepLimit(int step) {
+        Integer cur = page.v.limit;
+        if (cur == null || cur < 1 || cur > 7) return;            // unknown: don't guess
+        int code = Math.max(1, Math.min(7, cur + step));
+        if (code == cur) return;
+        bg.post(() -> {                                     // on bg, so the poll chain can't double up
+            car.setChargeLimit(code);
+            bg.removeCallbacks(poll);
+            bg.postDelayed(poll, 300);
+        });
+    }
 
     private Integer read(int id) { return car.connected() ? car.getInt(id, Vhal.AREA_GLOBAL, 0) : null; }
 
@@ -124,7 +137,7 @@ public class ChargingActivity extends Activity {
             drawNav(c);
 
             rowLabel(c, 3, ROW1, "Charge limit");
-            control(c, 3, 2, ROW1, "−");
+            button(c, 3, 2, ROW1, "−");
             String pct = v.limit != null && v.limit >= 1 && v.limit <= 7 ? String.valueOf(30 + 10 * v.limit) : "–";
             num.setTextSize(112);
             num.setColor(WHITE);
@@ -133,7 +146,7 @@ public class ChargingActivity extends Activity {
             float pw = label.measureText("%"), nw = num.measureText(pct), x0 = mid - (nw + 12 + pw) / 2;
             c.drawText(pct, x0 + nw / 2, base, num);     // number + "%" centred together, as the mockup
             c.drawText("%", x0 + nw + 12, base, label);
-            control(c, 7, 2, ROW1, "+");
+            button(c, 7, 2, ROW1, "+");
             control(c, 9, 2, ROW1, Integer.valueOf(1).equals(v.charge) ? "Stop charging" : "Start charging");
             control(c, 11, 2, ROW1, Integer.valueOf(1).equals(v.lock) ? "Unlock cable" : "Lock cable");
 
@@ -179,6 +192,12 @@ public class ChargingActivity extends Activity {
             plateText(c, col, 2, top, text, on ? ASPHALT : DIM);
         }
 
+        /** A button whose write is switched on: white. */
+        private void button(Canvas c, int col, int span, float top, String text) {
+            plate(c, col, span, top, KERB);
+            plateText(c, col, span, top, text, WHITE);
+        }
+
         /** A button or a value to change; dim text while its write isn't switched on. */
         private void control(Canvas c, int col, int span, float top, String text) {
             plate(c, col, span, top, KERB);
@@ -212,11 +231,18 @@ public class ChargingActivity extends Activity {
             if (e.getActionMasked() != MotionEvent.ACTION_UP) return true;
             float k = Math.min(getWidth() / W, getHeight() / H);
             float x = (e.getX() - (getWidth() - W * k) / 2) / k, y = (e.getY() - (getHeight() - H * k) / 2) / k;
+            boolean row1 = y >= ROW1 && y <= ROW1 + PH;
             if (x < NAV_DIVIDER && y >= CLOSE_T) {
                 playSoundEffect(android.view.SoundEffectConstants.CLICK);
                 finish();
+            } else if (row1 && x >= colStart(3) && x <= colEnd(4)) {
+                playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                stepLimit(-1);
+            } else if (row1 && x >= colStart(7) && x <= colEnd(8)) {
+                playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                stepLimit(1);
             }
-            return true;                                  // read only: nothing else acts yet
+            return true;                                  // nothing else acts yet
         }
     }
 }

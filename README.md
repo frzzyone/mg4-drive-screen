@@ -145,14 +145,23 @@ Requirements: JDK 17 and the Android SDK command-line tools.
 ./sign.sh            # signs with the public AOSP test platform key (downloaded into keys/), as MG4 head units expect
 ```
 
-Copy the APKs to a USB stick (or `adb push` them to `/sdcard/Download`: `adb install` is refused on this head unit)
-and install them with the car's Files app: **`mg4rescue.apk` first**, then `mg4drive.apk`, then (optional)
-`mg4overlay.apk`. The apps run as the system user (`sharedUserId android.uid.system`); that is how sideloaded apps
+Copy the APKs to a USB stick and install them with the car's Files app: **`mg4rescue.apk` first**, then
+`mg4drive.apk`, then (optional) `mg4overlay.apk`. With ADB on, install them directly instead:
+
+```sh
+adb install -r --install-location 2 mg4drive.apk
+```
+
+A plain `adb install` is refused on this head unit ("Not allowed to install non-system apps on internal storage");
+`--install-location 2` gets past that check and the app still lands in `/data/app`. Updating MG4 Drive Screen this way
+restarts it and its ADB relay: run `adb connect` again afterwards. The apps run as the system user (`sharedUserId android.uid.system`); that is how sideloaded apps
 work on this head unit. MG4 Drive Screen opens by itself when the head unit boots.
 
 It changes two Android settings for itself, keeping what other apps put there:
 
-- `policy_control`: adds `immersive.full=local.mg4drive` to go full screen (the same rule MG4Control and MG4Dash use).
+- `policy_control`: adds `immersive.full=local.mg4drive` to go full screen (the same rule MG4Control and MG4Dash use),
+  and CarPlay when MG4 CarPlay 720 is installed. It does this each time its screen comes up, so apps that rewrite the
+  list don't undo it for long.
 - Accessibility: enables its joystick key filter (see *Climate popup*).
 
 The `policy_control` entry stays after uninstalling; it is harmless.
@@ -248,7 +257,7 @@ SAIC's home screen back too.
 | File | What MG4 Rescue does |
 |---|---|
 | `mg4drive_rescue.txt` | SAIC's home screen and parking view back; starts its own ADB relay (`adb connect <car ip>:5556`) |
-| `mg4drive_stock.txt` | **back to stock**: undoes every change MG4 Drive Screen made (Home, Android's setup screen, the parking view switch, the immersive setting, the accessibility filter, the overlay), uninstalls MG4 Drive Screen and the overlay, starts the ADB relay. MG4 Rescue stays; uninstall it in Settings if wanted |
+| `mg4drive_stock.txt` | **back to stock**: undoes every change MG4 Drive Screen made (Home, Android's setup screen, the parking view switch, the immersive setting, the accessibility filter, the overlay), uninstalls MG4 Drive Screen, MG4 Overlay and MG4 CarPlay 720, starts the ADB relay. MG4 Rescue stays; uninstall it in Settings if wanted |
 
 Nothing here writes to /system, so a factory reset in SAIC's Settings also returns the head unit to stock
 ([design/replace-stock.md](design/replace-stock.md)).

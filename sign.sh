@@ -22,4 +22,4 @@ sign() {   # module, output
 }
 sign app mg4drive.apk
 [ -f rescue/build/outputs/apk/release/rescue-release-unsigned.apk ] && sign rescue mg4rescue.apk
-echo "(copy to a USB stick and install with the Files app, or: adb install -r <apk>)"
+echo "(copy to a USB stick and install with the Files app, or: adb install -r --install-location 2 <apk>)"

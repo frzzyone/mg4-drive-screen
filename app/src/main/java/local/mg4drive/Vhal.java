@@ -10,7 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Read-only android.car access through reflection, the way MG4Control / ABRP_Uploader reach it on
- * the MG4: SAIC's AAOS 9 build doesn't line up with the public SDK stubs. One write only: the rear-fog press.
+ * the MG4: SAIC's AAOS 9 build doesn't line up with the public SDK stubs. Two writes: the rear-fog press and the
+ * charge limit.
  */
 final class Vhal {
     static final int AREA_GLOBAL = 0x1000000;
@@ -97,6 +98,29 @@ final class Vhal {
             Logbook.w("rear fog press failed", e);
             return false;
         }
+    }
+
+    static final int CHARGE_LIMIT = 0x2140f40c;   // CHRG_TRGT_SOC: 1..7 = 40..100 %
+
+    /**
+     * The charge limit (user OK 2026-12-17), as SAIC's settings and MG4Control write it: global area, then 0.
+     * The car may still ignore it (SAIC gates its slider on a battery-type byte); the page shows the read-back.
+     */
+    boolean setChargeLimit(int code) {
+        Object mgr = props;
+        if (mgr == null || code < 1 || code > 7) return false;
+        Exception last = null;
+        for (int area : new int[] {AREA_GLOBAL, 0}) {
+            try {
+                mgr.getClass().getMethod("setIntProperty", int.class, int.class, int.class).invoke(mgr, CHARGE_LIMIT, area, code);
+                Logbook.i("charge limit := " + code + " (area " + Integer.toHexString(area) + ")");
+                return true;
+            } catch (Exception e) {
+                last = e;
+            }
+        }
+        Logbook.w("charge limit write failed", last);
+        return false;
     }
 
     // ponytail: reflective lookup on every call (~40/s); cache Methods if it ever shows up in a profile.
