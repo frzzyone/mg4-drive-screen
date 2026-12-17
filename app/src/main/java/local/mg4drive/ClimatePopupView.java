@@ -13,6 +13,7 @@ import static local.mg4drive.ScreenView.ASPHALT;
 import static local.mg4drive.ScreenView.BLUE;
 import static local.mg4drive.ScreenView.AMBER;
 import static local.mg4drive.ScreenView.DIM;
+import static local.mg4drive.ScreenView.FLASH_MS;
 import static local.mg4drive.ScreenView.H;
 import static local.mg4drive.ScreenView.HAZE;
 import static local.mg4drive.ScreenView.KERB;
@@ -38,7 +39,6 @@ final class ClimatePopupView extends View {
     java.util.function.Consumer<ClimatePopupActivity.Action> onAction = a -> { };
     Runnable onTouched = () -> { };
     private ClimatePopupActivity.Action downOn;            // what the finger went down on
-    static final long FLASH_MS = 180;
     private ClimatePopupActivity.Action flashed;          // the plate pressed last (touch or joystick)
     private long flashedAt;
 
@@ -160,7 +160,7 @@ final class ClimatePopupView extends View {
 
     /** A plate; pressed = the brief feedback flash (unlit plates brighten, lit ones dim slightly). */
     private void plate(Canvas cv, float l, float t, float rt, float b, boolean lit, boolean pressed) {
-        fill.setColor(lit ? (pressed ? 0xFFC9CCC4 : WHITE) : (pressed ? 0xFF4A525C : KERB));
+        fill.setColor(pressed ? ScreenView.pressed(lit ? WHITE : KERB) : lit ? WHITE : KERB);
         r.set(l, t, rt, b);
         cv.drawRoundRect(r, 12, 12, fill);
     }

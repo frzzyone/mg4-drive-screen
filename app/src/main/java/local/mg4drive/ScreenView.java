@@ -19,6 +19,10 @@ final class ScreenView extends View {
     static final int ASPHALT = 0xFF1A1D21, KERB = 0xFF262A30, WHITE = 0xFFF4F5F0, HAZE = 0xFF8B939C,
             DIM = 0xFF4F5660, TICK = 0xFF3A4048, AMBER = 0xFFF5A623, BLUE = 0xFF2D6CDF, RED = 0xFFE5483A,
             GREEN = 0xFF37B26C;
+    /** Tap feedback, the same everywhere: the plate flashes for FLASH_MS (a plate brightens, a white one dims), with
+     *  the system click; a tap counts only if it ends on what it started on. */
+    static final long FLASH_MS = 180;
+    static int pressed(int color) { return color == WHITE ? 0xFFC9CCC4 : 0xFF4A525C; }
     private static final String DASH = "–";
 
     static float colStart(int c) { return MARGIN + (c - 1) * (COL + GUT); }
@@ -54,10 +58,8 @@ final class ScreenView extends View {
     private String[][] serviceRows = new String[0][];
     private long armedUntil, armedAt;
     private int armed = -1;                     // RESTART or RESET_POWER while waiting for "Confirm"
-    private int rowPressed = -1;
-    private long rowPressedAt;
-    private static final long FLASH_MS = 200;
-    private static final int PRESSED = 0xFF3A4048;     // a tapped status row, over the panel (0xFF22262B)
+    private int rowPressed = -1, buttonPressed = -1;
+    private long rowPressedAt, buttonPressedAt;
     java.util.function.IntConsumer onService = i -> { };
     private int gearTaps;
     private long gearTapAt;
@@ -257,7 +259,7 @@ final class ScreenView extends View {
         for (int i = 0; i < rows.length; i++) {
             float base = 76 + i * 56;
             if (i == rowPressed && android.os.SystemClock.uptimeMillis() - rowPressedAt < FLASH_MS) {
-                plate(c, colStart(8) - GUT / 2, 32 + i * 56 + 4, colEnd(12) - GUT / 2, 32 + (i + 1) * 56 + 4, PRESSED);
+                plate(c, colStart(8) - GUT / 2, 32 + i * 56 + 4, colEnd(12) - GUT / 2, 32 + (i + 1) * 56 + 4, pressed(KERB));
             }
             label.setColor(HAZE);
             c.drawText(rows[i][0], colStart(8), base, label);
@@ -276,7 +278,8 @@ final class ScreenView extends View {
             boolean amber = i == RESTART && armedNow && armed == RESTART;
             float l = colStart(BUTTON_COLS[i][0]), r = colEnd(BUTTON_COLS[i][1]);
             boolean off = i == RESTART && restarting;      // confirmed: disabled, dim, "Restarting…"
-            plate(c, l, 600, r, 664, amber ? AMBER : KERB);
+            boolean down = i == buttonPressed && android.os.SystemClock.uptimeMillis() - buttonPressedAt < FLASH_MS;
+            plate(c, l, 600, r, 664, down ? pressed(KERB) : amber ? AMBER : KERB);
             num.setColor(amber ? ASPHALT : off ? HAZE : WHITE);
             c.drawText(amber ? "Confirm" : off ? "Restarting…" : SERVICE_BUTTONS[i], (l + r) / 2, 643, num);
         }
@@ -310,7 +313,13 @@ final class ScreenView extends View {
             postInvalidateDelayed(FLASH_MS + 20);
             return rowAction(serviceRows[row][0]);
         }
-        return serviceButtonAt(p[0], p[1]);
+        int button = serviceButtonAt(p[0], p[1]);
+        if (button >= 0) {
+            buttonPressed = button;
+            buttonPressedAt = android.os.SystemClock.uptimeMillis();
+            postInvalidateDelayed(FLASH_MS + 20);
+        }
+        return button;
     }
 
     /** The status panel row (0..) at design point (x, y), or -1: rows 56 px apart, baselines from 76. */
@@ -627,10 +636,9 @@ final class ScreenView extends View {
         boolean flashing = t < 1500;
         if (flashing) postInvalidateOnAnimation();
         boolean lit = flashing ? (t / 250) % 2 == 0 : Boolean.TRUE.equals(s.fog);
-        boolean pressed = android.os.SystemClock.uptimeMillis() - fogPressedAt < ClimatePopupView.FLASH_MS;
+        boolean pressed = android.os.SystemClock.uptimeMillis() - fogPressedAt < FLASH_MS;
         if (pressed) postInvalidateOnAnimation();
-        if (lit || pressed) plate(c, colStart(6), FOG_TOP, colEnd(6), FOG_BOTTOM,
-                lit ? (pressed ? 0xFFC9CCC4 : WHITE) : 0xFF4A525C);   // pressed: unlit brightens, lit dims
+        if (lit || pressed) plate(c, colStart(6), FOG_TOP, colEnd(6), FOG_BOTTOM, pressed ? pressed(lit ? WHITE : KERB) : WHITE);
         icon(c, stroke, 6, colStart(6) + COL / 2, (FOG_TOP + FOG_BOTTOM) / 2, lit ? ASPHALT : DIM);
     }
 
@@ -671,7 +679,7 @@ final class ScreenView extends View {
         if (s.projection == Projection.NONE) return;
         android.graphics.drawable.Drawable icon = projectionIcon(s.projection);
         if (icon == null) return;
-        boolean pressed = android.os.SystemClock.uptimeMillis() - projectionPressedAt < ClimatePopupView.FLASH_MS;
+        boolean pressed = android.os.SystemClock.uptimeMillis() - projectionPressedAt < FLASH_MS;
         if (pressed) postInvalidateOnAnimation();
         icon.setBounds((int) (projectionRight() - PROJECTION_SIDE), (int) (PROJECTION_BOTTOM - PROJECTION_SIDE),
                 (int) projectionRight(), (int) PROJECTION_BOTTOM);

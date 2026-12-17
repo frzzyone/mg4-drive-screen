@@ -122,7 +122,7 @@ public class ChargingActivity extends Activity {
         private float flashTop;
         private long flashAt;
 
-        /** Tap feedback: the plate lights up for ClimatePopupView.FLASH_MS, and the system click. */
+        /** Tap feedback (ScreenView.FLASH_MS): the plate flashes, and the system click. */
         private void flash(int col, float top) {
             flashCol = col;
             flashTop = top;
@@ -222,8 +222,8 @@ public class ChargingActivity extends Activity {
 
         private void plate(Canvas c, int col, int span, float top, int color) {
             if (col == flashCol && top == flashTop
-                    && android.os.SystemClock.uptimeMillis() - flashAt < ClimatePopupView.FLASH_MS) {
-                color = color == WHITE ? 0xFFC9CCC4 : 0xFF4A525C;   // the climate popup's pressed colours
+                    && android.os.SystemClock.uptimeMillis() - flashAt < ScreenView.FLASH_MS) {
+                color = ScreenView.pressed(color);
                 postInvalidateOnAnimation();
             }
             fill.setColor(color);
@@ -248,27 +248,44 @@ public class ChargingActivity extends Activity {
             c.drawText(text, (colStart(col) + colEnd(col + span - 1)) / 2, top + PH / 2 + 11, num);
         }
 
-        @Override public boolean onTouchEvent(MotionEvent e) {
-            if (e.getActionMasked() != MotionEvent.ACTION_UP) return true;
-            float k = Math.min(getWidth() / W, getHeight() / H);
-            float x = (e.getX() - (getWidth() - W * k) / 2) / k, y = (e.getY() - (getHeight() - H * k) / 2) / k;
+        static final int NONE = 0, CLOSE = 1, MINUS = 2, PLUS = 3;     // 4..7 = 6 A, 8 A, 16 A, Max
+        private int downOn = NONE;
+
+        /** What design point (x, y) is on. */
+        private int hit(float x, float y) {
             boolean row1 = y >= ROW1 && y <= ROW1 + PH, row2 = y >= ROW2 && y <= ROW2 + PH;
-            if (x < NAV_DIVIDER && y >= CLOSE_T) {
-                playSoundEffect(android.view.SoundEffectConstants.CLICK);
-                finish();
-            } else if (row1 && x >= colStart(3) && x <= colEnd(4)) {
-                flash(3, ROW1);
-                stepLimit(-1);
-            } else if (row1 && x >= colStart(7) && x <= colEnd(8)) {
-                flash(7, ROW1);
-                stepLimit(1);
-            } else if (row2 && x >= colStart(3) && x <= colEnd(10)) {
+            if (x < NAV_DIVIDER && y >= CLOSE_T) return CLOSE;
+            if (row1 && x >= colStart(3) && x <= colEnd(4)) return MINUS;
+            if (row1 && x >= colStart(7) && x <= colEnd(8)) return PLUS;
+            if (row2 && x >= colStart(3) && x <= colEnd(10)) {
                 int code = 1;                             // 6 A, 8 A, 16 A, Max on cols 3-4, 5-6, 7-8, 9-10
                 while (code < 4 && x > colEnd(2 + 2 * code)) code++;
-                flash(1 + 2 * code, ROW2);
-                if (!Integer.valueOf(code).equals(v.current)) write(Vhal.AC_CURRENT, code);
+                return 3 + code;
             }
-            return true;                                  // nothing else acts yet
+            return NONE;
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            float k = Math.min(getWidth() / W, getHeight() / H);
+            int t = hit((e.getX() - (getWidth() - W * k) / 2) / k, (e.getY() - (getHeight() - H * k) / 2) / k);
+            int action = e.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) downOn = t;
+            // As the climate popup: a tap counts only if it ends where it began.
+            if (action == MotionEvent.ACTION_UP && t != NONE && t == downOn) {
+                if (t == CLOSE) {
+                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                    finish();
+                } else if (t == MINUS || t == PLUS) {
+                    flash(t == MINUS ? 3 : 7, ROW1);
+                    stepLimit(t == MINUS ? -1 : 1);
+                } else {
+                    int code = t - 3;
+                    flash(1 + 2 * code, ROW2);
+                    if (!Integer.valueOf(code).equals(v.current)) write(Vhal.AC_CURRENT, code);
+                }
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) downOn = NONE;
+            return true;
         }
     }
 }
