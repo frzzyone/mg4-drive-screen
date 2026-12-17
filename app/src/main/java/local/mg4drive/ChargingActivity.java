@@ -26,7 +26,7 @@ import static local.mg4drive.ScreenView.colStart;
 /**
  * P5, first page: charging (design/settings_charging_grid.png, design/vehicle-settings.md). The car's charging
  * properties, read once a second. Writes are switched on one at a time, after the user has tried each in the car
- * (user, 2026-12-16). On so far: the charge limit −/+ (2026-12-17). The other controls show the car's values only.
+ * (user, 2026-12-16). On so far: the charge limit −/+ and the AC current (2026-12-17). The other controls show the car's values only.
  * Opened from the driving screen (a tap on % / range) or the app list ("Charging").
  */
 public class ChargingActivity extends Activity {
@@ -61,14 +61,18 @@ public class ChargingActivity extends Activity {
         }
     };
 
-    /** −/+ on the charge limit: one 10 % step from the value on screen, then a fresh read. */
+    /** −/+ on the charge limit: one 10 % step from the value on screen. */
     private void stepLimit(int step) {
         Integer cur = page.v.limit;
         if (cur == null || cur < 1 || cur > 7) return;            // unknown: don't guess
         int code = Math.max(1, Math.min(7, cur + step));
-        if (code == cur) return;
+        if (code != cur) write(Vhal.CHARGE_LIMIT, code);
+    }
+
+    /** One write, then a fresh read. */
+    private void write(int id, int code) {
         bg.post(() -> {                                     // on bg, so the poll chain can't double up
-            car.setChargeLimit(code);
+            car.setCharging(id, code);
             bg.removeCallbacks(poll);
             bg.postDelayed(poll, 300);
         });
@@ -152,12 +156,12 @@ public class ChargingActivity extends Activity {
 
             rowLabel(c, 3, ROW2, "AC charging current");
             String[] amps = {"6 A", "8 A", "16 A", "Max"};
-            for (int i = 0; i < 4; i++) option(c, 3 + 2 * i, ROW2, amps[i], Integer.valueOf(i + 1).equals(v.current));
+            for (int i = 0; i < 4; i++) option(c, 3 + 2 * i, ROW2, amps[i], Integer.valueOf(i + 1).equals(v.current), true);
 
             rowLabel(c, 3, ROW3, "Scheduled charging");
-            option(c, 3, ROW3, "Off", Integer.valueOf(2).equals(v.schedule));
-            option(c, 5, ROW3, "Window", Integer.valueOf(1).equals(v.schedule));
-            option(c, 7, ROW3, "Then full", Integer.valueOf(3).equals(v.schedule));
+            option(c, 3, ROW3, "Off", Integer.valueOf(2).equals(v.schedule), false);
+            option(c, 5, ROW3, "Window", Integer.valueOf(1).equals(v.schedule), false);
+            option(c, 7, ROW3, "Then full", Integer.valueOf(3).equals(v.schedule), false);
             rowLabel(c, 9, ROW3, "Start");
             rowLabel(c, 11, ROW3, "End");
             control(c, 9, 2, ROW3, time(v.startH, v.startM));
@@ -186,10 +190,10 @@ public class ChargingActivity extends Activity {
             c.drawText(text, colStart(col), plateTop - 16, label);
         }
 
-        /** A selectable value: white when it is the car's. */
-        private void option(Canvas c, int col, float top, String text, boolean on) {
+        /** A selectable value: white when it is the car's; the others white text when their write is on. */
+        private void option(Canvas c, int col, float top, String text, boolean on, boolean live) {
             plate(c, col, 2, top, on ? WHITE : KERB);
-            plateText(c, col, 2, top, text, on ? ASPHALT : DIM);
+            plateText(c, col, 2, top, text, on ? ASPHALT : live ? WHITE : DIM);
         }
 
         /** A button whose write is switched on: white. */
@@ -231,7 +235,7 @@ public class ChargingActivity extends Activity {
             if (e.getActionMasked() != MotionEvent.ACTION_UP) return true;
             float k = Math.min(getWidth() / W, getHeight() / H);
             float x = (e.getX() - (getWidth() - W * k) / 2) / k, y = (e.getY() - (getHeight() - H * k) / 2) / k;
-            boolean row1 = y >= ROW1 && y <= ROW1 + PH;
+            boolean row1 = y >= ROW1 && y <= ROW1 + PH, row2 = y >= ROW2 && y <= ROW2 + PH;
             if (x < NAV_DIVIDER && y >= CLOSE_T) {
                 playSoundEffect(android.view.SoundEffectConstants.CLICK);
                 finish();
@@ -241,6 +245,13 @@ public class ChargingActivity extends Activity {
             } else if (row1 && x >= colStart(7) && x <= colEnd(8)) {
                 playSoundEffect(android.view.SoundEffectConstants.CLICK);
                 stepLimit(1);
+            } else if (row2 && x >= colStart(3) && x <= colEnd(10)) {
+                int code = 1;                             // 6 A, 8 A, 16 A, Max on cols 3-4, 5-6, 7-8, 9-10
+                while (code < 4 && x > colEnd(2 + 2 * code)) code++;
+                if (!Integer.valueOf(code).equals(v.current)) {
+                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                    write(Vhal.AC_CURRENT, code);
+                }
             }
             return true;                                  // nothing else acts yet
         }

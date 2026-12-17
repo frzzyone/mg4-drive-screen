@@ -10,8 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Read-only android.car access through reflection, the way MG4Control / ABRP_Uploader reach it on
- * the MG4: SAIC's AAOS 9 build doesn't line up with the public SDK stubs. Two writes: the rear-fog press and the
- * charge limit.
+ * the MG4: SAIC's AAOS 9 build doesn't line up with the public SDK stubs. Writes: the rear-fog press and the
+ * charging settings switched on so far (setCharging).
  */
 final class Vhal {
     static final int AREA_GLOBAL = 0x1000000;
@@ -100,26 +100,32 @@ final class Vhal {
         }
     }
 
-    static final int CHARGE_LIMIT = 0x2140f40c;   // CHRG_TRGT_SOC: 1..7 = 40..100 %
+    static final int CHARGE_LIMIT = 0x2140f40c,   // CHRG_TRGT_SOC: 1..7 = 40..100 % (user OK 2026-12-17, car-tested)
+            AC_CURRENT = 0x2140f40b;              // ALTNG_CHRG_CRNT: 1..4 = 6 A, 8 A, 16 A, max (user OK 2026-12-17)
+
+    /** Highest code per switched-on charging property; anything else is refused. */
+    private static int maxCode(int id) {
+        return id == CHARGE_LIMIT ? 7 : id == AC_CURRENT ? 4 : 0;
+    }
 
     /**
-     * The charge limit (user OK 2026-12-17), as SAIC's settings and MG4Control write it: global area, then 0.
-     * The car may still ignore it (SAIC gates its slider on a battery-type byte); the page shows the read-back.
+     * A charging setting, as SAIC's settings and MG4Control write it: global area, then 0. Only the properties in
+     * maxCode, only in range. The car may still ignore it; the page shows the read-back.
      */
-    boolean setChargeLimit(int code) {
+    boolean setCharging(int id, int code) {
         Object mgr = props;
-        if (mgr == null || code < 1 || code > 7) return false;
+        if (mgr == null || code < 1 || code > maxCode(id)) return false;
         Exception last = null;
         for (int area : new int[] {AREA_GLOBAL, 0}) {
             try {
-                mgr.getClass().getMethod("setIntProperty", int.class, int.class, int.class).invoke(mgr, CHARGE_LIMIT, area, code);
-                Logbook.i("charge limit := " + code + " (area " + Integer.toHexString(area) + ")");
+                mgr.getClass().getMethod("setIntProperty", int.class, int.class, int.class).invoke(mgr, id, area, code);
+                Logbook.i(Integer.toHexString(id) + " := " + code + " (area " + Integer.toHexString(area) + ")");
                 return true;
             } catch (Exception e) {
                 last = e;
             }
         }
-        Logbook.w("charge limit write failed", last);
+        Logbook.w(Integer.toHexString(id) + " write failed", last);
         return false;
     }
 
