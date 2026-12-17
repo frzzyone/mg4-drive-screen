@@ -502,10 +502,16 @@ public class MainActivity extends Activity {
      * Android 9's Settings.Global "policy_control". Those apps keep entries they don't own, so we
      * only add our package. Needs WRITE_SECURE_SETTINGS (granted to the system uid).
      */
+    private boolean installed(String pkg) {
+        try { getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
+    }
+
     private void hideCarBars() {
         try {
             String before = Settings.Global.getString(getContentResolver(), "policy_control");
             String after = Values.withImmersive(before, getPackageName());
+            // With the CarPlay 720 overlay (overlay-carplay/) CarPlay's picture starts at y 0, under SAIC's status bar.
+            if (installed("local.mg4drive.cpoverlay")) after = Values.withImmersive(after, "com.allgo.carplay.service");
             if (!after.equals(before)) Settings.Global.putString(getContentResolver(), "policy_control", after);
             Logbook.i("policy_control: " + after);
         } catch (Exception e) {

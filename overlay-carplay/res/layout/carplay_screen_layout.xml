@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SAIC's layout (AllgoCarplay_EH32, SWI131 R26) with the SurfaceView at the top, drawn 1.125x taller (640 -> 720 px).
+     The view stays 640 px in its own coordinates, so touches (sent as view y + 30, range 0..640) map onto the box's
+     screen the same way they do on stock. Was 640 px with marginTop 80 px. The FrameLayout is full height and nothing
+     clips, or the scaled surface is cut at 640 (seen on the car, v2). -->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false">
+    <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:clipChildren="false">
+        <SurfaceView android:id="@+id/renderingSurface"
+            android:layout_width="1920px" android:layout_height="640px"
+            android:scaleY="1.125" android:transformPivotY="0px" />
+    </FrameLayout>
+</RelativeLayout>

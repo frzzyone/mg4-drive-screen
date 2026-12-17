@@ -3,6 +3,7 @@ build/
 .gradle/
 app/build/
 overlay/build/
+overlay-carplay/build/
 local.properties
 *.iml
 .idea/

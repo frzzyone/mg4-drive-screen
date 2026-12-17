@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "MG4 CarPlay 720": SAIC's CarPlay screen (com.allgo.carplay.service, carplay_screen_layout) scaled to 1920 x 720 from the
+     top instead of 1920 x 640 placed 80 px down. Resources only: the app itself stays SAIC's (an updated copy can't load
+     its /system/lib64 CarPlay libraries). The box must send 720-tall video; MG4 Drive Screen hides SAIC's status bar.
+     Applied at boot. Undo: adb shell pm uninstall local.mg4drive.cpoverlay, then restart the head unit. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="local.mg4drive.cpoverlay" android:versionCode="3" android:versionName="3">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="28" />
+    <overlay android:targetPackage="com.allgo.carplay.service" android:priority="1" />
+    <application android:hasCode="false" android:label="MG4 CarPlay 720" />
+</manifest>

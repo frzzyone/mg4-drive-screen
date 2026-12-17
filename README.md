@@ -181,6 +181,26 @@ every boot if SystemUI's ids or its version changed, or if MG4 Drive Screen is g
 *following* starts (the check runs once SystemUI is already up), so disabling it before an update is still the real
 protection. The service panel's Overlay row switches it on only when the ids match.
 
+## Optional: MG4 CarPlay 720 (CarPlay on the whole screen)
+
+SAIC's CarPlay app draws the phone's picture 1920 × 640, 80 px down, under SAIC's status bar. `overlay-carplay/`
+builds **MG4 CarPlay 720** (`local.mg4drive.cpoverlay`), a resource overlay on `com.allgo.carplay.service` that
+draws that picture 1.125× taller from the top (1920 × 720). The view keeps its 640 px coordinates, so touches go
+to the phone exactly as on stock. With it installed, MG4 Drive Screen also hides SAIC's status bar during CarPlay.
+A 640 picture looks stretched; a source that sends 1920 × 720 video (e.g. a Carlinkit box set to force 720) fills
+it natively. The SurfaceView id must match the car's (SWI131: `renderingSurface 0x7f0a006f`):
+
+```sh
+aapt2 dump resources AllgoCarplay_EH32.apk | grep renderingSurface
+sh overlay-carplay/build.sh                                           # → mg4cpoverlay.apk (checks the id)
+```
+
+Install `mg4cpoverlay.apk`, then `adb shell cmd overlay enable local.mg4drive.cpoverlay`, and reopen CarPlay.
+Undo: `adb shell pm uninstall local.mg4drive.cpoverlay`. MG4 Control resets `policy_control` at its start; add
+`com.allgo.carplay.service` to its full-screen apps, or SAIC's status bar comes back over CarPlay until MG4 Drive
+Screen's next start. (Patching the CarPlay app itself doesn't work: an updated copy can't load its `/system/lib64`
+CarPlay libraries.)
+
 ## Our screen as the Home app
 
 Optional, from the service panel's **Home** row. SAIC's launcher wins Home by priority, so only its home screen
