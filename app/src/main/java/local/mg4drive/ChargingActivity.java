@@ -17,7 +17,6 @@ import static local.mg4drive.ScreenView.DIM;
 import static local.mg4drive.ScreenView.H;
 import static local.mg4drive.ScreenView.HAZE;
 import static local.mg4drive.ScreenView.KERB;
-import static local.mg4drive.ScreenView.TICK;
 import static local.mg4drive.ScreenView.W;
 import static local.mg4drive.ScreenView.WHITE;
 import static local.mg4drive.ScreenView.colEnd;
@@ -111,7 +110,7 @@ public class ChargingActivity extends Activity {
     // ---- the page, in the driving screen's 1920 × 720 design px and type scale ----
 
     static final float ROW1 = 104, ROW2 = 296, ROW3 = 488, PH = 112;   // plate tops; labels 48 above
-    static final float NAV_DIVIDER = colStart(3) - 10, CLOSE_T = 544;
+    static final float NAV_DIVIDER = colStart(3) - 10, CLOSE_T = 544;   // nav/content edge for taps; no line drawn (user, 2026-12-18)
 
     private final class Page extends View {
         private final Paint num = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG),
@@ -186,8 +185,6 @@ public class ChargingActivity extends Activity {
 
         /** Page selector (design B): one page so far, the current one white with a bar; Close at the bottom. */
         private void drawNav(Canvas c) {
-            fill.setColor(TICK);
-            c.drawRect(NAV_DIVIDER, 64, NAV_DIVIDER + 2, 656, fill);
             fill.setColor(WHITE);
             r.set(colStart(1), 64 + 24, colStart(1) + 8, 64 + 88);
             c.drawRoundRect(r, 4, 4, fill);
