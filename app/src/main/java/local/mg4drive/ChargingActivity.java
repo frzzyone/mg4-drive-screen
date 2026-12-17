@@ -118,6 +118,18 @@ public class ChargingActivity extends Activity {
                 fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
         private Values v = new Values();
+        private int flashCol;                                // the plate tapped last (column, top), as the climate popup
+        private float flashTop;
+        private long flashAt;
+
+        /** Tap feedback: the plate lights up for ClimatePopupView.FLASH_MS, and the system click. */
+        private void flash(int col, float top) {
+            flashCol = col;
+            flashTop = top;
+            flashAt = android.os.SystemClock.uptimeMillis();
+            playSoundEffect(android.view.SoundEffectConstants.CLICK);
+            invalidate();
+        }
 
         Page(Context c) {
             super(c);
@@ -209,6 +221,11 @@ public class ChargingActivity extends Activity {
         }
 
         private void plate(Canvas c, int col, int span, float top, int color) {
+            if (col == flashCol && top == flashTop
+                    && android.os.SystemClock.uptimeMillis() - flashAt < ClimatePopupView.FLASH_MS) {
+                color = color == WHITE ? 0xFFC9CCC4 : 0xFF4A525C;   // the climate popup's pressed colours
+                postInvalidateOnAnimation();
+            }
             fill.setColor(color);
             r.set(colStart(col), top, colEnd(col + span - 1), top + PH);
             c.drawRoundRect(r, 12, 12, fill);
@@ -240,18 +257,16 @@ public class ChargingActivity extends Activity {
                 playSoundEffect(android.view.SoundEffectConstants.CLICK);
                 finish();
             } else if (row1 && x >= colStart(3) && x <= colEnd(4)) {
-                playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                flash(3, ROW1);
                 stepLimit(-1);
             } else if (row1 && x >= colStart(7) && x <= colEnd(8)) {
-                playSoundEffect(android.view.SoundEffectConstants.CLICK);
+                flash(7, ROW1);
                 stepLimit(1);
             } else if (row2 && x >= colStart(3) && x <= colEnd(10)) {
                 int code = 1;                             // 6 A, 8 A, 16 A, Max on cols 3-4, 5-6, 7-8, 9-10
                 while (code < 4 && x > colEnd(2 + 2 * code)) code++;
-                if (!Integer.valueOf(code).equals(v.current)) {
-                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
-                    write(Vhal.AC_CURRENT, code);
-                }
+                flash(1 + 2 * code, ROW2);
+                if (!Integer.valueOf(code).equals(v.current)) write(Vhal.AC_CURRENT, code);
             }
             return true;                                  // nothing else acts yet
         }
