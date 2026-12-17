@@ -196,9 +196,9 @@ sh overlay-carplay/build.sh                                           # → mg4c
 ```
 
 Install `mg4cpoverlay.apk`, then `adb shell cmd overlay enable local.mg4drive.cpoverlay`, and reopen CarPlay.
-Undo: `adb shell pm uninstall local.mg4drive.cpoverlay`. MG4 Control resets `policy_control` at its start; add
-`com.allgo.carplay.service` to its full-screen apps, or SAIC's status bar comes back over CarPlay until MG4 Drive
-Screen's next start. (Patching the CarPlay app itself doesn't work: an updated copy can't load its `/system/lib64`
+Undo: `adb shell pm uninstall local.mg4drive.cpoverlay`. MG4 Drive Screen adds CarPlay to the full-screen
+list (`policy_control`) each time its screen comes up, so other apps that rewrite that list (MG4 Control does at its
+start) only bring SAIC's status bar back until you're next on the driving screen. (Patching the CarPlay app itself doesn't work: an updated copy can't load its `/system/lib64`
 CarPlay libraries.)
 
 ## Our screen as the Home app

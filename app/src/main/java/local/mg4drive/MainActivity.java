@@ -124,7 +124,6 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        hideCarBars();
         JoystickFilter.ensureEnabled(this);   // the climate popup's joystick, without the media reacting
         Projection.bind(getApplicationContext());
         Logbook.i("firmware " + systemProperty("ro.build.mt2712.version")
@@ -224,6 +223,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        hideCarBars();                                    // every time: MG4 Control rewrites the list when it starts
         Home.resumed(this);                               // as the Home app: what SAIC's home did on coming back
     }
 
