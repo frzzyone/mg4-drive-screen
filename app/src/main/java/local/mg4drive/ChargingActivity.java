@@ -191,7 +191,7 @@ public class ChargingActivity extends Activity {
             label.setColor(WHITE);
             c.drawText("Charging", 64, 64 + 56 + 14, label);
             label.setColor(HAZE);
-            c.drawText("× Close", 64, CLOSE_T + 56 + 14, label);
+            c.drawText("Close", 64, CLOSE_T + 56 + 14, label);
         }
 
         private void rowLabel(Canvas c, int col, float plateTop, String text) {
