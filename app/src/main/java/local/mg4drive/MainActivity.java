@@ -291,7 +291,10 @@ public class MainActivity extends Activity {
         int[] ids = {0x2140a17c, 0x2140a18c, 0x2140a18d, 0x2140a18e, 0x2140a191, 0x2140a193, 0x2140a195,   // drive
                 0x2140f40b, 0x2140f40c, 0x2140f40d, 0x2140f40e, 0x2140f40f, 0x2140f410, 0x2140f411,          // charging
                 0x2140f412, 0x2140f413, 0x2140f42f, 0x2140f430, 0x21704244, 0x21704261,                      // + V2L, config
-                0x2140a1a0, 0x2140a104, 0x2140a108, 0x2140a10b, 0x2140a16c, 0x2140a102, 0x2140a17f};         // assist
+                0x2140a1a0, 0x2140a104, 0x2140a108, 0x2140a10b, 0x2140a16c, 0x2140a102, 0x2140a17f,          // assist
+                0x2160a1bb, 0x2160a1bc, 0x2160a1bd, 0x2160a1be, 0x2160a1bf, 0x2160a1c0, 0x2160a1c1, 0x2160a1c2, // energy (Mce24)
+                0x2160a197, 0x2160a198, 0x2160a199, 0x2160a19a, 0x2160a1a1, 0x2160a1a2,                      // energy (older)
+                0x2160f41d, 0x2160f442, 0x2140f440, 0x2140f443, 0x2120f426, 0x2140a15a, 0x2140f429};         // per km, flow, heat
         java.util.Set<Integer> known = new java.util.HashSet<>();
         for (int id : car.propertyIds()) known.add(id);
         StringBuilder out = new StringBuilder();

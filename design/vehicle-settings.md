@@ -479,6 +479,22 @@ Rear fog is not on this tab for EH32 (`RearFogFragment` is for other models). Se
 - Rules: must be 20–80 % ("Only supports discharge at 20% ~ 80%") and ≤ current SOC ("Discharge failed - Discharge cut-off power is higher than the current power").
 - Cross-check: none.
 
+**Energy Consumption tab** (`EnergyConsumptionFragment`, getters in `c.j.c.j.f`; read 2026-12-18 from the car's APK). All read-only floats in kWh on `CarAdvancedAssistedDrivingManager.getGlobalProperty(Float.class, id)`. Each getter picks one of two ids by the variant flag `c.j.c.n.e0.i()` (the `EH32EUUKMce24CR` branch or the older one); probe both on the car.
+
+| Row | Since start (Mce24 / older) | Since last charge (Mce24 / older) |
+|---|---|---|
+| Total consumption (ring centre) | 0x2160a1bc / 0x2160a19a | 0x2160a1bb / 0x2160a199 |
+| AC and other consumers | 0x2160a1c2 / 0x2160a198 | 0x2160a1c1 / 0x2160a197 |
+| "Appendix" (annex) consumers, Mce24 only | 0x2160a1be | 0x2160a1bd |
+| Regen benefits | 0x2160a1c0 / 0x2160a1a1 | 0x2160a1bf / 0x2160a1a2 |
+
+- **Our car uses the older ids** (probe5, 5.17, 2026-12-18, parked at 14 %). All the Mce24 ids read 0.0. Since start: total a19a = 2.0, AC a198 = 0.0, regen a1a1 = 1.0 (SAIC showed 2 / -- / 1 kWh). Since last charge: total a199 = 50.0, AC a197 = 18.0, regen a1a2 = 19.0. Per km f41d = 10.3 (SAIC "Current 10 kWh/100km"); f442 = 4.0 (miles variant, unclear unit). Flow a15a = 0 (parked). Heating f429 = 1 (switch off).
+- Drive (ring right side) has no property: the pie gets `[acc, drive, annex]`, so drive is total − AC − annex. Confirm with the probe.
+- **Consumption over the last 50 km** (curve + "Current" kWh/100km): BMS callback, 0x2160f41d ID_ELEC_CSUMP_PERKM (float, km) and 0x2160f442 ID_ELEC_CSUMP_PER_KMH (miles). SAIC stores each value with `V0()` into its own SQLite `power_consumption_db` (greenDAO `PowerConsumptionInfo`) and draws the 0–50 km curve and the average ("Power Consumption 14") from that. Validity flags: 0x2140f440 (km), 0x2140f443 (miles); 0x2120f426 is read with it (likely the odometer key).
+- **Energy flow** (car picture): one int, 0x2140a15a (`f0()`), mapped to arrow images by `N(ImageView,int,bool)`. Values to be read on the car.
+- **Intelligent battery heating** switch: 0x2140f429 (see above), read `t0()`.
+- Callback switch ids in `f$a.onChangeEvent` (all the BMS ids SAIC listens to): 0x2120f426, 0x2140f408/09/0d–12/15/17/1c/20/29/2b/2c/30/31/32/39/44/46, 0x2160f404/06/07/1d/42.
+
 **Read-only status** for a charging card:
 
 | Name | Property |
