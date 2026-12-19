@@ -1,6 +1,7 @@
 package local.mg4drive;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
@@ -223,7 +224,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        hideCarBars();                                    // every time: MG4 Control rewrites the list when it starts
+        hideCarBars(this);                                // every time: MG4 Control rewrites the list when it starts
         Home.resumed(this);                               // as the Home app: what SAIC's home did on coming back
     }
 
@@ -505,21 +506,42 @@ public class MainActivity extends Activity {
      * Android 9's Settings.Global "policy_control". Those apps keep entries they don't own, so we
      * only add our package. Needs WRITE_SECURE_SETTINGS (granted to the system uid).
      */
-    private boolean installed(String pkg) {
-        try { getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
+    private static boolean installed(Context ctx, String pkg) {
+        try { ctx.getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
     }
 
-    private void hideCarBars() {
+    static void hideCarBars(Context ctx) {
         try {
-            String before = Settings.Global.getString(getContentResolver(), "policy_control");
-            String after = Values.withImmersive(before, getPackageName());
+            String before = Settings.Global.getString(ctx.getContentResolver(), "policy_control");
+            String after = Values.withImmersive(before, ctx.getPackageName());
             // With the CarPlay 720 overlay (overlay-carplay/) CarPlay's picture starts at y 0, under SAIC's status bar.
-            if (installed("local.mg4drive.cpoverlay")) after = Values.withImmersive(after, "com.allgo.carplay.service");
-            if (!after.equals(before)) Settings.Global.putString(getContentResolver(), "policy_control", after);
-            Logbook.i("policy_control: " + after);
+            if (installed(ctx, "local.mg4drive.cpoverlay")) after = Values.withImmersive(after, "com.allgo.carplay.service");
+            if (after.equals(before)) return;
+            Settings.Global.putString(ctx.getContentResolver(), "policy_control", after);
+            Logbook.i("policy_control: " + before + " -> " + after);
         } catch (Exception e) {
             Logbook.w("can't hide the car's bars", e);
         }
+    }
+
+    private static int rewrites;
+
+    /**
+     * Puts our entries back whenever another app rewrites the list (MG4 Control does at its start, which after boot
+     * can come after ours: CarPlay then showed SAIC's status bar until our screen came back). Started by
+     * JoystickFilter, which runs from boot whether or not the driving screen is open.
+     */
+    static void watchCarBars(Context ctx) {
+        Context app = ctx.getApplicationContext();
+        hideCarBars(app);
+        app.getContentResolver().registerContentObserver(Settings.Global.getUriFor("policy_control"), false,
+                new android.database.ContentObserver(new android.os.Handler(android.os.Looper.getMainLooper())) {
+                    @Override public void onChange(boolean self) {
+                        // ponytail: fixed cap against a write fight with another app; per-minute window if it ever trips
+                        if (++rewrites > 50) return;
+                        hideCarBars(app);
+                    }
+                });
     }
 
     private void show(State s) {

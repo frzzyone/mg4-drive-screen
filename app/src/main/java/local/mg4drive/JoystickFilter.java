@@ -30,6 +30,7 @@ public class JoystickFilter extends AccessibilityService {
             reverse = new ReverseWatch(this);             // always running: our reverse view in R, over any app
             reverse.start();
         }
+        if (!watchingBars) { watchingBars = true; MainActivity.watchCarBars(this); }   // CarPlay too, from boot
         LauncherLink.start(this);                         // stands in for SAIC's home while ours is the Home app
         try { startService(new android.content.Intent(this, Alive.class)); } catch (RuntimeException ignored) { }   // Rescue's hang check
         if (phoneAudio == null) phoneAudio = PhoneAudio.register(this);   // always running: phone → media source
@@ -90,6 +91,7 @@ public class JoystickFilter extends AccessibilityService {
 
     @Override public void onInterrupt() { }
 
+    private static boolean watchingBars;              // once per process: the observer lives on the app context
     private PhoneAudio phoneAudio;
     private ReverseWatch reverse;
 
