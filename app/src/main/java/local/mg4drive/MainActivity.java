@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
                     });
                     break;
                 case ScreenView.HOME: Home.tap(this); break;
-                case ScreenView.PHONE_SOURCE: PhoneAudio.toPhone(this, "service panel"); break;
+                case ScreenView.PHONE_SOURCE: PhoneAudio.toPhone(this, "service panel", true); break;
                 case ScreenView.REVERSE_SOURCE: {                   // ours ⇄ SAIC's, kept across restarts
                     boolean saic = android.provider.Settings.Global.getInt(getContentResolver(), ReverseWatch.USE_SAIC, 0) == 1;
                     android.provider.Settings.Global.putInt(getContentResolver(), ReverseWatch.USE_SAIC, saic ? 0 : 1);

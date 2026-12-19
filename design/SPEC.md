@@ -68,8 +68,8 @@ Baseline of all readouts: y 320 (bottom of the D plate).
   Custom settings and phone once a second. No 82.3 / 511.5 "sentinels": range checks only (82.3 % is a real SoC).
 - Phone: Bluetooth HFP client (`getCurrentAgEvents`: signal, battery 0–5), name from the connected device;
   media source = top of `MediaSessionManager.getActiveSessions()` (`com.android.bluetooth` = phone audio).
-- Back on our screen while CarPlay still has the sound (`getLastSource` 50): after 1 s the phone becomes the media source
-  and plays, if it's connected for music (`PhoneAudio.leftCarPlay`, 5.20). CarPlay never gives the sound back itself.
+- Back on our screen while CarPlay still has the sound (`getLastSource` 50): after 1 s the phone becomes the media source,
+  without starting its music (5.21), if it's connected for music (`PhoneAudio.leftCarPlay`). CarPlay never gives the sound back itself.
 
 ## Climate popup (2026-12-11, v3.0)
 Opened by the right ★ (taken by JoystickFilter since 5.8: 286 / 18, first down toggles, kept from SAIC; other
