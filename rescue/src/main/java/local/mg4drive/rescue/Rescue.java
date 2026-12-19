@@ -396,8 +396,6 @@ public final class Rescue {
         } catch (RuntimeException e) {
             Log.w(TAG, why + ": setup screen not switched back on", e);
         }
-        String policy = android.provider.Settings.Global.getString(cr, "policy_control");
-        if (policy != null && policy.contains(APP)) android.provider.Settings.Global.putString(cr, "policy_control", null);
         String key = android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES;
         String list = android.provider.Settings.Secure.getString(cr, key);
         if (list != null) {
@@ -408,6 +406,16 @@ public final class Rescue {
             }
             android.provider.Settings.Secure.putString(cr, key, rest.toString());
         }
+        // The driving screen (5.18+) puts its entries back whenever the list changes: stop it first, after its
+        // filter is off the list so Android doesn't bind it again. Platform-signed, so the hidden call is allowed.
+        try {
+            android.app.ActivityManager am = ctx.getSystemService(android.app.ActivityManager.class);
+            am.getClass().getMethod("forceStopPackage", String.class).invoke(am, APP);
+        } catch (Exception e) {
+            Log.w(TAG, why + ": driving screen not stopped", e);
+        }
+        String policy = android.provider.Settings.Global.getString(cr, "policy_control");
+        if (policy != null && policy.contains(APP)) android.provider.Settings.Global.putString(cr, "policy_control", null);
         setOverlay(false);
         for (String p : new String[]{APP, OVERLAY, "local.mg4drive.overlay.nofog", "local.mg4drive.cpoverlay"}) {
             uninstall(ctx, p);                               // + MG4 Overlay's old name, + MG4 CarPlay 720
