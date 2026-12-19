@@ -20,7 +20,7 @@ final class PhoneAudio extends BroadcastReceiver {
     static final String CONNECTION = "android.bluetooth.a2dp-sink.profile.action.CONNECTION_STATE_CHANGED";
     private static final int CONNECTED = 2;                         // BluetoothProfile.STATE_CONNECTED
     private static final int SWITCH = 0x8001, TYPE_BLUETOOTH = 2;   // SAIC Media app: switch to a source and play
-    static final int SOURCE_BLUETOOTH = 5;                          // AudioManager.getLastSource() (SAIC addition)
+    static final int SOURCE_BLUETOOTH = 5, SOURCE_CARPLAY = 50;     // AudioManager.getLastSource() (SAIC addition; 50 read on the car)
     static final long SETTLE_MS = 3000;                             // let the phone's music service come up first
 
     private final Handler h = new Handler(Looper.getMainLooper());
@@ -57,7 +57,22 @@ final class PhoneAudio extends BroadcastReceiver {
         }
     }
 
-    /** SAIC's last media source (1-4 radio, 5 Bluetooth, 6-7 USB), or null if unreadable. */
+    /**
+     * Our screen is back in front: if CarPlay still has the sound, the phone gets it back (user, 2026-12-19). CarPlay
+     * keeps it when its screen is left, and SAIC's Media app then pauses the phone each time it plays (car log
+     * 2026-12-19 09:41). Only with a phone connected for music, else CarPlay would go silent for nothing.
+     */
+    static void leftCarPlay(Context ctx) {
+        Integer source = lastSource(ctx);
+        if (source == null || source != SOURCE_CARPLAY) return;
+        android.bluetooth.BluetoothAdapter bt = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+        if (bt != null && bt.getProfileConnectionState(A2DP_SINK) == CONNECTED) toPhone(ctx, "CarPlay left");
+        else Logbook.i("CarPlay left: no phone connected for music, source kept");
+    }
+
+    private static final int A2DP_SINK = 11;                        // BluetoothProfile.A2DP_SINK (hidden)
+
+    /** SAIC's last media source (1-4 radio, 5 Bluetooth, 6-7 USB, 50 CarPlay), or null if unreadable. */
     static Integer lastSource(Context ctx) {
         try {
             android.media.AudioManager am = (android.media.AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);

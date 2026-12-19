@@ -220,7 +220,10 @@ public class MainActivity extends Activity {
         Logbook.i("screen started");
         startPolling();
         ui.post(uiTick);
+        ui.postDelayed(fromCarPlay, 1000);                // a second later, so a quick trip back to CarPlay keeps its sound
     }
+
+    private final Runnable fromCarPlay = () -> PhoneAudio.leftCarPlay(this);
 
     @Override protected void onResume() {
         super.onResume();
@@ -231,6 +234,7 @@ public class MainActivity extends Activity {
     @Override protected void onStop() {
         Logbook.i("screen stopped");
         visible = false;
+        ui.removeCallbacks(fromCarPlay);
         running = false;
         bg.removeCallbacks(poll);
         ui.removeCallbacks(uiTick);
