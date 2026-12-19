@@ -12,7 +12,8 @@ import com.saicmotor.common.CommandParcelable;
 
 /**
  * Makes the phone the media source each time its music link (A2DP sink) connects; a source chosen later by hand is
- * left alone. Asks SAIC's Media app exactly as SAIC's launcher does (ModeManager.switchSource: command 0x8001, type
+ * left alone. Its music isn't started (user, 2026-12-19); only the service panel's Phone row plays.
+ * Asks SAIC's Media app as SAIC's launcher does (ModeManager.switchSource: command 0x8001, or 0x8006 = don't play, type
  * 2 = Bluetooth, to com.saicmotor.media's MediaService; MG4Control does the same, SWI69/131/132). Hosted by
  * JoystickFilter, which Android keeps running from boot whether or not the driving screen is open.
  */
@@ -37,7 +38,7 @@ final class PhoneAudio extends BroadcastReceiver {
         h.removeCallbacksAndMessages(null);                         // any change: a pending switch is stale
         if (i.getIntExtra("android.bluetooth.profile.extra.STATE", -1) != CONNECTED) return;
         Context app = ctx.getApplicationContext();
-        h.postDelayed(() -> toPhone(app, "phone connected", true), SETTLE_MS);
+        h.postDelayed(() -> toPhone(app, "phone connected", false), SETTLE_MS);
     }
 
     void cancel() { h.removeCallbacksAndMessages(null); }

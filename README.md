@@ -115,8 +115,8 @@ It reads, and changes only these:
 4. **Bluetooth**: after start-up it asks the last connected phone to reconnect (every 15 s for 3 minutes),
    because the head unit doesn't do it by itself. A phone you disconnect on purpose is left alone.
 5. **Media source**: each time the phone's music link connects, it makes the phone the media source (if it isn't
-   already), with the same command SAIC's launcher sends to SAIC's Media app. A source chosen afterwards is kept.
-
+   already), by a command to SAIC's Media app, as SAIC's launcher does. A source chosen afterwards is kept.
+   It doesn't start the phone's music, here or when you come back from CarPlay (which also gives the phone the sound).
 6. **Home app**, only when switched in the service panel: SAIC's home screen activity off (and Android's leftover
    setup screen, a Home app above ours), ours the preferred Home (see *Our screen as the Home app*).
 7. **Calls**, with ours as the Home app: ours is the car's call screen instead of SAIC's phone app; during a call the
