@@ -101,7 +101,9 @@ services (`connectToMbs` in SAIC's launcher lists them: USB 1/2, Bluetooth, radi
 
 **P5 — settings.** Vehicle settings and charging (writes to the car), the common system settings.
 User, 2026-12-16: **charging page first**, writes switched on **one at a time** after a car test each. Built:
-`ChargingActivity` (read only; opened by a tap on % / range or the app list "Charging").
+`ChargingActivity` (opened by a tap on % / range or the app list "Charging"). Writes on: charge limit, AC current.
+5.19 (2026-12-19) adds its **Statistics** and **Discharging** pages, read only: discharge cut-off, start / stop
+discharging, cable lock and battery heating wait for the user's OK, one at a time (design/SPEC.md, "Charging pages").
 Inventory (read / write path per setting, from the firmware): design/vehicle-settings.md. Mockups (2026-12-16, not
 approved): design/settings_driving_grid.png, design/settings_charging_grid.png. First car step, read-only: the model
 number (client 8 #4) and the config bytes that decide which rows exist, and one read of the charge limit 0x2140f40c.

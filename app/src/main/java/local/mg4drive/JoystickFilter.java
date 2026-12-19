@@ -31,6 +31,7 @@ public class JoystickFilter extends AccessibilityService {
             reverse.start();
         }
         if (!watchingBars) { watchingBars = true; MainActivity.watchCarBars(this); }   // CarPlay too, from boot
+        ConsumptionLog.start(this);                       // the Statistics page's last 50 km, whatever app is in front
         LauncherLink.start(this);                         // stands in for SAIC's home while ours is the Home app
         try { startService(new android.content.Intent(this, Alive.class)); } catch (RuntimeException ignored) { }   // Rescue's hang check
         if (phoneAudio == null) phoneAudio = PhoneAudio.register(this);   // always running: phone → media source

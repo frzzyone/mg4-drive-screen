@@ -85,7 +85,7 @@
                 <data android:scheme="mg4drive" android:host="climate" />
             </intent-filter>
         </activity>
-        <!-- P5's charging page (read only for now): from a tap on % / range, or the app list -->
+        <!-- P5's Charging, Statistics and Discharging pages: from a tap on % / range, or the app list -->
         <activity android:name=".ChargingActivity"
             android:label="Charging"
             android:exported="true"

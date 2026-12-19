@@ -88,6 +88,19 @@ key-filter services such as MG4Control still see it), the link
   the plate flashes for 180 ms (unlit → #4A525C, lit white → #C9CCC4) with the system click (only if touch sounds are on).
   A tap counts only if it ends on what it started on.
 
+## Charging pages (`ChargingActivity`, 5.19)
+Mockups: settings_charging, settings_statistics, settings_discharging (_grid.png). Page list in columns 1–2: Charging,
+Statistics, Discharging (rows at y 64 / 192 / 320, 112 high; current white with a bar, others dim), Close at y 544.
+- Dim text on a plate = its write isn't switched on. On: charge limit and AC current, on Charging. Taps are tested per
+  page: Discharging's −/+ sit exactly where the charge limit's are.
+- Statistics: amber = energy out of the battery (Drive, AC and other, Total, the chart), blue = regen (Regen, the chart
+  below zero), the headline white. Drive = total − AC and other (the car has no figure for it); Total leaves regen out.
+- Headline = the average of the recorded km ("Last N km"); before the first one, the car's own figure ("Now").
+  The car keeps no history: `ConsumptionLog` (started by JoystickFilter, so it records under any app) stores the car's
+  current kWh/100 km (0x2160f41d) every km driven (speed × time), the last 50 kept.
+- Discharging: amber line when the battery is below the cut-off.
+- Without a car: `adb shell am start -n local.mg4drive/.ChargingActivity --ez demo true --ei page 1`.
+
 ## Slides on the driving screen (2026-12-11, v3.8)
 - Two fingers ◀▶: set temperature ±1° per 80 design px; two fingers ▲▼: fan ±1 per 40 px (the screen is short:
   the longer range takes the wide axis); one finger ◀▶: media

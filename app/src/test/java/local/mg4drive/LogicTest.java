@@ -244,4 +244,32 @@ public class LogicTest {
         assertEquals(3f, ScreenView.volumeGain(2f), 0.001f);        // a flick: 3x
         assertEquals(3f, ScreenView.volumeGain(10f), 0.001f);
     }
+
+    @Test public void chargingControlsOnlyAnswerOnTheChargingPage() {
+        float[][] points = {{400, 160}, {1100, 160}, {400, 350}, {1500, 350}};      // −, +, 6 A, Max
+        int[] onCharging = {ChargingActivity.MINUS, ChargingActivity.PLUS, 4, 7};
+        for (int i = 0; i < points.length; i++) {
+            assertEquals(onCharging[i], ChargingActivity.hit(ChargingActivity.CHARGING, points[i][0], points[i][1]));
+            assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.STATISTICS, points[i][0], points[i][1]));
+            assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.DISCHARGING, points[i][0], points[i][1]));
+        }
+        for (int page = 0; page < 3; page++) {
+            for (int to = 0; to < 3; to++) assertEquals(ChargingActivity.NAV + to, ChargingActivity.hit(page, 100, 120 + 128 * to));
+            assertEquals(ChargingActivity.CLOSE, ChargingActivity.hit(page, 100, 600));
+        }
+    }
+
+    @Test public void consumptionKeepsTheLast50Km() {
+        assertEquals(1f, ConsumptionLog.distance(3600f, 1000), 1e-4);
+        assertEquals(0f, ConsumptionLog.distance(100f, 60_000), 0);                // the unit slept
+        assertEquals(0f, ConsumptionLog.distance(null, 1000), 0);
+        assertNull(ConsumptionLog.average(ConsumptionLog.parse("")));
+        String saved = "";
+        for (int i = 0; i < 60; i++) saved = ConsumptionLog.append(saved, i);
+        float[] points = ConsumptionLog.parse(saved);
+        assertEquals(50, points.length);
+        assertEquals(10f, points[0], 0);
+        assertEquals(59f, points[49], 0);
+        assertEquals(34.5f, ConsumptionLog.average(points), 1e-3);
+    }
 }
