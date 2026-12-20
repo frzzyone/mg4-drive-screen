@@ -97,9 +97,15 @@ Statistics, Discharging (rows at y 64 / 192 / 320, 112 high; current white with 
   page: Discharging's −/+ sit exactly where the charge limit's are.
 - Statistics: amber = energy out of the battery (Drive, AC and other, Total, the chart), blue = regen (Regen, the chart
   below zero), the headline white. Drive = total − AC and other (the car has no figure for it); Total leaves regen out.
-- Headline = the average of the recorded km ("Last N km"); before the first one, the car's own figure ("Now").
-  The car keeps no history: `ConsumptionLog` (started by JoystickFilter, so it records under any app) stores the car's
-  current kWh/100 km (0x2160f41d) every km driven (speed × time), the last 50 kept.
+- Two graphs, a tap on the graph switches (5.23). Both cover 50 km and come from `ConsumptionLog` (started by
+  JoystickFilter, so it records under any app; the car keeps no history). Distance = speed × time.
+  - "Consumption": the car's current kWh/100 km (0x2160f41d), stored every km, as a line.
+  - "Used / Regen" (settings_statistics_regen): pack V × A, read at 10 Hz while moving (1 Hz stopped), energy out and
+    back in summed separately per 250 m; amber up, blue down, the newest step at the right growing as it's driven.
+    Scale 30 up / 15 down, grows to 40 / 20, beyond that cut off. Stopped: use counts for 3 minutes (a traffic light, not
+    parking with the AC on), energy in never does (that's the charger).
+- Headline = the average over the graph shown ("Last N km"; Used / Regen: used − regen); before the first km, the car's
+  own figure ("Now"). The log compares our summed Wh with the car's since-start counters every km.
 - Discharging: amber line when the battery is below the cut-off.
 - Without a car: `adb shell am start -n local.mg4drive/.ChargingActivity --ez demo true --ei page 1`.
 

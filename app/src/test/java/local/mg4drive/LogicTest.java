@@ -250,13 +250,59 @@ public class LogicTest {
         int[] onCharging = {ChargingActivity.MINUS, ChargingActivity.PLUS, 4, 7};
         for (int i = 0; i < points.length; i++) {
             assertEquals(onCharging[i], ChargingActivity.hit(ChargingActivity.CHARGING, points[i][0], points[i][1]));
-            assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.STATISTICS, points[i][0], points[i][1]));
+            int there = ChargingActivity.hit(ChargingActivity.STATISTICS, points[i][0], points[i][1]);
+            assertTrue(there == ChargingActivity.NONE || there == ChargingActivity.GRAPH);
             assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.DISCHARGING, points[i][0], points[i][1]));
         }
+        assertEquals(ChargingActivity.GRAPH, ChargingActivity.hit(ChargingActivity.STATISTICS, 1300, 120));
+        assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.STATISTICS, 1700, 540));   // battery heating
         for (int page = 0; page < 3; page++) {
             for (int to = 0; to < 3; to++) assertEquals(ChargingActivity.NAV + to, ChargingActivity.hit(page, 100, 120 + 128 * to));
             assertEquals(ChargingActivity.CLOSE, ChargingActivity.hit(page, 100, 600));
         }
+    }
+
+    @Test public void consumptionMeter() {
+        ConsumptionLog.Meter m = new ConsumptionLog.Meter();
+        assertFalse(m.add(2f, 0f, 1000));                  // parked since the start: the AC doesn't count
+        assertFalse(m.add(-50f, 0f, 1000));                // charging isn't regen
+        assertFalse(m.add(36f, 90f, 60_000));              // the unit slept
+        assertFalse(m.add(null, 90f, 1000));
+        assertFalse(m.add(36f, null, 1000));
+        assertEquals(0f, m.km + m.used + m.regen, 0);
+
+        assertFalse(m.add(36f, 90f, 1000));                // 25 m, 10 Wh
+        assertFalse(m.add(-18f, 90f, 1000));               // 25 m, 5 Wh back
+        assertFalse(m.add(3.6f, 0f, 1000));                // a traffic light: 1 Wh
+        assertFalse(m.add(-50f, 0f, 1000));                // still not regen
+        assertEquals(0.05f, m.km, 1e-5);
+        assertEquals(11f, m.used, 1e-3);
+        assertEquals(5f, m.regen, 1e-3);
+        for (int i = 0; i < 200; i++) m.add(3.6f, 0f, 1000);   // 3 minutes stopped count, not more
+        assertEquals(189f, m.used, 1.5);
+
+        m = new ConsumptionLog.Meter();
+        int n = 0;
+        while (!m.add(36f, 108f, 1000)) n++;               // 30 m a second
+        assertEquals(8, n);
+        m.next();
+        assertEquals(0.02f, m.km, 1e-5);                   // 270 m: the rest goes to the next step
+        assertEquals(0f, m.used, 0);
+    }
+
+    @Test public void energyKeepsTheLast50Km() {
+        assertNull(new ConsumptionLog.Trace(ConsumptionLog.parse(""), 0.5f, 100, 0).average());
+        float[] steps = ConsumptionLog.pairs("1,2,3");     // cut short: whole steps only
+        assertEquals(2, steps.length);
+        for (int i = 0; i < 250; i++) steps = ConsumptionLog.append(steps, i < 100 ? 1000 : 50, 10);
+        assertEquals(2 * ConsumptionLog.STEPS, steps.length);
+        assertEquals(1000f, steps[98], 0);                 // step 99, the last of the old ones
+        assertEquals(50f, steps[100], 0);
+        steps = new float[0];
+        for (int i = 0; i < 8; i++) steps = ConsumptionLog.append(steps, 50, 10);
+        ConsumptionLog.Trace t = new ConsumptionLog.Trace(steps, 0, 0, 0);
+        assertEquals(2f, t.distance(), 1e-5);
+        assertEquals(16f, t.average(), 1e-3);              // 320 Wh over 2 km
     }
 
     @Test public void consumptionKeepsTheLast50Km() {
