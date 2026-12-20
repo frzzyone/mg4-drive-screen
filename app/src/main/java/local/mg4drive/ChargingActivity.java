@@ -65,8 +65,8 @@ public class ChargingActivity extends Activity {
     private Page page;
     private volatile boolean running, demo;
     private static boolean energy = true;                    // Statistics shows graph 2; kept until the app restarts
-    static final String[] LEVELS = {"2.5 min", "5 km", "50 km"};
-    private static int level = 2;                            // of graph 2; kept as well
+    static final String[] LEVELS = {"2.5 min", "25 min", "2 hours"};
+    private static int level = 1;                            // of graph 2; kept as well
     private volatile ConsumptionLog.Track track;                     // graph 2's record, the demo's own in a demo
 
     private final Runnable poll = new Runnable() {
@@ -147,13 +147,13 @@ public class ChargingActivity extends Activity {
         return v;
     }
 
-    /** A made-up drive (town, a fast road, a descent, town) through the real meters; 50 km done, then it goes on at 10 Hz. */
+    /** A made-up drive (town, a fast road, a descent, town) through the real recorder; over 2 hours done, then it goes on at 10 Hz. */
     private static final class DemoTrack {
-        final ConsumptionLog.Track track = new ConsumptionLog.Track(new float[0], new float[0]);
+        final ConsumptionLog.Track track = new ConsumptionLog.Track();
         private final java.util.Random r = new java.util.Random(4);
         private float speed, goal = 50, km;
 
-        DemoTrack() { while (km < 50.1f) drive(); }
+        DemoTrack() { for (int i = 0; i < 80_000; i++) drive(); }
 
         /** 0.1 s. */
         void drive() {
@@ -162,7 +162,7 @@ public class ChargingActivity extends Activity {
             float a = Math.max(-1.5f, Math.min(1.5f, (goal - speed) / 3.6f / 4)), ms = speed / 3.6f;
             float wheel = ms * (1750 * (a + (km > 34 && km < 37 ? -0.5f : 0)) + 170 + 0.42f * ms * ms) / 1000;
             track.add(1 + (wheel > 0 ? wheel / 0.9f : Math.max(-60, wheel * 0.75f)), speed, 100);
-            km += ms / 10_000;
+            km = (km + ms / 10_000) % 50;
             speed = Math.max(0, speed + a * 0.36f);
         }
     }
@@ -346,16 +346,14 @@ public class ChargingActivity extends Activity {
         /** Amber = energy out of the battery, blue = regen, as the power bar. */
         private void drawStatistics(Canvas c) {
             ConsumptionLog.Track track = ChargingActivity.this.track;
-            boolean live = energy && level == 0;
-            ConsumptionLog.Trace t = !energy || live || track == null ? null : track.trace(level == 1);
-            Float average = t != null ? t.average() : energy ? null : ConsumptionLog.average(v.history),
-                    shown = live ? track == null ? null : track.kw()
+            Float average = energy ? null : ConsumptionLog.average(v.history),
+                    shown = energy ? track == null ? null : track.kw()
                             : average != null ? average : v.perKm;             // first km: the car's figure now
             String text = shown == null ? "–" : String.format(java.util.Locale.ROOT, "%.1f", shown);
-            big(c, colStart(3), false, TOP, text, live ? "kW" : "kWh/100 km");
+            big(c, colStart(3), false, TOP, text, energy ? "kW" : "kWh/100 km");
             label.setColor(HAZE);                            // num still has big()'s size
-            c.drawText(average != null ? "Last " + (t != null ? (int) t.distance() : v.history.length) + " km" : "Now",
-                    colStart(3) + num.measureText(text) + 12, TOP + 48, label);
+            c.drawText(average != null ? "Last " + v.history.length + " km" : "Now", colStart(3) + num.measureText(text) + 12, TOP + 48, label);
+
             label.setTextAlign(Paint.Align.RIGHT);
             c.drawText("Battery heating", colEnd(10), TOP + PH / 2 + 14, label);
             label.setTextAlign(Paint.Align.LEFT);
@@ -365,9 +363,7 @@ public class ChargingActivity extends Activity {
             plate(c, 12, 1, TOP, known && v.heating == 0 ? WHITE : KERB);
             plateText(c, 12, 1, TOP, "On", known && v.heating == 0 ? ASPHALT : DIM);
 
-            if (live) drawBars(c, track == null ? new float[0] : track.live(), ConsumptionLog.LIVE, 1, 40, 20,
-                    PowerScale.START_DRAW, PowerScale.START_REGEN, "2.5 min ago");
-            else if (energy) drawEnergy(c, t);
+            if (energy) drawPower(c, track == null ? new float[0] : track.bars(level));
             else drawChart(c, colStart(3), colEnd(12), GRAPH_T, GRAPH_B);
 
             label.setColor(HAZE);
@@ -441,34 +437,25 @@ public class ChargingActivity extends Activity {
             fill.setStyle(Paint.Style.FILL);
         }
 
-        /** kWh/100 km per step, the newest growing as it's driven. Short steps swing more, so their scale goes further. */
-        private void drawEnergy(Canvas c, ConsumptionLog.Trace t) {
-            float[] s = t == null ? new float[0] : ConsumptionLog.append(t.steps, t.used, t.regen);   // the live step takes the oldest's place
-            int more = level == 1 ? 2 : 1;
-            drawBars(c, s, ConsumptionLog.STEPS, t == null ? 0 : 1 / t.stepKm / 10, 30 * more, 15 * more, 40 * more, 20 * more,
-                    t == null || t.steps.length == 0 ? "Fills in as you drive" : LEVELS[level] + " ago");
-        }
-
         /**
-         * Pairs (used, recovered), the newest at the right; count of them fill the width. Amber above zero, blue below. The
-         * scale starts at up/down and grows to the caps; a bar beyond is cut off, so one hard start can't flatten the rest.
+         * Pairs (kW out, kW in), one px each, the newest at the right. Amber above zero, blue below. The scale starts at
+         * 40 up / 20 down and grows to the car's limits.
          */
-        private void drawBars(Canvas c, float[] s, int count, float scale, float up, float down, float maxUp, float maxDown, String oldest) {
-            float left = colStart(3), right = colEnd(12), top = GRAPH_T, bottom = GRAPH_B;
-            for (int i = 0; i < s.length; i += 2) { up = Math.max(up, s[i] * scale); down = Math.max(down, s[i + 1] * scale); }
-            up = Math.min(up, maxUp);
-            down = Math.min(down, maxDown);
-            float unit = (bottom - top) / (up + down), zero = top + up * unit, w = (right - left) / count;
+        private void drawPower(Canvas c, float[] s) {
+            float left = colStart(3), right = colEnd(12), top = GRAPH_T, bottom = GRAPH_B, up = 40, down = 20;
+            for (int i = 0; i < s.length; i += 2) { up = Math.max(up, s[i]); down = Math.max(down, s[i + 1]); }
+            up = Math.min(up, PowerScale.START_DRAW);
+            down = Math.min(down, PowerScale.START_REGEN);
+            float unit = (bottom - top) / (up + down), zero = top + up * unit;
             for (int i = 0; i < s.length; i += 2) {
-                int back = (s.length - i) / 2;                             // 1 = the newest
-                float x1 = Math.round(right - back * w), x2 = Math.round(right - (back - 1) * w);
+                float x = right - (s.length - i) / 2;
                 if (s[i] > 0) {
                     fill.setColor(AMBER);
-                    c.drawRect(x1, zero - Math.min(up, s[i] * scale) * unit, x2, zero, fill);
+                    c.drawRect(x, zero - Math.min(up, s[i]) * unit, x + 1, zero, fill);
                 }
                 if (s[i + 1] > 0) {
                     fill.setColor(BLUE);
-                    c.drawRect(x1, zero, x2, zero + Math.min(down, s[i + 1] * scale) * unit, fill);
+                    c.drawRect(x, zero, x + 1, zero + Math.min(down, s[i + 1]) * unit, fill);
                 }
             }
             fill.setColor(TICK);
@@ -476,7 +463,7 @@ public class ChargingActivity extends Activity {
             num.setTextSize(32);
             num.setColor(HAZE);
             num.setTextAlign(Paint.Align.LEFT);
-            c.drawText(oldest, left, bottom + 40, num);
+            c.drawText(LEVELS[level] + " ago", left, bottom + 40, num);
             num.setTextAlign(Paint.Align.RIGHT);
             c.drawText("Now", right, bottom + 40, num);
             num.setTextAlign(Paint.Align.CENTER);

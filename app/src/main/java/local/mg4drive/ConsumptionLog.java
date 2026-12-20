@@ -7,20 +7,20 @@ import android.os.HandlerThread;
 import android.os.SystemClock;
 
 /**
- * The last 50 km, for the Statistics page's two graphs. Started by JoystickFilter, so it records whatever app is in
- * front (the driving screen's own 10 Hz poll stops when it's left). Read only. Distance = speed × time: no confirmed
- * odometer property.
- * 1. The car's own current kWh/100 km, stored every km (the car keeps no history; SAIC's app keeps its own too).
- * 2. Energy used and energy recovered: pack voltage × current, at three levels (Track).
+ * The Statistics page's two graphs. Started by JoystickFilter, so it records whatever app is in front (the driving
+ * screen's own 10 Hz poll stops when it's left). Read only. Distance = speed × time: no confirmed odometer property.
+ * 1. The car's own current kWh/100 km, stored every km for 50 km (the car keeps no history; SAIC's app keeps its own too).
+ * 2. Battery power out and in (pack voltage × current) over the last 2.5 minutes, 25 minutes and 2 hours (Track).
  */
 final class ConsumptionLog {
     static final int PER_KM = 0x2160f41d;                 // ID_ELEC_CSUMP_PERKM, float kWh/100 km, SAIC's "Current"
     static final int KEEP = 50;                           // graph 1: points, one per km
-    static final float STEP_KM = 0.25f, FINE_KM = 0.025f; // graph 2
-    static final int STEPS = 200;                         // steps = 50 km and 5 km
-    static final int LIVE = 1544;                         // readings, 0.1 s each: one per px of the graph, 2.5 minutes
-    private static final long MOVING_MS = 100, STOPPED_MS = 1000;
-    private static final String PREFS = "consumption", KEY = "km", STEPS_KEY = "steps", FINE_KEY = "fine";
+    static final int PX = 1544;                           // graph 2: its width, in px
+    static final int[] PX_MS = {100, 1000, 5000};         // time per px at each level: 2.5 min, 25 min, 2 h
+    static final float MOVING_KMH = 1;
+    static final long GAP_MS = 3000;                      // longer between readings: the unit slept
+    private static final long MOVING_MS = 100, STOPPED_MS = 1000, SAVE_MS = 60_000;
+    private static final String PREFS = "consumption", KEY = "km", POWER_KEY = "power";   // + level, from 1
     private static boolean started;
     private static Track track;
     static volatile Runnable onReading;                   // set while the Statistics page shows; called on the recorder's thread
@@ -38,10 +38,11 @@ final class ConsumptionLog {
         t.start();
         Handler bg = new Handler(t.getLooper());
         bg.post(new Runnable() {
-            // ponytail: what's driven since the last 250 m point is lost when the process restarts
+            // ponytail: up to the last minute of graph 2 is lost when the process restarts
             private final Track track = track(app);
             private float km;                             // graph 1
-            private long last;
+            private int count;                            // km since the process started
+            private long last, saved;
 
             @Override public void run() {
                 long began = SystemClock.uptimeMillis(), next = STOPPED_MS;
@@ -53,7 +54,7 @@ final class ConsumptionLog {
                         kw = Values.powerKw(car.getFloat(MainActivity.PACK_V, MainActivity.GLOBAL),
                                 car.getFloat(MainActivity.PACK_A, MainActivity.GLOBAL));
                     }
-                    if (page != null || speed != null && Math.abs(speed) >= Meter.MOVING_KMH) next = MOVING_MS;
+                    if (page != null || speed != null && Math.abs(speed) >= MOVING_KMH) next = MOVING_MS;
                     long now = SystemClock.elapsedRealtime();
                     long ms = last == 0 ? 0 : now - last;
                     last = now;
@@ -62,14 +63,15 @@ final class ConsumptionLog {
                         km -= 1;
                         Float v = reading(car);
                         if (v != null) prefs(app).edit().putString(KEY, append(prefs(app).getString(KEY, ""), v)).apply();
-                    }
-                    if (track.add(kw, speed, ms)) {
-                        prefs(app).edit().putString(STEPS_KEY, join(track.coarse.steps))
-                                .putString(FINE_KEY, join(track.fine.steps)).apply();
-                        if (++track.count % 4 == 0) Logbook.i("consumption: " + track.count / 4 + " km, used " + track.used
-                                + " Wh, regen " + track.regen
+                        Logbook.i("consumption: " + ++count + " km, used " + track.used + " Wh, regen " + track.regen
                                 + " Wh; car since start: total " + car.getFloat(ChargingActivity.START_TOTAL, MainActivity.GLOBAL)
                                 + ", regen " + car.getFloat(ChargingActivity.START_REGEN, MainActivity.GLOBAL) + " kWh");
+                    }
+                    if (track.add(kw, speed, ms) && now - saved >= SAVE_MS) {
+                        saved = now;
+                        SharedPreferences.Editor e = prefs(app).edit();
+                        for (int i = 1; i < PX_MS.length; i++) e.putString(POWER_KEY + i, track.save(i));
+                        e.apply();
                     }
                     if (page != null) page.run();
                 } catch (RuntimeException e) {
@@ -85,7 +87,10 @@ final class ConsumptionLog {
 
     /** Graph 2's record, shared by the recorder and the page. */
     static synchronized Track track(Context ctx) {
-        if (track == null) track = new Track(pairs(prefs(ctx).getString(STEPS_KEY, "")), pairs(prefs(ctx).getString(FINE_KEY, "")));
+        if (track == null) {
+            track = new Track();
+            for (int i = 1; i < PX_MS.length; i++) track.load(i, prefs(ctx).getString(POWER_KEY + i, ""));
+        }
         return track;
     }
 
@@ -98,7 +103,7 @@ final class ConsumptionLog {
 
     /** km driven in ms at speed km/h; a gap over 3 s (the unit slept) counts as nothing. */
     static float distance(Float kmh, long ms) {
-        return kmh == null || ms <= 0 || ms > Meter.GAP_MS ? 0 : Math.abs(kmh) * ms / 3_600_000f;
+        return kmh == null || ms <= 0 || ms > GAP_MS ? 0 : Math.abs(kmh) * ms / 3_600_000f;
     }
 
     static String append(String saved, float v) {
@@ -115,119 +120,87 @@ final class ConsumptionLog {
         return sum / points.length;
     }
 
-    /**
-     * Graph 2 at three levels: kWh per 250 m over 50 km and per 25 m over 5 km (both saved), and the raw power of the last
-     * 2.5 minutes (in memory). Written by the recorder, drawn by the page.
-     */
+    /** Graph 2 at three levels. Written by the recorder, drawn by the page. The last 2.5 minutes are in memory only. */
     static final class Track {
-        final Meter coarse, fine;
-        private final float[] live = new float[LIVE];     // kW, a ring; 0 = unreadable or asleep
-        private int at;                                   // the oldest
+        private final Level[] levels = new Level[PX_MS.length];
         private Float kw;
-        float used, regen;                                // Wh since the process started, to check against the car;
-        int count;                                        // with the 250 m steps: the recorder's only
+        float used, regen;                                // Wh since the process started, to check against the car
 
-        Track(float[] coarse, float[] fine) {
-            this.coarse = new Meter(STEP_KM, coarse);
-            this.fine = new Meter(FINE_KM, fine);
-        }
+        Track() { for (int i = 0; i < levels.length; i++) levels[i] = new Level(PX_MS[i]); }
 
-        /** One reading, held for ms; true = a 250 m step is full. */
+        /** One reading, held for ms; false = left out: unreadable, or the unit slept. */
         synchronized boolean add(Float kw, Float kmh, long ms) {
             this.kw = kw;
-            float p = kw == null || ms > Meter.GAP_MS ? 0 : kw;
-            for (long n = Math.min(LIVE, Math.round(ms / 100.0)); n > 0; n--) {    // 1 s apart when stopped with no page open
-                live[at] = p;
-                at = (at + 1) % LIVE;
-            }
-            if (fine.add(kw, kmh, ms)) fine.next();
-            if (!coarse.add(kw, kmh, ms)) return false;
-            used += coarse.used;
-            regen += coarse.regen;
-            coarse.next();
+            if (kw == null || ms <= 0 || ms > GAP_MS) return false;
+            levels[0].add(kw, Math.round(ms / 100.0) * 100);   // whole px, so every 10 Hz reading moves it by exactly one
+            for (int i = 1; i < levels.length; i++) levels[i].add(kw, ms);
+            float wh = kw * ms / 3600;
+            if (wh > 0) used += wh;
+            else if (kmh != null && Math.abs(kmh) >= MOVING_KMH) regen -= wh;    // into a standing car: the charger
             return true;
         }
 
         synchronized Float kw() { return kw; }
 
-        synchronized Trace trace(boolean fine) { return (fine ? this.fine : coarse).trace(); }
+        synchronized float[] bars(int level) { return levels[level].bars(); }
 
-        /** kW out, kW in, per reading, oldest first. */
-        synchronized float[] live() {
-            float[] out = new float[2 * LIVE];
-            for (int i = 0; i < LIVE; i++) {
-                float p = live[(at + i) % LIVE];
-                out[2 * i] = Math.max(0, p);
-                out[2 * i + 1] = Math.max(0, -p);
+        synchronized String save(int level) { return levels[level].save(); }
+
+        synchronized void load(int level, String saved) { levels[level].load(saved); }
+    }
+
+    /** One px per pxMs: the average kW out and the average kW in over it, kept apart. */
+    static final class Level {
+        private final int pxMs;
+        private final float[] ring = new float[2 * PX];   // kW out, kW in
+        private int at;                                   // the oldest
+        private float out, in;                            // kW × ms of the px being filled
+        private long filled;                              // ms
+
+        Level(int pxMs) { this.pxMs = pxMs; }
+
+        void add(float kw, long ms) {
+            while (ms > 0) {
+                long part = Math.min(ms, pxMs - filled);
+                if (kw > 0) out += kw * part; else in -= kw * part;
+                filled += part;
+                ms -= part;
+                if (filled < pxMs) return;
+                push(out / pxMs, in / pxMs);
+                out = in = 0;
+                filled = 0;
             }
-            return out;
-        }
-    }
-
-    /** Never changed once made: the page draws it on another thread. */
-    static final class Trace {
-        final float stepKm;
-        final float[] steps;                              // Wh used, Wh recovered, per stepKm, oldest first
-        final float km, used, regen;                      // the step being driven
-
-        Trace(float stepKm, float[] steps, float km, float used, float regen) {
-            this.stepKm = stepKm; this.steps = steps; this.km = km; this.used = used; this.regen = regen;
         }
 
-        float distance() { return steps.length / 2 * stepKm + km; }
-
-        /** kWh/100 km over everything recorded, regen taken off; null before the first km. */
-        Float average() {
-            if (distance() < 1) return null;
-            float wh = used - regen;
-            for (int i = 0; i < steps.length; i += 2) wh += steps[i] - steps[i + 1];
-            return wh / distance() / 10;
-        }
-    }
-
-    /** Adds up one step at a time. */
-    static final class Meter {
-        static final float MOVING_KMH = 1;
-        static final long GAP_MS = 3000,                  // longer between readings: the unit slept
-                STOP_MS = 180_000;                        // a traffic light counts; parked with the AC on doesn't
-        final float stepKm;
-        float[] steps;                                    // the full ones, as Trace; replaced, never changed
-        float km, used, regen;                            // km, Wh, Wh
-        private long stopped = STOP_MS;
-
-        Meter(float stepKm, float[] steps) { this.stepKm = stepKm; this.steps = steps; }
-
-        /** kW and km/h held for ms; true = the step is full. Power into a standing car is the charger, not regen. */
-        boolean add(Float kw, Float kmh, long ms) {
-            if (kw == null || kmh == null || ms <= 0 || ms > GAP_MS) return false;
-            boolean moving = Math.abs(kmh) >= MOVING_KMH;
-            stopped = moving ? 0 : stopped + ms;
-            if (!moving && (kw < 0 || stopped > STOP_MS)) return false;
-            float wh = kw * ms / 3600;
-            if (wh > 0) used += wh; else regen -= wh;
-            if (moving) km += distance(kmh, ms);
-            return km >= stepKm;
+        private void push(float out, float in) {
+            ring[at] = out;
+            ring[at + 1] = in;
+            at = (at + 2) % ring.length;
         }
 
-        /** Keeps the full step; the next one starts with the distance left over. */
-        void next() { steps = append(steps, used, regen); km -= stepKm; used = 0; regen = 0; }
+        /** Oldest first; the px being filled comes last, in the oldest's place. */
+        float[] bars() {
+            int skip = filled > 0 ? 2 : 0;
+            float[] all = new float[ring.length];
+            for (int i = skip; i < all.length; i++) all[i - skip] = ring[(at + i) % ring.length];
+            if (filled > 0) {
+                all[all.length - 2] = out / filled;
+                all[all.length - 1] = in / filled;
+            }
+            return all;
+        }
 
-        Trace trace() { return new Trace(stepKm, steps, km, used, regen); }
-    }
+        /** The full px in 0.1 kW. */
+        String save() {
+            StringBuilder s = new StringBuilder();
+            for (int i = 0; i < ring.length; i++) s.append(i == 0 ? "" : ",").append(Math.round(ring[(at + i) % ring.length] * 10));
+            return s.toString();
+        }
 
-    static String join(float[] steps) {
-        StringBuilder s = new StringBuilder();
-        for (float f : steps) s.append(s.length() == 0 ? "" : ",").append(f);
-        return s.toString();
-    }
-
-    static float[] append(float[] steps, float used, float regen) {
-        int from = Math.max(0, steps.length + 2 - 2 * STEPS), n = steps.length - from;
-        float[] out = new float[n + 2];
-        System.arraycopy(steps, from, out, 0, n);
-        out[n] = used;
-        out[n + 1] = regen;
-        return out;
+        void load(String saved) {
+            float[] all = parse(saved);
+            for (int i = 0; i + 1 < all.length; i += 2) push(all[i] / 10, all[i + 1] / 10);
+        }
     }
 
     static float[] parse(String saved) {
@@ -236,11 +209,5 @@ final class ConsumptionLog {
         float[] out = new float[parts.length];
         for (int i = 0; i < out.length; i++) out[i] = Float.parseFloat(parts[i]);
         return out;
-    }
-
-    /** Whole steps only. */
-    static float[] pairs(String saved) {
-        float[] all = parse(saved);
-        return java.util.Arrays.copyOf(all, all.length / 2 * 2);
     }
 }

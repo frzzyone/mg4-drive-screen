@@ -90,8 +90,8 @@ key-filter services such as MG4Control still see it), the link
   the plate flashes for 180 ms (unlit → #4A525C, lit white → #C9CCC4) with the system click (only if touch sounds are on).
   A tap counts only if it ends on what it started on.
 
-## Charging pages (`ChargingActivity`, 5.25)
-Pictures: settings_statistics (_5km, _live, _consumption), settings_charging, settings_discharging (_grid.png). Page list in
+## Charging pages (`ChargingActivity`, 5.26)
+Pictures: settings_statistics (_live, _2h, _consumption), settings_charging, settings_discharging (_grid.png). Page list in
 columns 1–2: Statistics (the one it opens on), Charging, Discharging (rows at y 64 / 192 / 320, 112 high; current white with
 a bar, others dim), Close at y 544. The Charging and Discharging pictures are older mockups with another page list.
 - Dim text on a plate = its write isn't switched on. On: charge limit and AC current, on Charging. Taps are tested per
@@ -105,17 +105,16 @@ a bar, others dim), Close at y 544. The Charging and Discharging pictures are ol
   Drive, Acc, Regen, Total (ending at columns 6, 8, 10, 12), down to y 656.
 - Two graphs, a tap on the graph switches. Both come from `ConsumptionLog` (started by JoystickFilter, so it records
   under any app; the car keeps no history). Distance = speed × time.
-  - "Used / Regen", shown first: pack V × A, energy out and back in summed separately; amber up, blue down, the newest at the
-    right. Three levels, all redrawn with every reading, 10 a second while the page is open (the recorder alone: 10 Hz
-    moving, 1 Hz stopped):
-    - 2.5 min: raw power in kW, one px per reading (1544). In memory only. Scale 40 up / 20 down, grows to 160 / 80.
-    - 5 km: kWh/100 km per 25 m. Scale 60 / 30, grows to 80 / 40, beyond that cut off.
-    - 50 km (the default): kWh/100 km per 250 m. Scale 30 / 15, grows to 40 / 20, beyond that cut off.
-    In the two km levels the newest step grows as it's driven, and use while stopped counts for 3 minutes (a traffic
-    light, not parking with the AC on), energy in never does (that's the charger). 2.5 min shows everything, the charger too.
-  - "Consumption" (settings_statistics_consumption): the car's current kWh/100 km (0x2160f41d), stored every km, as a line.
-- Headline = the average over the graph shown ("Last N km"; Used / Regen: used − regen); before the first km, the car's
-  own figure ("Now"); for 2.5 min, the power now in kW. The log compares our summed Wh with the car's counters every km.
+  - "Used / Regen", shown first: battery power in kW (pack V × A) over time, amber out, blue in, the newest at the right.
+    Three levels, 1544 px each, all redrawn with every reading, 10 a second while the page is open (the recorder alone:
+    10 Hz moving, 1 Hz stopped). One px is 0.1 s (2.5 min, one reading), 1 s (25 min, the default) or 5 s (2 hours); in
+    the last two it's the average power out and the average power in, kept apart, and the newest px changes as it fills.
+    Scale 40 up / 20 down, grows to 160 / 80. Time when the unit sleeps or the power is unreadable is left out, so the
+    drives join up. 25 min and 2 hours are saved every minute; 2.5 min is in memory only. Charging shows as blue too.
+  - "Consumption" (settings_statistics_consumption): the car's current kWh/100 km (0x2160f41d), stored every km for 50 km,
+    as a line.
+- Headline: Used / Regen, the power now in kW; Consumption, the average over the graph ("Last N km"), before the first km
+  the car's own figure ("Now"). The log compares our summed Wh with the car's since-start counters every km.
 - Discharging: amber line when the battery is below the cut-off.
 - Without a car: `adb shell am start -n local.mg4drive/.ChargingActivity --ez demo true` (`--ei page 1` Charging, `2` Discharging).
 

@@ -263,70 +263,47 @@ public class LogicTest {
         }
     }
 
-    @Test public void consumptionMeter() {
-        ConsumptionLog.Meter m = new ConsumptionLog.Meter(ConsumptionLog.STEP_KM, new float[0]);
-        assertFalse(m.add(2f, 0f, 1000));                  // parked since the start: the AC doesn't count
-        assertFalse(m.add(-50f, 0f, 1000));                // charging isn't regen
-        assertFalse(m.add(36f, 90f, 60_000));              // the unit slept
-        assertFalse(m.add(null, 90f, 1000));
-        assertFalse(m.add(36f, null, 1000));
-        assertEquals(0f, m.km + m.used + m.regen, 0);
+    @Test public void powerAtThreeLevels() {
+        ConsumptionLog.Track t = new ConsumptionLog.Track();
+        int end = 2 * ConsumptionLog.PX;
+        for (int i = 0; i < 600; i++) assertTrue(t.add(i % 2 == 0 ? 36f : -18f, 72f, 100));    // a minute
+        float[] b = t.bars(0);                             // one px per reading, the newest last
+        assertEquals(end, b.length);
+        assertEquals(18f, b[end - 1], 0);
+        assertEquals(0f, b[end - 2], 0);
+        assertEquals(36f, b[end - 4], 0);
+        assertEquals(0f, b[end - 2 * 601], 0);             // nothing before the first
+        b = t.bars(1);                                     // 60 px: out and in don't cancel
+        assertEquals(18f, b[end - 2 * 60], 1e-2);
+        assertEquals(9f, b[end - 2 * 60 + 1], 1e-2);
+        assertEquals(0f, b[end - 2 * 61], 0);
+        assertEquals(18f, t.bars(2)[end - 2 * 12], 1e-2);  // 12 px
+        assertEquals(0f, t.bars(2)[end - 2 * 13], 0);
+        assertEquals(300f, t.used, 0.1);                   // 36 kW for half a minute
+        assertEquals(150f, t.regen, 0.1);
 
-        assertFalse(m.add(36f, 90f, 1000));                // 25 m, 10 Wh
-        assertFalse(m.add(-18f, 90f, 1000));               // 25 m, 5 Wh back
-        assertFalse(m.add(3.6f, 0f, 1000));                // a traffic light: 1 Wh
-        assertFalse(m.add(-50f, 0f, 1000));                // still not regen
-        assertEquals(0.05f, m.km, 1e-5);
-        assertEquals(11f, m.used, 1e-3);
-        assertEquals(5f, m.regen, 1e-3);
-        for (int i = 0; i < 200; i++) m.add(3.6f, 0f, 1000);   // 3 minutes stopped count, not more
-        assertEquals(189f, m.used, 1.5);
+        assertTrue(t.add(50f, 72f, 100));                  // the px being filled moves with every reading
+        assertEquals(50f, t.bars(1)[end - 2], 1e-3);
+        assertEquals(50f, t.bars(2)[end - 2], 1e-3);
+        assertEquals(18f, t.bars(2)[end - 4], 1e-2);
 
-        m = new ConsumptionLog.Meter(ConsumptionLog.STEP_KM, new float[0]);
-        int n = 0;
-        while (!m.add(36f, 108f, 1000)) n++;               // 30 m a second
-        assertEquals(8, n);
-        m.next();
-        assertEquals(0.02f, m.km, 1e-5);                   // 270 m: the rest goes to the next step
-        assertEquals(0f, m.used, 0);
-    }
+        b = t.bars(0);
+        assertFalse(t.add(36f, 72f, 8 * 3_600_000));       // a night asleep and unreadable power are left out
+        assertFalse(t.add(null, 72f, 100));
+        assertArrayEquals(b, t.bars(0), 0);
+        assertTrue(t.add(-7f, 0f, 1000));                  // the charger, read once a second: 10 px, but not regen
+        assertEquals(7f, t.bars(0)[end - 19], 0);
+        assertEquals(50f, t.bars(0)[end - 22], 0);
+        assertEquals(150f, t.regen, 0.1);
 
-    @Test public void energyKeepsTheLast50Km() {
-        assertNull(new ConsumptionLog.Trace(0.25f, ConsumptionLog.parse(""), 0.5f, 100, 0).average());
-        float[] steps = ConsumptionLog.pairs("1,2,3");     // cut short: whole steps only
-        assertEquals(2, steps.length);
-        for (int i = 0; i < 250; i++) steps = ConsumptionLog.append(steps, i < 100 ? 1000 : 50, 10);
-        assertEquals(2 * ConsumptionLog.STEPS, steps.length);
-        assertEquals(1000f, steps[98], 0);                 // step 99, the last of the old ones
-        assertEquals(50f, steps[100], 0);
-        steps = new float[0];
-        for (int i = 0; i < 8; i++) steps = ConsumptionLog.append(steps, 50, 10);
-        ConsumptionLog.Trace t = new ConsumptionLog.Trace(0.25f, steps, 0, 0, 0);
-        assertEquals(2f, t.distance(), 1e-5);
-        assertEquals(16f, t.average(), 1e-3);              // 320 Wh over 2 km
-    }
+        for (int i = 0; i < 100; i++) t.add(1f, 72f, 103);  // a late reading is still one px
+        assertEquals(7f, t.bars(0)[end - 2 * 101 + 1], 0);
 
-    @Test public void energyAtThreeLevels() {
-        ConsumptionLog.Track t = new ConsumptionLog.Track(new float[0], new float[0]);
-        int full = 0;
-        for (int i = 0; i < 500; i++) if (t.add(i % 2 == 0 ? 36f : -18f, 72f, 100)) full++;    // 2 m each: 1 km in 50 s
-        assertEquals(3.5, full, 0.5);
-        assertEquals(1f, t.trace(false).distance(), 1e-3);
-        assertEquals(1f, t.trace(true).distance(), 1e-3);
-        assertEquals(39.5, t.trace(true).steps.length / 2, 0.5);
-        float[] live = t.live();                           // one px per reading, the newest last
-        int end = live.length;
-        assertEquals(2 * ConsumptionLog.LIVE, end);
-        assertEquals(18f, live[end - 1], 0);
-        assertEquals(0f, live[end - 2], 0);
-        assertEquals(36f, live[end - 4], 0);
-        assertEquals(0f, live[end - 2 * 501], 0);          // nothing before the first
-        t.add(5f, 0f, 1000);                               // stopped, read once a second: 10 px
-        live = t.live();
-        assertEquals(5f, live[end - 20], 0);
-        assertEquals(18f, live[end - 21], 0);
-        t.add(36f, 72f, 8 * 3_600_000);                    // a night asleep: all blank
-        for (float p : t.live()) assertEquals(0f, p, 0);
+        ConsumptionLog.Track again = new ConsumptionLog.Track();
+        again.load(1, "");
+        again.load(1, t.save(1));                          // after a restart: all but the px being filled
+        float[] was = t.bars(1), is = again.bars(1);
+        for (int i = 0; i < 100; i++) assertEquals(was[end - 4 - i], is[end - 2 - i], 0.051);
     }
 
     @Test public void consumptionKeepsTheLast50Km() {
