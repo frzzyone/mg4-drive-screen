@@ -228,7 +228,7 @@ public class ChargingActivity extends Activity {
     static final int NONE = 0, CLOSE = 1, MINUS = 2, PLUS = 3;     // 4..7 = 6 A, 8 A, 16 A, Max
     static final int GRAPH = 8;                                    // Statistics: the other graph
     static final int NAV = 10;                                     // + page number
-    static final int LEVEL = 20;                                   // Statistics: + graph 2's level, columns 5-6, 7-8, 9-10 under the graph
+    static final int LEVEL = 20;                                   // Statistics: + graph 2's level, columns 3-4, 5-6, 7-8 under the graph
 
     /**
      * What design point (x, y) is on, on that page. The controls exist on Charging only: Discharging's −/+ are in
@@ -241,7 +241,7 @@ public class ChargingActivity extends Activity {
             return NONE;
         }
         if (page == STATISTICS && y > GRAPH_B && y <= LEVEL_T + 64) {           // taller than the 48 px plates
-            for (int i = 0; i < LEVELS.length; i++) if (x >= colStart(5 + 2 * i) && x <= colEnd(6 + 2 * i)) return LEVEL + i;
+            for (int i = 0; i < LEVELS.length; i++) if (x >= colStart(3 + 2 * i) && x <= colEnd(4 + 2 * i)) return LEVEL + i;
         }
         if (page == STATISTICS && y >= GRAPH_T && y <= GRAPH_B + 48) return GRAPH;
         if (page != CHARGING) return NONE;
@@ -462,13 +462,11 @@ public class ChargingActivity extends Activity {
             c.drawRect(left, zero - 1, right, zero + 1, fill);
             num.setTextSize(32);
             num.setColor(HAZE);
-            num.setTextAlign(Paint.Align.LEFT);
-            c.drawText(LEVELS[level] + " ago", left, bottom + 40, num);
             num.setTextAlign(Paint.Align.RIGHT);
             c.drawText("Now", right, bottom + 40, num);
             num.setTextAlign(Paint.Align.CENTER);
             for (int i = 0; i < LEVELS.length; i++) {
-                plate(c, 5 + 2 * i, 2, LEVEL_T, 48, i == level ? WHITE : KERB);
+                plate(c, 3 + 2 * i, 2, LEVEL_T, 48, i == level ? WHITE : KERB);
                 num.setColor(i == level ? ASPHALT : WHITE);
                 c.drawText(LEVELS[i], r.centerX(), LEVEL_T + 35, num);
             }
@@ -582,7 +580,7 @@ public class ChargingActivity extends Activity {
                     finish();
                 } else if (t >= LEVEL && energy) {           // the plates aren't there on the other graph
                     level = t - LEVEL;
-                    flash(5 + 2 * level, LEVEL_T);
+                    flash(3 + 2 * level, LEVEL_T);
                 } else if (t >= NAV && t < LEVEL) {
                     playSoundEffect(android.view.SoundEffectConstants.CLICK);
                     current = t - NAV;

@@ -90,7 +90,7 @@ key-filter services such as MG4Control still see it), the link
   the plate flashes for 180 ms (unlit → #4A525C, lit white → #C9CCC4) with the system click (only if touch sounds are on).
   A tap counts only if it ends on what it started on.
 
-## Charging pages (`ChargingActivity`, 5.26)
+## Charging pages (`ChargingActivity`, 5.27)
 Pictures: settings_statistics (_live, _2h, _consumption), settings_charging, settings_discharging (_grid.png). Page list in
 columns 1–2: Statistics (the one it opens on), Charging, Discharging (rows at y 64 / 192 / 320, 112 high; current white with
 a bar, others dim), Close at y 544. The Charging and Discharging pictures are older mockups with another page list.
@@ -101,7 +101,7 @@ a bar, others dim), Close at y 544. The Charging and Discharging pictures are ol
   leaves regen out.
 - Statistics layout (the PNGs are emulator screenshots of the demo, no HTML): y 56–168 the headline with its two labels
   beside it, battery heating in columns 11–12; y 192–440 the graph across columns 3–12; y 448–496 its labels and, for Used /
-  Regen, the level plates in columns 5–6, 7–8, 9–10 (taps count from y 440 to 512); then the kWh table, a column each for
+  Regen, the level plates in columns 3–4, 5–6, 7–8 (they say how far back it goes; "Now" at the right end) (taps count from y 440 to 512); then the kWh table, a column each for
   Drive, Acc, Regen, Total (ending at columns 6, 8, 10, 12), down to y 656.
 - Two graphs, a tap on the graph switches. Both come from `ConsumptionLog` (started by JoystickFilter, so it records
   under any app; the car keeps no history). Distance = speed × time.
