@@ -254,8 +254,8 @@ public class LogicTest {
             assertTrue(there == ChargingActivity.NONE || there == ChargingActivity.GRAPH);
             assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.DISCHARGING, points[i][0], points[i][1]));
         }
-        assertEquals(ChargingActivity.GRAPH, ChargingActivity.hit(ChargingActivity.STATISTICS, 1300, 120));
-        assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.STATISTICS, 1700, 540));   // battery heating
+        assertEquals(ChargingActivity.GRAPH, ChargingActivity.hit(ChargingActivity.STATISTICS, 1300, 300));
+        assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.STATISTICS, 1700, 110));   // battery heating
         for (int page = 0; page < 3; page++) {
             for (int to = 0; to < 3; to++) assertEquals(ChargingActivity.NAV + to, ChargingActivity.hit(page, 100, 120 + 128 * to));
             assertEquals(ChargingActivity.CLOSE, ChargingActivity.hit(page, 100, 600));

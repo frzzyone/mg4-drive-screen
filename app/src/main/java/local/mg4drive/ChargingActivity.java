@@ -193,6 +193,8 @@ public class ChargingActivity extends Activity {
     static final float ROW1 = 104, ROW2 = 296, ROW3 = 488, PH = 112;   // plate tops; labels 48 above
     static final float NAV_DIVIDER = colStart(3) - 10, CLOSE_T = 544;   // nav/content edge for taps; no line drawn (user, 2026-12-18)
 
+    static final float TOP = 56, GRAPH_T = 192, GRAPH_B = 440;   // Statistics: figure and heating, the graph across the page, the table
+
     static final int NONE = 0, CLOSE = 1, MINUS = 2, PLUS = 3;     // 4..7 = 6 A, 8 A, 16 A, Max
     static final int GRAPH = 8;                                    // Statistics: the other graph
     static final int NAV = 10;                                     // + page number
@@ -207,7 +209,7 @@ public class ChargingActivity extends Activity {
             for (int i = 0; i < PAGES.length; i++) if (y >= navTop(i) && y <= navTop(i) + PH) return NAV + i;
             return NONE;
         }
-        if (page == STATISTICS && x >= colStart(6) && y >= 48 && y <= 240) return GRAPH;
+        if (page == STATISTICS && y >= GRAPH_T && y <= GRAPH_B + 48) return GRAPH;
         if (page != CHARGING) return NONE;
         boolean row1 = y >= ROW1 && y <= ROW1 + PH, row2 = y >= ROW2 && y <= ROW2 + PH;
         if (row1 && x >= colStart(3) && x <= colEnd(4)) return MINUS;
@@ -310,29 +312,30 @@ public class ChargingActivity extends Activity {
             int km = energy ? (int) v.trace.distance() : v.history.length;
             Float average = energy ? v.trace.average() : ConsumptionLog.average(v.history),
                     shown = average != null ? average : v.perKm;               // first km: the car's figure now
-            rowLabel(c, 3, ROW1, average != null ? "Last " + km + " km" : "Now");
-            big(c, colStart(3), false, ROW1, shown == null ? "–" : String.format(java.util.Locale.ROOT, "%.1f", shown), "kWh/100 km");
-            if (energy) drawEnergy(c, colStart(6), colEnd(12), 64, 184);
-            else drawChart(c, colStart(6), colEnd(12), 64, 184);
+            String text = shown == null ? "–" : String.format(java.util.Locale.ROOT, "%.1f", shown);
+            big(c, colStart(3), false, TOP, text, "kWh/100 km");
+            label.setColor(HAZE);                            // num still has big()'s size
+            c.drawText(average != null ? "Last " + km + " km" : "Now", colStart(3) + num.measureText(text) + 12, TOP + 48, label);
 
             label.setTextAlign(Paint.Align.RIGHT);
-            label.setColor(HAZE);
-            c.drawText("Since start", colEnd(6), ROW2 - 16, label);
-            c.drawText("Since charge", colEnd(8), ROW2 - 16, label);
+            c.drawText("Battery heating", colEnd(10), TOP + PH / 2 + 14, label);
             label.setTextAlign(Paint.Align.LEFT);
-            energyRow(c, 354, "Drive", HAZE, AMBER, drive(v.sinceStart), drive(v.sinceCharge));
-            energyRow(c, 418, "AC and other", HAZE, AMBER, v.sinceStart[1], v.sinceCharge[1]);
-            energyRow(c, 482, "Regen", HAZE, BLUE, v.sinceStart[2], v.sinceCharge[2]);
-            fill.setColor(TICK);
-            c.drawRect(colStart(3), 500, colEnd(8), 502, fill);
-            energyRow(c, 562, "Total", WHITE, AMBER, v.sinceStart[0], v.sinceCharge[0]);
-
-            rowLabel(c, 11, ROW3, "Battery heating");
             boolean known = v.heating != null;               // reads 0 = on
-            plate(c, 11, 1, ROW3, known && v.heating != 0 ? WHITE : KERB);
-            plateText(c, 11, 1, ROW3, "Off", known && v.heating != 0 ? ASPHALT : DIM);
-            plate(c, 12, 1, ROW3, known && v.heating == 0 ? WHITE : KERB);
-            plateText(c, 12, 1, ROW3, "On", known && v.heating == 0 ? ASPHALT : DIM);
+            plate(c, 11, 1, TOP, known && v.heating != 0 ? WHITE : KERB);
+            plateText(c, 11, 1, TOP, "Off", known && v.heating != 0 ? ASPHALT : DIM);
+            plate(c, 12, 1, TOP, known && v.heating == 0 ? WHITE : KERB);
+            plateText(c, 12, 1, TOP, "On", known && v.heating == 0 ? ASPHALT : DIM);
+
+            if (energy) drawEnergy(c, colStart(3), colEnd(12), GRAPH_T, GRAPH_B);
+            else drawChart(c, colStart(3), colEnd(12), GRAPH_T, GRAPH_B);
+
+            label.setColor(HAZE);
+            c.drawText("Since start", colStart(3), 596, label);
+            c.drawText("Since charge", colStart(3), 654, label);
+            energyColumn(c, 6, "Drive", HAZE, AMBER, drive(v.sinceStart), drive(v.sinceCharge));
+            energyColumn(c, 8, "AC and other", HAZE, AMBER, v.sinceStart[1], v.sinceCharge[1]);
+            energyColumn(c, 10, "Regen", HAZE, BLUE, v.sinceStart[2], v.sinceCharge[2]);
+            energyColumn(c, 12, "Total", WHITE, AMBER, v.sinceStart[0], v.sinceCharge[0]);
         }
 
         /** The car has no figure for driving alone: the total without AC and other. */
@@ -340,12 +343,13 @@ public class ChargingActivity extends Activity {
             return since[0] == null || since[1] == null ? null : Math.max(0, since[0] - since[1]);
         }
 
-        private void energyRow(Canvas c, float base, String name, int nameColor, int color, Float start, Float charge) {
+        private void energyColumn(Canvas c, int col, String name, int nameColor, int color, Float start, Float charge) {
+            float right = colEnd(col);
             label.setColor(nameColor);
-            c.drawText(name, colStart(3), base, label);
+            c.drawText(name, right - label.measureText(name), 538, label);
             for (int i = 0; i < 2; i++) {
                 Float kwh = i == 0 ? start : charge;
-                float right = colEnd(6 + 2 * i);
+                float base = 596 + 58 * i;
                 label.setTextSize(32);
                 label.setColor(HAZE);
                 float uw = label.measureText("kWh");
@@ -371,12 +375,12 @@ public class ChargingActivity extends Activity {
             num.setTextSize(32);
             num.setColor(HAZE);
             num.setTextAlign(Paint.Align.LEFT);
-            c.drawText(n == 0 ? "Fills in as you drive" : n + " km ago", left, 227, num);
+            c.drawText(n == 0 ? "Fills in as you drive" : n + " km ago", left, bottom + 40, num);
             num.setTextAlign(Paint.Align.RIGHT);
-            if (n > 0) c.drawText("Now", right, 227, num);
+            if (n > 0) c.drawText("Now", right, bottom + 40, num);
             num.setTextAlign(Paint.Align.CENTER);
             if (n == 0) return;
-            c.drawText("Consumption", (left + right) / 2, 227, num);
+            c.drawText("Consumption", (left + right) / 2, bottom + 40, num);
             line.rewind();
             for (int i = 0; i <= n; i++) {
                 float value = i < n ? v.history[i] : v.perKm != null ? v.perKm : v.history[n - 1];
@@ -421,14 +425,14 @@ public class ChargingActivity extends Activity {
             num.setTextSize(32);
             num.setColor(HAZE);
             num.setTextAlign(Paint.Align.LEFT);
-            c.drawText(t.distance() < 1 ? "Fills in as you drive" : "50 km ago", left, 227, num);
+            c.drawText(t.distance() < 1 ? "Fills in as you drive" : "50 km ago", left, bottom + 40, num);
             num.setTextAlign(Paint.Align.RIGHT);
-            c.drawText("Now", right, 227, num);
+            c.drawText("Now", right, bottom + 40, num);
             num.setColor(AMBER);
-            c.drawText("Used", (left + right) / 2 - 12, 227, num);
+            c.drawText("Used", (left + right) / 2 - 12, bottom + 40, num);
             num.setTextAlign(Paint.Align.LEFT);
             num.setColor(BLUE);
-            c.drawText("Regen", (left + right) / 2 + 12, 227, num);
+            c.drawText("Regen", (left + right) / 2 + 12, bottom + 40, num);
             num.setTextAlign(Paint.Align.CENTER);
         }
 

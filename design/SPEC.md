@@ -97,6 +97,9 @@ Statistics, Discharging (rows at y 64 / 192 / 320, 112 high; current white with 
   page: Discharging's −/+ sit exactly where the charge limit's are.
 - Statistics: amber = energy out of the battery (Drive, AC and other, Total, the chart), blue = regen (Regen, the chart
   below zero), the headline white. Drive = total − AC and other (the car has no figure for it); Total leaves regen out.
+- Statistics layout (5.24; the PNGs are emulator screenshots of the demo, no HTML): y 56–168 the headline with its two
+  labels beside it, battery heating in columns 11–12; y 192–440 the graph across columns 3–12, its labels below; then the
+  kWh table, a column each for Drive, AC and other, Regen, Total (ending at columns 6, 8, 10, 12), down to y 656.
 - Two graphs, a tap on the graph switches (5.23). Both cover 50 km and come from `ConsumptionLog` (started by
   JoystickFilter, so it records under any app; the car keeps no history). Distance = speed × time.
   - "Consumption": the car's current kWh/100 km (0x2160f41d), stored every km, as a line.
