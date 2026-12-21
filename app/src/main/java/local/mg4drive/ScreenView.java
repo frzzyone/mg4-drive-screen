@@ -406,12 +406,17 @@ final class ScreenView extends View {
         num.setTextAlign(Paint.Align.LEFT);
     }
 
+    /** Every power number, here and on Statistics: whole kW without a sign; the colour says which way. */
+    static String kwText(Float kw) { return kw == null ? DASH : String.valueOf(Math.abs(Math.round(kw))); }
+
+    static int kwColor(Float kw) { return kw == null ? HAZE : kw < 0 ? BLUE : AMBER; }
+
     private void drawTopValues(Canvas c) {
         // Power: number right-aligned to the end of column 5, "kW" from column 6, baseline 320.
-        String kw = s.kw == null ? DASH : String.valueOf(Math.abs(Math.round(s.kw)));
+        String kw = kwText(s.kw);
         num.setTextSize(360);
         num.setLetterSpacing(-6f / 360f);
-        num.setColor(s.kw == null ? HAZE : s.kw < 0 ? BLUE : AMBER);
+        num.setColor(kwColor(s.kw));
         num.setTextAlign(Paint.Align.RIGHT);
         c.drawText(kw, colEnd(5), 320, num);
         num.setLetterSpacing(0);

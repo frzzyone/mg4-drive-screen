@@ -334,8 +334,12 @@ public class ChargingActivity extends Activity {
 
         /** A 112 px figure with its unit, level with a plate row: centred on x together, or from x on. */
         private void big(Canvas c, float x, boolean centred, float top, String text, String unit) {
+            big(c, x, centred, top, text, unit, WHITE);
+        }
+
+        private void big(Canvas c, float x, boolean centred, float top, String text, String unit, int color) {
             num.setTextSize(112);
-            num.setColor(WHITE);
+            num.setColor(color);
             label.setColor(HAZE);
             float nw = num.measureText(text), base = top + PH / 2 + 40;
             if (centred) x -= (nw + 12 + label.measureText(unit)) / 2;
@@ -349,8 +353,9 @@ public class ChargingActivity extends Activity {
             Float average = energy ? null : ConsumptionLog.average(v.history),
                     shown = energy ? track == null ? null : track.kw()
                             : average != null ? average : v.perKm;             // first km: the car's figure now
-            String text = shown == null ? "–" : String.format(java.util.Locale.ROOT, "%.1f", shown);
-            big(c, colStart(3), false, TOP, text, energy ? "kW" : "kWh/100 km");
+            String text = energy ? ScreenView.kwText(shown)
+                    : shown == null ? "–" : String.format(java.util.Locale.ROOT, "%.1f", shown);
+            big(c, colStart(3), false, TOP, text, energy ? "kW" : "kWh/100 km", energy ? ScreenView.kwColor(shown) : WHITE);
             label.setColor(HAZE);                            // num still has big()'s size
             c.drawText(average != null ? "Last " + v.history.length + " km" : "Now", colStart(3) + num.measureText(text) + 12, TOP + 48, label);
 

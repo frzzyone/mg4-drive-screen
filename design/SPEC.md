@@ -90,7 +90,7 @@ key-filter services such as MG4Control still see it), the link
   the plate flashes for 180 ms (unlit → #4A525C, lit white → #C9CCC4) with the system click (only if touch sounds are on).
   A tap counts only if it ends on what it started on.
 
-## Charging pages (`ChargingActivity`, 5.28)
+## Charging pages (`ChargingActivity`, 5.29)
 Pictures: settings_statistics (_live, _2h, _consumption), settings_charging, settings_discharging (_grid.png). Page list in
 columns 1–2: Statistics (the one it opens on), Charging, Discharging (rows at y 64 / 192 / 320, 112 high; current white with
 a bar, others dim), Close at y 544. The Charging and Discharging pictures are older mockups with another page list.
@@ -113,7 +113,7 @@ a bar, others dim), Close at y 544. The Charging and Discharging pictures are ol
     power is unreadable, or energy flows into the standing car (charging; the headline still shows it). 25 min and 2 hours are saved every minute; 2.5 min is in memory only.
   - "Consumption" (settings_statistics_consumption): the car's current kWh/100 km (0x2160f41d), stored every km for 50 km,
     as a line.
-- Headline: Used / Regen, the power now in kW; Consumption, the average over the graph ("Last N km"), before the first km
+- Headline: Used / Regen, the power now in kW, as on the driving screen (whole kW, no sign, amber drawing, blue regen); Consumption, the average over the graph ("Last N km"), before the first km
   the car's own figure ("Now"). The log compares our summed Wh with the car's since-start counters every km.
 - Discharging: amber line when the battery is below the cut-off.
 - Without a car: `adb shell am start -n local.mg4drive/.ChargingActivity --ez demo true` (`--ei page 1` Charging, `2` Discharging).
