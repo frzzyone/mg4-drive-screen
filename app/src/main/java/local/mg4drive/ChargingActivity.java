@@ -142,7 +142,8 @@ public class ChargingActivity extends Activity {
         v.sinceCharge = new Float[]{50f, 18f, 19f};
         v.history = new float[ConsumptionLog.KEEP];
         for (int i = 0; i < v.history.length; i++) {         // one dip below 0, to check the blue
-            v.history[i] = (float) (13 + 4 * Math.sin(i / 3.5) + 3 * Math.sin(i / 1.2) - (i > 30 && i < 34 ? 20 : 0));
+            v.history[i] = (float) (13 + 4 * Math.sin(i / 3.5) + 3 * Math.sin(i / 1.2) + 4 * Math.sin(i * 2.3)   // km-to-km jumps, as on the car
+                    - (i > 30 && i < 34 ? 20 : 0));
         }
         return v;
     }
@@ -405,6 +406,32 @@ public class ChargingActivity extends Activity {
             }
         }
 
+        /**
+         * A smooth line through every point (monotone cubic, Fritsch–Carlson): it bends between the km but never
+         * overshoots, so each km's value is still exactly where it was drawn and no peak is invented.
+         */
+        private void smoothLine(android.graphics.Path path, float x0, float step, float[] y) {
+            int n = y.length - 1;
+            path.rewind();
+            path.moveTo(x0, y[0]);
+            if (n < 1) return;
+            float[] d = new float[n], m = new float[n + 1];
+            for (int i = 0; i < n; i++) d[i] = (y[i + 1] - y[i]) / step;
+            m[0] = d[0];
+            m[n] = d[n - 1];
+            for (int i = 1; i < n; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+            for (int i = 0; i < n; i++) {
+                if (d[i] == 0) { m[i] = m[i + 1] = 0; continue; }
+                float a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+                if (h > 9) { float t = 3 / (float) Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+            }
+            for (int i = 0; i < n; i++) {
+                float x = x0 + step * i;
+                path.cubicTo(x + step / 3, y[i] + m[i] * step / 3, x + step * 2 / 3, y[i + 1] - m[i + 1] * step / 3,
+                        x + step, y[i + 1]);
+            }
+        }
+
         /** The recorded km, then the car's figure now; amber above zero, blue below (more regen than use). */
         private void drawChart(Canvas c, float left, float right, float top, float bottom) {
             int n = v.history.length;
@@ -423,12 +450,12 @@ public class ChargingActivity extends Activity {
             num.setTextAlign(Paint.Align.CENTER);
             if (n == 0) return;
             c.drawText("Consumption", (left + right) / 2, bottom + 40, num);
-            line.rewind();
+            float[] ys = new float[n + 1];
             for (int i = 0; i <= n; i++) {
                 float value = i < n ? v.history[i] : v.perKm != null ? v.perKm : v.history[n - 1];
-                float x = left + (right - left) * i / n, y = zero - value * unit;
-                if (i == 0) line.moveTo(x, y); else line.lineTo(x, y);
+                ys[i] = zero - value * unit;
             }
+            smoothLine(line, left, (right - left) / n, ys);
             fill.setStyle(Paint.Style.STROKE);
             fill.setStrokeWidth(3);
             fill.setStrokeJoin(Paint.Join.ROUND);

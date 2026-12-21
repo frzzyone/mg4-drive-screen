@@ -123,7 +123,7 @@ a bar, others dim), Close at y 544. The Charging and Discharging pictures are ol
     Scale 40 up / 20 down, grows to 160 / 80. Left out, so the graph stops and the drives join up: time when the unit sleeps, the
     power is unreadable, or a charging cable is in (BMS_CHRG_STS, `Values.plugged`, 5.33; with the status unreadable: energy into the standing car). The headline still shows the power. 25 min and 2 hours are saved every minute; 2.5 min is in memory only.
   - "Consumption" (settings_statistics_consumption): the car's current kWh/100 km (0x2160f41d), stored every km for 50 km,
-    as a line.
+    as a smooth line through every km (monotone cubic: no overshoot, no averaging; user chose it over a 5 km average, 5.34).
 - Headline: Used / Regen, the power now in kW, as on the driving screen (whole kW, no sign, amber drawing, blue regen); Consumption, the average over the graph ("Last N km"), before the first km
   the car's own figure ("Now"). The log compares our summed Wh with the car's since-start counters every km.
 - Discharging: amber line when the battery is below the cut-off.
