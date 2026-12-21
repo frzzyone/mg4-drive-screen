@@ -291,13 +291,16 @@ public class LogicTest {
         assertFalse(t.add(36f, 72f, 8 * 3_600_000));       // a night asleep and unreadable power are left out
         assertFalse(t.add(null, 72f, 100));
         assertArrayEquals(b, t.bars(0), 0);
-        assertTrue(t.add(-7f, 0f, 1000));                  // the charger, read once a second: 10 px, but not regen
-        assertEquals(7f, t.bars(0)[end - 19], 0);
-        assertEquals(50f, t.bars(0)[end - 22], 0);
+        assertFalse(t.add(-7f, 0f, 1000));                 // charging: the graph stops
+        assertArrayEquals(b, t.bars(0), 0);
         assertEquals(150f, t.regen, 0.1);
+        assertEquals(-7f, t.kw(), 0);                      // the headline still shows it
+        assertTrue(t.add(5f, 0f, 1000));                   // standing with the AC on, read once a second: 10 px
+        assertEquals(5f, t.bars(0)[end - 20], 0);
+        assertEquals(50f, t.bars(0)[end - 22], 0);
 
         for (int i = 0; i < 100; i++) t.add(1f, 72f, 103);  // a late reading is still one px
-        assertEquals(7f, t.bars(0)[end - 2 * 101 + 1], 0);
+        assertEquals(5f, t.bars(0)[end - 2 * 101], 0);
 
         ConsumptionLog.Track again = new ConsumptionLog.Track();
         again.load(1, "");

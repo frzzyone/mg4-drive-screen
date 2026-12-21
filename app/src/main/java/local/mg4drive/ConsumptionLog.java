@@ -128,15 +128,16 @@ final class ConsumptionLog {
 
         Track() { for (int i = 0; i < levels.length; i++) levels[i] = new Level(PX_MS[i]); }
 
-        /** One reading, held for ms; false = left out: unreadable, or the unit slept. */
+        /** One reading, held for ms; false = left out: unreadable, the unit slept, or charging (power into a standing car). */
         synchronized boolean add(Float kw, Float kmh, long ms) {
             this.kw = kw;
-            if (kw == null || ms <= 0 || ms > GAP_MS) return false;
+            boolean standing = kmh != null && Math.abs(kmh) < MOVING_KMH;
+            if (kw == null || ms <= 0 || ms > GAP_MS || standing && kw < 0) return false;
             levels[0].add(kw, Math.round(ms / 100.0) * 100);   // whole px, so every 10 Hz reading moves it by exactly one
             for (int i = 1; i < levels.length; i++) levels[i].add(kw, ms);
             float wh = kw * ms / 3600;
             if (wh > 0) used += wh;
-            else if (kmh != null && Math.abs(kmh) >= MOVING_KMH) regen -= wh;    // into a standing car: the charger
+            else regen -= wh;
             return true;
         }
 
