@@ -381,8 +381,8 @@ public class ChargingActivity extends Activity {
             c.drawText("Since charge", colStart(3), 654, label);
             energyColumn(c, 6, "Drive", HAZE, AMBER, drive(v.sinceStart), drive(v.sinceCharge));
             energyColumn(c, 8, "Acc", HAZE, AMBER, v.sinceStart[1], v.sinceCharge[1]);
-            energyColumn(c, 10, "Regen", HAZE, BLUE, v.sinceStart[2], v.sinceCharge[2]);
-            energyColumn(c, 12, "Total", WHITE, AMBER, v.sinceStart[0], v.sinceCharge[0]);
+            energyColumn(c, 10, "Total", WHITE, AMBER, v.sinceStart[0], v.sinceCharge[0]);
+            energyColumn(c, 12, "Regen", HAZE, BLUE, v.sinceStart[2], v.sinceCharge[2]);   // after Total (user, 2026-12-21)
         }
 
         /** The car has no figure for driving alone: the total without AC and other. */

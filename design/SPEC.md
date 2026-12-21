@@ -113,7 +113,7 @@ a bar, others dim), Close at y 544. The Charging and Discharging pictures are ol
 - Statistics layout (the PNGs are emulator screenshots of the demo, no HTML): y 56–168 the headline with its two labels
   beside it, battery heating in columns 11–12; y 192–440 the graph across columns 3–12; y 448–496 its labels and, for Used /
   Regen, the level plates in columns 3–4, 5–6, 7–8 (they say how far back it goes; "Now" at the right end) (taps count from y 440 to 512); then the kWh table, a column each for
-  Drive, Acc, Regen, Total (ending at columns 6, 8, 10, 12), down to y 656.
+  Drive, Acc, Total, Regen (ending at columns 6, 8, 10, 12; Total before Regen since 5.36), down to y 656.
 - Two graphs, a tap on the graph switches. Both come from `ConsumptionLog` (started by JoystickFilter, so it records
   under any app; the car keeps no history). Distance = speed × time.
   - "Used / Regen", shown first: battery power in kW (pack V × A) over time, amber out, blue in, the newest at the right.
