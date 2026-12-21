@@ -93,6 +93,17 @@ final class Values {
         return gear != null && (gear == 8 || gear == 2);
     }
 
+    /**
+     * The driving screen's charging view (battery % on the bar, battery temperature for the speed): a cable in, in P,
+     * standing. BMS_CHRG_STS 0x2140f409 seen on a DC charger 2026-12-21: 5 plugged, 7 starting, 10 charging; 0 means
+     * nothing plugged, 11/13/14/15 discharging (SAIC's settings app).
+     * ponytail: any other non-zero code counts as plugged; narrow it once AC / stopped / finished codes are seen.
+     */
+    static boolean chargingView(Integer sts, Integer gear, Float kmh) {
+        boolean plugged = sts != null && sts != 0 && sts != 11 && (sts < 13 || sts > 15);
+        return plugged && gear != null && gear == 4 && kmh != null && Math.abs(kmh) < 1;
+    }
+
     /** Drive mode property 0x2140a17c (A9: also getDrivingMode()). */
     static String driveWord(Integer mode) {
         if (mode == null) return null;

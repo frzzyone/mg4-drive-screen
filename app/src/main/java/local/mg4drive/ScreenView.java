@@ -423,7 +423,8 @@ final class ScreenView extends View {
         num.setTextAlign(Paint.Align.LEFT);
         c.drawText("kW", colStart(6), 320, label);
 
-        valueUnit(c, s.speed == null ? null : String.valueOf(Math.round(s.speed)), 112, "km/h", colEnd(8), 320);
+        if (s.charging) valueUnit(c, Values.degrees(s.battTemp), 112, "batt", colEnd(8), 320);
+        else valueUnit(c, s.speed == null ? null : String.valueOf(Math.round(s.speed)), 112, "km/h", colEnd(8), 320);
         valueUnit(c, s.soc == null ? null : String.valueOf(Math.round(s.soc)), 112, "%", colEnd(10), 320);
         valueUnit(c, s.range == null ? null : String.valueOf(s.range), 112, "km", colEnd(12), 320);
 
@@ -794,6 +795,17 @@ final class ScreenView extends View {
         float left = MARGIN, right = W - MARGIN, zero = colStart(4), top = 344, bottom = 400, rad = 28;
         fill.setColor(KERB);
         c.drawRoundRect(left, top, right, bottom, rad, rad, fill);
+        if (s.charging) {                                 // battery %, from the left end; no ticks, no peaks
+            if (s.soc == null || s.soc <= 0) return;
+            track.rewind();
+            track.addRoundRect(left, top, right, bottom, rad, rad, Path.Direction.CW);
+            level.rewind();
+            level.addRect(left, top, left + s.soc / 100f * (right - left), bottom, Path.Direction.CW);
+            level.op(track, Path.Op.INTERSECT);
+            fill.setColor(WHITE);
+            c.drawPath(level, fill);
+            return;
+        }
         fill.setColor(TICK);
         float half = zero + (right - zero) / 2, halfRegen = zero - (zero - left) / 2;
         c.drawRect(half - 1, top + 18, half + 1, bottom - 18, fill);

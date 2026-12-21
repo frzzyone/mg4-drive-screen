@@ -47,6 +47,17 @@ public class LogicTest {
         assertEquals(0, Values.customBars(Values.PEDAL, null));
     }
 
+    @Test public void chargingViewOnlyPluggedInPStanding() {
+        assertTrue(Values.chargingView(10, 4, 0f));        // DC charging, in P
+        assertTrue(Values.chargingView(5, 4, 0.4f));       // plugged, not charging
+        assertFalse(Values.chargingView(0, 4, 0f));        // nothing plugged
+        assertFalse(Values.chargingView(null, 4, 0f));
+        assertFalse(Values.chargingView(13, 4, 0f));       // discharging (V2L)
+        assertFalse(Values.chargingView(10, 8, 0f));       // a stale status never hides the speed in D
+        assertFalse(Values.chargingView(10, 4, 3f));       // rolling
+        assertFalse(Values.chargingView(10, 4, null));
+    }
+
     @Test public void climateTexts() {
         assertEquals(1, Values.climateTone(21f, 12f, true, false));       // heating needs no A/C
         assertEquals(-1, Values.climateTone(21f, 31f, true, true));

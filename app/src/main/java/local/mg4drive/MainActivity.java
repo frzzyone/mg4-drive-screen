@@ -27,6 +27,8 @@ public class MainActivity extends Activity {
     static final int RANGE = 0x2140f41c;       // int km, 1023 = no value
     static final int PACK_V = 0x2160f406, PACK_A = 0x2160f407;
     static final int OUTSIDE = 0x15602511;     // float °C, HVAC area; fallback when climate is silent
+    static final int CHARGE_STS = 0x2140f409;  // BMS_CHRG_STS int, see Values.chargingView
+    static final int BATT_TEMP = 0x2160f43c;   // float °C (MG4Control's list; not yet seen on this car)
     static final int DRIVE_MODE = 0x2140a17c, REGEN = 0x2140a191, ONE_PEDAL = 0x2140a193;
     static final int SIDE_LIGHTS = 0x21409323;   // 0 off, 3 lights on (SWI131); read only
     static final int DIPPED_BEAM = 0x21209320, LIGHT_SWITCH = 0x21409337;   // stay false / 0 on SWI131: logged only, never written
@@ -51,6 +53,8 @@ public class MainActivity extends Activity {
         Boolean fog;                           // rear fog light on
         boolean fogShown;                      // the fog plate: lights on, or fog already on
         float barFraction;
+        boolean charging;                      // Values.chargingView: the bar shows soc, the speed slot battTemp
+        Float battTemp;
         float peakDraw, peakRegen;             // peak markers, as bar fractions (0 = none): drive 0..1, regen 0..1
         Integer parkCm, parkStatus;            // in R only: closest rear obstacle (255 = none), sensor status
         Integer[] parkZones;                   // in R only: RL RML RMR RR, 1 closest .. 7, 0 off
@@ -71,6 +75,8 @@ public class MainActivity extends Activity {
     private String lights;                    // last logged light state, to log changes only
     private long lastFogPress;                // background thread: one press per second at most
     private CarAdapter.Climate climate = new CarAdapter.Climate();
+    private Integer chargeSts;                // 1 Hz, kept between ticks
+    private Float battTemp;
     private Phone.Status phoneStatus;
     private final Phone phone = new Phone();
     private Integer[] customRaw;
@@ -433,7 +439,13 @@ public class MainActivity extends Activity {
                 Logbook.w("phone read failed", e);
             }
             customRaw = "Custom".equals(s.drive) ? adapter.custom() : null;
+            Integer sts = car.getInt(CHARGE_STS, GLOBAL);
+            if (!java.util.Objects.equals(sts, chargeSts)) Logbook.i("charge status: " + chargeSts + " -> " + sts);
+            chargeSts = sts;
+            battTemp = car.getFloat(BATT_TEMP, GLOBAL);
         }
+        s.charging = Values.chargingView(chargeSts, s.gear, s.speed);
+        s.battTemp = Values.valid(battTemp, -40, 80);
         boolean anyCustom = customRaw != null && (customRaw[0] != null || customRaw[1] != null || customRaw[2] != null);
         if (anyCustom && "Custom".equals(s.drive)) {   // nothing readable: no meters at all
             s.customBars = new int[]{Values.customBars(Values.POWER, customRaw[0]),
@@ -491,7 +503,8 @@ public class MainActivity extends Activity {
 
         if (tick == 5 * HZ || snapshotWanted) {   // ~5 s after start, and on every log opening
             snapshotWanted = false;
-            Logbook.i("raw: speed=" + speed + " gear saic=" + saicGear + " prop=" + propGear + " soc=" + s.soc + " range=" + range + " V=" + volts + " A=" + amps);
+            Logbook.i("raw: speed=" + speed + " gear saic=" + saicGear + " prop=" + propGear + " soc=" + s.soc + " range=" + range + " V=" + volts + " A=" + amps
+                    + " charge=" + chargeSts + " battT=" + battTemp);
             Logbook.i("raw: mode=" + mode + " regen=" + level + " onePedal=" + onePedal + " custom=" + Arrays.toString(customRaw));
             Logbook.i("raw: climate on=" + cl.on + " auto=" + cl.auto + " ac=" + cl.ac + " eco=" + cl.eco + " recirc=" + cl.recirc);
             Logbook.i("raw: fan=" + cl.fan + " set=" + cl.set + " out=" + cl.out + " front=" + cl.front + " rear=" + cl.rear);

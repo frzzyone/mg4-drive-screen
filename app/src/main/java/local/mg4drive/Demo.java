@@ -2,7 +2,7 @@ package local.mg4drive;
 
 /**
  * Fake states matching the design mockups, for checking the layout without a car:
- * adb shell am start -n local.mg4drive/.MainActivity --es demo cycle   (or driving / regen / parked / longest / reverse)
+ * adb shell am start -n local.mg4drive/.MainActivity --es demo cycle   (or driving / regen / parked / longest / reverse / charging)
  */
 final class Demo {
     private Demo() { }
@@ -30,6 +30,13 @@ final class Demo {
                 s.regen = "Adaptive"; s.drive = "Normal";
                 s.auto = true; s.ac = true; s.eco = true; s.recirc = true; s.front = true; s.rear = true;
                 s.out = "−40°"; s.set = "LO"; s.fan = "12"; s.setTone = -1;
+                break;
+            case "charging":   // DC charger, as on the car 2026-12-21
+                s.kw = -116f; s.speed = 0f; s.gear = 4; s.soc = 51f; s.range = 248;
+                s.charging = true; s.battTemp = 31f;
+                s.regen = "1PD"; s.drive = "Custom"; s.customBars = new int[]{2, 3, 1};
+                s.auto = true; s.ac = true; s.eco = true; s.recirc = true; s.front = false; s.rear = false;
+                s.out = "20°"; s.set = "26°"; s.fan = "A"; s.setTone = 1;
                 break;
             case "reverse": {   // backing up from 150 cm to 20 cm over 13 s, then clear for 2 s
                 s.kw = 2f; s.speed = 3f; s.gear = 2; s.soc = 64f; s.range = 286;
