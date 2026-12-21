@@ -63,7 +63,7 @@ public class LogicTest {
         float x = ScreenView.colStart(3) + 10, y = ChargingActivity.ROW2 + 50;
         assertEquals(4, ChargingActivity.hit(ChargingActivity.CHARGING, x, y));            // 6 A, unplugged
         assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.CHARGING, x, y, true));   // the graph
-        assertEquals(ChargingActivity.MINUS, ChargingActivity.hit(ChargingActivity.CHARGING, x, ChargingActivity.ROW1 + 50, true));
+        assertEquals(ChargingActivity.MINUS, ChargingActivity.hit(ChargingActivity.CHARGING, ScreenView.colStart(10) + 10, ChargingActivity.TOP + 50, true));
     }
 
     @Test public void chargingViewOnlyPluggedInPStanding() {
@@ -285,7 +285,7 @@ public class LogicTest {
     }
 
     @Test public void chargingControlsOnlyAnswerOnTheChargingPage() {
-        float[][] points = {{400, 160}, {1100, 160}, {400, 350}, {1500, 350}};      // −, +, 6 A, Max
+        float[][] points = {{1490, 110}, {1800, 110}, {400, 350}, {1500, 350}};      // −, +, 6 A, Max (row 1 since 5.42)
         int[] onCharging = {ChargingActivity.MINUS, ChargingActivity.PLUS, 4, 7};
         for (int i = 0; i < points.length; i++) {
             assertEquals(onCharging[i], ChargingActivity.hit(ChargingActivity.CHARGING, points[i][0], points[i][1]));

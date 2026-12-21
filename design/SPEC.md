@@ -106,9 +106,12 @@ key-filter services such as MG4Control still see it), the link
 ## Charging pages (`ChargingActivity`, 5.29)
 Pictures: settings_statistics (_live, _2h, _consumption), settings_charging, settings_discharging (_grid.png). Page list in
 columns 1–2: Statistics (the one it opens on), Charging, Discharging (rows at y 64 / 192 / 320, 112 high; current white with
-a bar, others dim), Close at y 544. The Charging and Discharging pictures are older mockups with another page list.
+a bar, others dim), Close at y 544. The Discharging picture is an older mockup with another page list.
 - Dim text on a plate = its write isn't switched on. On: charge limit and AC current, on Charging. Taps are tested per
-  page: Discharging's −/+ sit exactly where the charge limit's are.
+  page.
+- Charging row 1 (5.42, as Statistics'; y 56–168): the power now (kW, amber out / blue in) right-aligned to the end of
+  column 4, "Now / kW" beside it; Start or Stop (column 6) and Lock or Unlock (column 7), one word each, dim; "Charge limit"
+  ending at column 9, − (10), the value (11, right-aligned so "%" stays put; "100 %" at 72 px just fills the column, user kept it), + (12).
 - Statistics: amber = energy out of the battery (Drive, Acc, Total, the graphs), blue = regen (Regen, the graphs below
   zero), the headline white. Acc = the car's "AC and other"; Drive = total − Acc (the car has no figure for it); Total
   leaves regen out.
@@ -130,9 +133,9 @@ a bar, others dim), Close at y 544. The Charging and Discharging pictures are ol
 - Headline: Used / Regen, the power now in kW, as on the driving screen (whole kW, no sign, amber drawing, blue regen); Consumption, the average over the graph ("Last N km"), before the first km
   the car's own figure ("Now"). The log compares our summed Wh with the car's since-start counters every km.
 - Charging with a cable in (`Values.plugged`, 5.41, settings_charging_live): row 1 stays; rows 2–3 (AC current, schedule, not
-  tappable then) give way to SAIC's status words on row 2's label line (EvCharge `g.S()`), the power into the battery since the
-  cable went in across columns 3–12 (y 296–440, blue, one reading a second, up to 12 h, memory only: an app restart starts it
-  over), "Since HH:MM · Charging power · Now" under it, and readouts right-aligned to columns 4/6/8/10/12: Battery %, To limit,
+  tappable then) give way to the power into the battery since the cable went in, on Statistics' graph lines (y 192–440, blue,
+  one reading a second, up to 12 h, memory only: an app restart starts it over), "Since HH:MM · <status> · Now" under it, the
+  status dim in the graph name's place (SAIC's words, EvCharge `g.S()`; 5.42), and readouts right-aligned to columns 4/6/8/10/12: Battery %, To limit,
   Power (blue in), Current A, Voltage V. Demo: `--ez demo true --ez plugged true --ei page 1`.
 - Discharging: amber line when the battery is below the cut-off.
 - Without a car: `adb shell am start -n local.mg4drive/.ChargingActivity --ez demo true` (`--ei page 1` Charging, `2` Discharging).

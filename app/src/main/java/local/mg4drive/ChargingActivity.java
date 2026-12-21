@@ -168,7 +168,8 @@ public class ChargingActivity extends Activity {
             v.history[i] = (float) (13 + 4 * Math.sin(i / 3.5) + 3 * Math.sin(i / 1.2) + 4 * Math.sin(i * 2.3)   // km-to-km jumps, as on the car
                     - (i > 30 && i < 34 ? 20 : 0));
         }
-        if (demoPlugged) v.soc = 72f;
+        if (demoPlugged) { v.soc = 72f; v.charge = 1; v.lock = 1; }   // charging: Stop, Unlock
+        else v.kw = 1f;                                       // parked, the climate on
         return v;
     }
 
@@ -274,9 +275,9 @@ public class ChargingActivity extends Activity {
         }
         if (page == STATISTICS && y >= GRAPH_T && y <= GRAPH_B + 48) return GRAPH;
         if (page != CHARGING) return NONE;
-        boolean row1 = y >= ROW1 && y <= ROW1 + PH, row2 = y >= ROW2 && y <= ROW2 + PH;
-        if (row1 && x >= colStart(3) && x <= colEnd(4)) return MINUS;
-        if (row1 && x >= colStart(7) && x <= colEnd(8)) return PLUS;
+        boolean row1 = y >= TOP && y <= TOP + PH, row2 = y >= ROW2 && y <= ROW2 + PH;   // row 1 as Statistics' (5.42)
+        if (row1 && x >= colStart(10) && x <= colEnd(10)) return MINUS;
+        if (row1 && x >= colStart(12) && x <= colEnd(12)) return PLUS;
         if (row2 && !live && x >= colStart(3) && x <= colEnd(10)) {
             int code = 1;                             // 6 A, 8 A, 16 A, Max on cols 3-4, 5-6, 7-8, 9-10
             while (code < 4 && x > colEnd(2 + 2 * code)) code++;
@@ -293,6 +294,7 @@ public class ChargingActivity extends Activity {
         private final Paint num = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG),
                 fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
+        private final android.graphics.Rect ink = new android.graphics.Rect();
         private Values v = new Values();
         private int flashCol;                                // the plate tapped last (column, top), as the climate popup
         private float flashTop;
@@ -335,12 +337,34 @@ public class ChargingActivity extends Activity {
         }
 
         private void drawCharging(Canvas c) {
-            rowLabel(c, 3, ROW1, "Charge limit");
-            button(c, 3, 2, ROW1, "−");
-            big(c, (colStart(5) + colEnd(6)) / 2, true, ROW1, step(v.limit, 30), "%");
-            button(c, 7, 2, ROW1, "+");
-            control(c, 9, 2, ROW1, Integer.valueOf(1).equals(v.charge) ? "Stop charging" : "Start charging");
-            control(c, 11, 2, ROW1, Integer.valueOf(1).equals(v.lock) ? "Unlock cable" : "Lock cable");
+            // Row 1 as Statistics': the power now right-aligned to the end of column 4, its labels beside it; the charge
+            // limit at the right, as Statistics' battery heating: its name, −, the value, + (5.42); before it start/stop
+            // and lock/unlock, one column each (dim: their writes aren't switched on)
+            Float out = v.kw;                                   // battery side, + out, − in, as the driving screen
+            String kw = ScreenView.kwText(out);
+            num.setTextSize(112);
+            big(c, colEnd(4) - num.measureText(kw), false, TOP, kw, "kW", ScreenView.kwColor(out));
+            label.setColor(HAZE);
+            c.drawText("Now", colEnd(4) + 12, TOP + 48, label);
+
+            control(c, 6, 1, TOP, Integer.valueOf(1).equals(v.charge) ? "Stop" : "Start");
+            control(c, 7, 1, TOP, Integer.valueOf(1).equals(v.lock) ? "Unlock" : "Lock");
+            label.setColor(HAZE);
+            label.setTextAlign(Paint.Align.RIGHT);
+            c.drawText("Charge limit", colEnd(9), TOP + PH / 2 + 14, label);
+            label.setTextAlign(Paint.Align.LEFT);
+            button(c, 10, 1, TOP, "−");
+            String limit = step(v.limit, 30);
+            num.setTextSize(72);
+            num.setColor(WHITE);
+            // Right-aligned to the end of column 11, so "%" never moves (user, 2026-12-21)
+            // The "%" glyph itself (not its advance, which has side bearing) touches the column end
+            label.getTextBounds("%", 0, 1, ink);
+            float pct = colEnd(11) - ink.right, lw = num.measureText(limit);
+            c.drawText(limit, pct - 8 - lw / 2, TOP + PH / 2 + 26, num);
+            label.setColor(HAZE);
+            c.drawText("%", pct, TOP + PH / 2 + 26, label);
+            button(c, 12, 1, TOP, "+");
 
             if (local.mg4drive.Values.plugged(v.sts)) { drawLive(c); return; }
             rowLabel(c, 3, ROW2, "AC charging current");
@@ -358,14 +382,12 @@ public class ChargingActivity extends Activity {
         }
 
         /**
-         * A cable in: this charge in place of rows 2–3. The status on row 2's label line, the power
+         * A cable in: this charge in place of rows 2–3. The status as the graph's name, the power
          * into the battery since the cable went in across the page (blue, as all power in), then five readouts.
          */
         private void drawLive(Canvas c) {
             label.setColor(WHITE);
-            c.drawText(statusWord(v.sts), colStart(3), ROW2 - 16, label);   // time to limit is a readout below
-
-            float left = colStart(3), right = colEnd(12), top = ROW2, bottom = GRAPH_B;
+            float left = colStart(3), right = colEnd(12), top = GRAPH_T, bottom = GRAPH_B;   // as Statistics' graph
             float[] s = v.session;
             float max = 50;
             for (float k : s) max = Math.max(max, k);
@@ -389,7 +411,7 @@ public class ChargingActivity extends Activity {
             num.setTextAlign(Paint.Align.RIGHT);
             c.drawText("Now", right, bottom + 40, num);
             num.setTextAlign(Paint.Align.CENTER);
-            c.drawText("Charging power", (left + right) / 2, bottom + 40, num);
+            c.drawText(statusWord(v.sts), (left + right) / 2, bottom + 40, num);   // the graph's name: the status, dim as Statistics'
 
             Float in = v.kw == null ? null : -v.kw;
             readout(c, 4, "Battery", v.soc == null ? null : String.valueOf(Math.round(v.soc)), "%", WHITE);
@@ -718,7 +740,7 @@ public class ChargingActivity extends Activity {
                     energy = !energy;
                     invalidate();
                 } else if (t == MINUS || t == PLUS) {
-                    flash(t == MINUS ? 3 : 7, ROW1);
+                    flash(t == MINUS ? 10 : 12, TOP);
                     stepLimit(t == MINUS ? -1 : 1);
                 } else if (t >= 4 && t <= 7) {
                     int code = t - 3;
