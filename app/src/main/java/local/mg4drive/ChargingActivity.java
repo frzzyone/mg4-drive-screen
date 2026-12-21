@@ -65,7 +65,7 @@ public class ChargingActivity extends Activity {
     private Page page;
     private volatile boolean running, demo;
     private static boolean energy = true;                    // Statistics shows graph 2; kept until the app restarts
-    static final String[] LEVELS = {"2.5 min", "25 min", "2 hours"};
+    static final String[] LEVELS = {"10 Hz", "1 Hz", "0.5 Hz"};   // how often the graph moves 1 px (ConsumptionLog.PX_MS)
     private static int level = 1;                            // of graph 2; kept as well
     private volatile ConsumptionLog.Track track;                     // graph 2's record, the demo's own in a demo
 
@@ -242,7 +242,7 @@ public class ChargingActivity extends Activity {
             return NONE;
         }
         if (page == STATISTICS && y > GRAPH_B && y <= LEVEL_T + 64) {           // taller than the 48 px plates
-            for (int i = 0; i < LEVELS.length; i++) if (x >= colStart(3 + 2 * i) && x <= colEnd(4 + 2 * i)) return LEVEL + i;
+            for (int i = 0; i < LEVELS.length; i++) if (x >= colStart(3 + i) && x <= colEnd(3 + i)) return LEVEL + i;
         }
         if (page == STATISTICS && y >= GRAPH_T && y <= GRAPH_B + 48) return GRAPH;
         if (page != CHARGING) return NONE;
@@ -356,9 +356,13 @@ public class ChargingActivity extends Activity {
                             : average != null ? average : v.perKm;             // first km: the car's figure now
             String text = energy ? ScreenView.kwText(shown)
                     : shown == null ? "–" : String.format(java.util.Locale.ROOT, "%.1f", shown);
-            big(c, colStart(3), false, TOP, text, energy ? "kW" : "kWh/100 km", energy ? ScreenView.kwColor(shown) : WHITE);
-            label.setColor(HAZE);                            // num still has big()'s size
-            c.drawText(average != null ? "Last " + v.history.length + " km" : "Now", colStart(3) + num.measureText(text) + 12, TOP + 48, label);
+            // A fixed slot as wide as the widest value, the number right-aligned in it: the labels never move (user, 2026-12-21)
+            num.setTextSize(112);
+            float slot = Math.max(num.measureText(energy ? "888" : "88.8"), num.measureText(text));
+            big(c, colStart(3) + slot - num.measureText(text), false, TOP, text, energy ? "kW" : "kWh/100 km",
+                    energy ? ScreenView.kwColor(shown) : WHITE);
+            label.setColor(HAZE);
+            c.drawText(average != null ? "Last " + v.history.length + " km" : "Now", colStart(3) + slot + 12, TOP + 48, label);
 
             label.setTextAlign(Paint.Align.RIGHT);
             c.drawText("Battery heating", colEnd(10), TOP + PH / 2 + 14, label);
@@ -497,8 +501,9 @@ public class ChargingActivity extends Activity {
             num.setTextAlign(Paint.Align.RIGHT);
             c.drawText("Now", right, bottom + 40, num);
             num.setTextAlign(Paint.Align.CENTER);
+            c.drawText("Realtime", (left + right) / 2, bottom + 40, num);   // the graph's name, as "Consumption"
             for (int i = 0; i < LEVELS.length; i++) {
-                plate(c, 3 + 2 * i, 2, LEVEL_T, 48, i == level ? WHITE : KERB);
+                plate(c, 3 + i, 1, LEVEL_T, 48, i == level ? WHITE : KERB);   // one column each
                 num.setColor(i == level ? ASPHALT : WHITE);
                 c.drawText(LEVELS[i], r.centerX(), LEVEL_T + 35, num);
             }
@@ -612,7 +617,7 @@ public class ChargingActivity extends Activity {
                     finish();
                 } else if (t >= LEVEL && energy) {           // the plates aren't there on the other graph
                     level = t - LEVEL;
-                    flash(3 + 2 * level, LEVEL_T);
+                    flash(3 + level, LEVEL_T);
                 } else if (t >= NAV && t < LEVEL) {
                     playSoundEffect(android.view.SoundEffectConstants.CLICK);
                     current = t - NAV;

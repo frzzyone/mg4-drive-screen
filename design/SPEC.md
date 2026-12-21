@@ -118,10 +118,10 @@ a bar, others dim), Close at y 544. The Charging and Discharging pictures are ol
   under any app; the car keeps no history). Distance = speed × time.
   - "Used / Regen", shown first: battery power in kW (pack V × A) over time, amber out, blue in, the newest at the right.
     Three levels, 1544 px each, all redrawn with every reading, 10 a second while the page is open (the recorder alone:
-    10 Hz moving, 1 Hz stopped). One px is 0.1 s (2.5 min, one reading), 1 s (25 min, the default) or 5 s (2 hours); in
+    10 Hz moving, 1 Hz stopped). One px is 0.1 s (2.5 min, one reading), 1 s (25 min, the default) or 2 s (51 min); buttons "10 Hz / 1 Hz / 0.5 Hz", one column each (3–5), and the name "Realtime" centred under the graph (5.35). The headline number is right-aligned in a slot as wide as "888" (kW) or "88.8" (kWh/100 km), so its labels never move; in
     the last two it's the average power out and the average power in, kept apart, and the newest px changes as it fills.
     Scale 40 up / 20 down, grows to 160 / 80. Left out, so the graph stops and the drives join up: time when the unit sleeps, the
-    power is unreadable, or a charging cable is in (BMS_CHRG_STS, `Values.plugged`, 5.33; with the status unreadable: energy into the standing car). The headline still shows the power. 25 min and 2 hours are saved every minute; 2.5 min is in memory only.
+    power is unreadable, or a charging cable is in (BMS_CHRG_STS, `Values.plugged`, 5.33; with the status unreadable: energy into the standing car). The headline still shows the power. 25 min and 51 min are saved every minute; 2.5 min is in memory only.
   - "Consumption" (settings_statistics_consumption): the car's current kWh/100 km (0x2160f41d), stored every km for 50 km,
     as a smooth line through every km (monotone cubic: no overshoot, no averaging; user chose it over a 5 km average, 5.34).
 - Headline: Used / Regen, the power now in kW, as on the driving screen (whole kW, no sign, amber drawing, blue regen); Consumption, the average over the graph ("Last N km"), before the first km

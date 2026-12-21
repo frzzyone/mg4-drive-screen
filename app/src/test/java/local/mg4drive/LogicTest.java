@@ -275,7 +275,7 @@ public class LogicTest {
             assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.DISCHARGING, points[i][0], points[i][1]));
         }
         assertEquals(ChargingActivity.GRAPH, ChargingActivity.hit(ChargingActivity.STATISTICS, 1300, 300));
-        for (int i = 0; i < 3; i++) assertEquals(ChargingActivity.LEVEL + i, ChargingActivity.hit(ChargingActivity.STATISTICS, 490 + 312 * i, 470));
+        for (int i = 0; i < 3; i++) assertEquals(ChargingActivity.LEVEL + i, ChargingActivity.hit(ChargingActivity.STATISTICS, 412 + 156 * i, 470));
         assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.STATISTICS, 1700, 110));   // battery heating
         for (int page = 0; page < 3; page++) {
             for (int to = 0; to < 3; to++) assertEquals(ChargingActivity.NAV + to, ChargingActivity.hit(page, 100, 120 + 128 * to));
@@ -297,8 +297,8 @@ public class LogicTest {
         assertEquals(18f, b[end - 2 * 60], 1e-2);
         assertEquals(9f, b[end - 2 * 60 + 1], 1e-2);
         assertEquals(0f, b[end - 2 * 61], 0);
-        assertEquals(18f, t.bars(2)[end - 2 * 12], 1e-2);  // 12 px
-        assertEquals(0f, t.bars(2)[end - 2 * 13], 0);
+        assertEquals(18f, t.bars(2)[end - 2 * 30], 1e-2);  // 30 px at 2 s
+        assertEquals(0f, t.bars(2)[end - 2 * 31], 0);
         assertEquals(300f, t.used, 0.1);                   // 36 kW for half a minute
         assertEquals(150f, t.regen, 0.1);
 

@@ -10,17 +10,17 @@ import android.os.SystemClock;
  * The Statistics page's two graphs. Started by JoystickFilter, so it records whatever app is in front (the driving
  * screen's own 10 Hz poll stops when it's left). Read only. Distance = speed × time: no confirmed odometer property.
  * 1. The car's own current kWh/100 km, stored every km for 50 km (the car keeps no history; SAIC's app keeps its own too).
- * 2. Battery power out and in (pack voltage × current) over the last 2.5 minutes, 25 minutes and 2 hours (Track).
+ * 2. Battery power out and in (pack voltage × current) over the last 2.5 minutes, 25 minutes and 51 minutes (Track).
  */
 final class ConsumptionLog {
     static final int PER_KM = 0x2160f41d;                 // ID_ELEC_CSUMP_PERKM, float kWh/100 km, SAIC's "Current"
     static final int KEEP = 50;                           // graph 1: points, one per km
     static final int PX = 1544;                           // graph 2: its width, in px
-    static final int[] PX_MS = {100, 1000, 5000};         // time per px at each level: 2.5 min, 25 min, 2 h
+    static final int[] PX_MS = {100, 1000, 2000};         // time per px at each level: 2.5 min, 25 min, 51 min
     static final float MOVING_KMH = 1;
     static final long GAP_MS = 3000;                      // longer between readings: the unit slept
     private static final long MOVING_MS = 100, STOPPED_MS = 1000, SAVE_MS = 60_000;
-    private static final String PREFS = "consumption", KEY = "km", POWER_KEY = "power";   // + level, from 1
+    private static final String PREFS = "consumption", KEY = "km", POWER_KEY = "pow";   // + level, from 1; 5.35 (level 2 went from 5 s to 2 s a px): the old "power1/2" are left unused
     private static boolean started;
     private static Track track;
     static volatile Runnable onReading;                   // set while the Statistics page shows; called on the recorder's thread
