@@ -802,7 +802,8 @@ final class ScreenView extends View {
             level.rewind();
             level.addRect(left, top, left + s.soc / 100f * (right - left), bottom, Path.Direction.CW);
             level.op(track, Path.Op.INTERSECT);
-            fill.setColor(WHITE);
+            // Blue while energy flows in (as the kW number), white when plugged but idle: not started, stopped, full
+            fill.setColor(s.kw != null && s.kw < -0.5f ? BLUE : WHITE);
             c.drawPath(level, fill);
             return;
         }

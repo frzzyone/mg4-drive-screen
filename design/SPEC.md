@@ -40,7 +40,7 @@ Baseline of all readouts: y 320 (bottom of the D plate).
   measured 81.5 / 162.6), only grows; a new peak must hold 0.3 s (3 readings in a row at the 10 Hz poll); regen learned only in D/R above 5 km/h (DC charging is
   negative too); ignore > 200 kW regen / > 400 kW power; persisted.
 - **Charging view (5.31):** with a cable in (BMS_CHRG_STS `0x2140f409` not 0 and not discharging 11/13–15; seen on DC:
-  5 plugged, 7 starting, 10 charging), in P and standing (< 1 km/h), the bar shows battery % in white from the left end
+  5 plugged, 7 starting, 10 charging), in P and standing (< 1 km/h), the bar shows battery % from the left end, blue while power flows in (< −0.5 kW), white when idle (5.40)
   (no ticks, no peaks) and the speed slot shows the battery temperature (`0x2160f43c`, valid −40…80, "31° batt").
   The kW number stays. Status and temperature are read once a second; each status change is logged.
   A, V, AC phases and a power-over-time graph belong on the Charging page, not here (user, 2026-12-21).
