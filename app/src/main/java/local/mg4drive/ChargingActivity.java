@@ -356,13 +356,12 @@ public class ChargingActivity extends Activity {
                             : average != null ? average : v.perKm;             // first km: the car's figure now
             String text = energy ? ScreenView.kwText(shown)
                     : shown == null ? "–" : String.format(java.util.Locale.ROOT, "%.1f", shown);
-            // A fixed slot as wide as the widest value, the number right-aligned in it: the labels never move (user, 2026-12-21)
+            // The number right-aligned to the end of column 4, so the labels never move (user, 2026-12-21)
             num.setTextSize(112);
-            float slot = Math.max(num.measureText(energy ? "888" : "88.8"), num.measureText(text));
-            big(c, colStart(3) + slot - num.measureText(text), false, TOP, text, energy ? "kW" : "kWh/100 km",
+            big(c, colEnd(4) - num.measureText(text), false, TOP, text, energy ? "kW" : "kWh/100 km",
                     energy ? ScreenView.kwColor(shown) : WHITE);
             label.setColor(HAZE);
-            c.drawText(average != null ? "Last " + v.history.length + " km" : "Now", colStart(3) + slot + 12, TOP + 48, label);
+            c.drawText(average != null ? "Last " + v.history.length + " km" : "Now", colEnd(4) + 12, TOP + 48, label);
 
             label.setTextAlign(Paint.Align.RIGHT);
             c.drawText("Battery heating", colEnd(10), TOP + PH / 2 + 14, label);
