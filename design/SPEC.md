@@ -136,7 +136,7 @@ a bar, others dim), Close at y 544. The Discharging picture is an older mockup w
   tappable then) give way to the power into the battery since the cable went in, on Statistics' graph lines (y 192–440, blue,
   one reading a second, up to 12 h, memory only: an app restart starts it over), "Since HH:MM · <status> · Now" under it, the
   status dim in the graph name's place (SAIC's words, EvCharge `g.S()`; 5.42), and readouts right-aligned to columns 4/6/8/10/12: Battery %, To limit,
-  Power (blue in), Current A, Voltage V. Demo: `--ez demo true --ez plugged true --ei page 1`.
+  Added kWh (blue; the 1 s readings summed, so it restarts with the app; 5.43: power is in row 1), Current A, Voltage V. Demo: `--ez demo true --ez plugged true --ei page 1`.
 - Discharging: amber line when the battery is below the cut-off.
 - Without a car: `adb shell am start -n local.mg4drive/.ChargingActivity --ez demo true` (`--ei page 1` Charging, `2` Discharging).
 

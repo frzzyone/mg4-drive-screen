@@ -63,6 +63,10 @@ final class ConsumptionLog {
                     boolean plugged = Values.plugged(sts);
                     if (plugged && !wasPlugged) session.reset(System.currentTimeMillis());   // a cable went in (or the app started)
                     wasPlugged = plugged;
+                    if (plugged && last != 0 && now - last > GAP_MS) {   // the unit slept mid-charge (locked car?): how long
+                        Logbook.i("charge gap: " + (now - last) / 1000 + " s, soc " + car.getFloat(MainActivity.SOC, MainActivity.GLOBAL)
+                                + ", sts " + sts);
+                    }
                     if (plugged && kw != null && now - sessionAt >= 1000) {
                         sessionAt = now;
                         session.add(-kw);                             // into the battery = positive

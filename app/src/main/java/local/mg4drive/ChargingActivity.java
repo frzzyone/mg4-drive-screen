@@ -413,11 +413,12 @@ public class ChargingActivity extends Activity {
             num.setTextAlign(Paint.Align.CENTER);
             c.drawText(statusWord(v.sts), (left + right) / 2, bottom + 40, num);   // the graph's name: the status, dim as Statistics'
 
-            Float in = v.kw == null ? null : -v.kw;
+            float added = 0;                                      // kWh since the cable went in: the 1 s readings summed
+            for (float k : s) added += k / 3600;
             readout(c, 4, "Battery", v.soc == null ? null : String.valueOf(Math.round(v.soc)), "%", WHITE);
             readout(c, 6, "To limit", v.toLimit == null ? null : local.mg4drive.Values.hm(v.toLimit),
                     v.toLimit != null && v.toLimit >= 60 ? "hour" : "min", WHITE);
-            readout(c, 8, "Power", in == null ? null : String.valueOf(Math.round(Math.abs(in))), "kW", in == null ? WHITE : in > 0.5f ? BLUE : AMBER);
+            readout(c, 8, "Added", s.length == 0 ? null : String.valueOf(Math.round(added)), "kWh", BLUE);   // not Power: row 1 has it
             readout(c, 10, "Current", v.amps == null ? null : String.valueOf(Math.round(Math.abs(v.amps))), "A", WHITE);
             readout(c, 12, "Voltage", v.volts == null ? null : String.valueOf(Math.round(v.volts)), "V", WHITE);
         }
