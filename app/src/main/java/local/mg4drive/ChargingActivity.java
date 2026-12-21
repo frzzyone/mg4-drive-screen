@@ -378,6 +378,8 @@ public class ChargingActivity extends Activity {
             label.setColor(HAZE);
             c.drawText("Since start", colStart(3), 596, label);
             c.drawText("Since charge", colStart(3), 654, label);
+            label.setColor(HAZE);
+            c.drawText("kWh", colStart(3), 538, label);   // the whole table's unit (user, 2026-12-21: one, not eight)
             energyColumn(c, 6, "Drive", HAZE, AMBER, drive(v.sinceStart), drive(v.sinceCharge));
             energyColumn(c, 8, "Acc", HAZE, AMBER, v.sinceStart[1], v.sinceCharge[1]);
             energyColumn(c, 10, "Total", WHITE, AMBER, v.sinceStart[0], v.sinceCharge[0]);
@@ -396,15 +398,10 @@ public class ChargingActivity extends Activity {
             for (int i = 0; i < 2; i++) {
                 Float kwh = i == 0 ? start : charge;
                 float base = 596 + 58 * i;
-                label.setTextSize(32);
-                label.setColor(HAZE);
-                float uw = label.measureText("kWh");
-                c.drawText("kWh", right - uw, base, label);
-                label.setTextSize(40);
-                num.setTextSize(56);
+                num.setTextSize(56);                          // no unit per cell: "kWh" once, at the table's top left
                 num.setColor(kwh == null ? HAZE : color);
                 num.setTextAlign(Paint.Align.RIGHT);
-                c.drawText(kwh == null ? "–" : String.valueOf(Math.round(kwh)), right - uw - 8, base, num);
+                c.drawText(kwh == null ? "–" : String.valueOf(Math.round(kwh)), right, base, num);
                 num.setTextAlign(Paint.Align.CENTER);
             }
         }
