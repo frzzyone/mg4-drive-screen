@@ -144,6 +144,18 @@ final class Values {
         return (d < 0 ? "−" + -d : String.valueOf(d)) + "°";   // typographic minus, as in the design
     }
 
+    /**
+     * What the set temperature asks of the car, from the outside temperature (the car's own heating / cooling state isn't
+     * read yet): 1 heating (set at least 1° above outside, or HI), -1 cooling (at least 1° below, or LO, and A/C on: nothing
+     * cools without it), 0 neither or unknown.
+     */
+    static int climateTone(Float set, Float out, Boolean on, Boolean ac) {
+        if (!Boolean.TRUE.equals(on) || set == null || set.isNaN() || set <= 0 || out == null) return 0;
+        boolean cool = isLo(set) || !isHi(set) && out - set >= 1;           // LO and HI win whatever it's like outside
+        if (cool) return Boolean.TRUE.equals(ac) ? -1 : 0;
+        return isHi(set) || set - out >= 1 ? 1 : 0;
+    }
+
     /** Set temperature: Off when climate is off; LO / HI beyond the car's 18..32. */
     static String setTemp(Float raw, Boolean on) {
         if (on == null) return null;

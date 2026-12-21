@@ -48,6 +48,15 @@ public class LogicTest {
     }
 
     @Test public void climateTexts() {
+        assertEquals(1, Values.climateTone(21f, 12f, true, false));       // heating needs no A/C
+        assertEquals(-1, Values.climateTone(21f, 31f, true, true));
+        assertEquals(0, Values.climateTone(21f, 31f, true, false));       // too warm, but nothing cools without A/C
+        assertEquals(0, Values.climateTone(21f, 20.5f, true, true));      // within 1°: neither
+        assertEquals(0, Values.climateTone(21f, 12f, false, true));       // climate off
+        assertEquals(0, Values.climateTone(21f, null, true, true));
+        assertEquals(1, Values.climateTone(33f, 35f, true, true));        // HI heats whatever it's like outside
+        assertEquals(-1, Values.climateTone(17f, 10f, true, true));       // LO cools
+        assertEquals(0, Values.climateTone(17f, 10f, true, false));       // LO without A/C: nothing
         assertEquals("Off", Values.setTemp(21f, false));
         assertEquals("LO", Values.setTemp(17f, true));        // this car: LO (reads back 17.0), 18..32, HI
         assertEquals("LO", Values.setTemp(17.5f, true));

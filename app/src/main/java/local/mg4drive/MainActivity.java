@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
         Float kw, speed, soc;
         Integer range, gear;
         String regen, drive, out, set, fan, clock;
+        int setTone;                           // Values.climateTone: amber heating, blue cooling
         int[] customBars;                      // 0..3 per setting, only in Custom
         Boolean auto, ac, eco, recirc, front, rear;
         Boolean phone;                         // null = unknown (draw nothing), false = no phone
@@ -450,6 +451,7 @@ public class MainActivity extends Activity {
         s.out = Values.degrees(out);
         Float walking = temps.target();                 // while the car catches up, show where it's going
         s.set = Values.setTemp(walking != null ? walking : cl.set, cl.on);
+        s.setTone = Values.climateTone(walking != null ? walking : cl.set, out, cl.on, cl.ac);
         s.fan = Values.fan(cl.fan, cl.auto, cl.on);
         s.inCall = CallScreen.inCall;
         s.projection = Projection.type;

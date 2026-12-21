@@ -107,8 +107,9 @@ final class ClimatePopupView extends View {
         // Values, right-aligned on column 9 like the driving screen's readouts.
         String set = Values.setTemp(c.set, c.on);
         boolean degrees = set != null && set.endsWith("°");            // not LO / HI / Off
-        valueUnit(cv, set == null ? null : set.replace("°", ""), degrees || set == null ? "°C" : "", R1 + PH);
-        valueUnit(cv, Values.fan(c.fan, c.auto, c.on), "fan", R3 + PH);
+        valueUnit(cv, set == null ? null : set.replace("°", ""), degrees || set == null ? "°C" : "", R1 + PH,
+                ScreenView.toneColor(Values.climateTone(c.set, c.out, c.on, c.ac)));
+        valueUnit(cv, Values.fan(c.fan, c.auto, c.on), "fan", R3 + PH, WHITE);
 
         // Small row: power, A/C, ECO, recirculation, front and rear demist.
         Boolean[] lit = {c.on, on ? c.ac : null, on ? c.eco : null, on ? c.recirc : null, c.front, c.rear};
@@ -191,11 +192,11 @@ final class ClimatePopupView extends View {
         num.setTextAlign(Paint.Align.LEFT);
     }
 
-    private void valueUnit(Canvas cv, String value, String unit, float baseline) {
+    private void valueUnit(Canvas cv, String value, String unit, float baseline, int color) {
         float uw = label.measureText(unit), end = colEnd(9);
         cv.drawText(unit, end - uw, baseline, label);
         num.setTextSize(112);
-        num.setColor(value == null ? HAZE : WHITE);
+        num.setColor(value == null ? HAZE : color);
         num.setTextAlign(Paint.Align.RIGHT);
         cv.drawText(value == null ? "–" : value, end - uw - 12, baseline, num);
         num.setTextAlign(Paint.Align.LEFT);

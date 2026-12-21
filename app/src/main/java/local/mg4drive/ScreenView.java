@@ -887,7 +887,7 @@ final class ScreenView extends View {
             }
         }
         valueUnit(c, s.out, 80, "out", colEnd(8), 664);
-        valueUnit(c, s.set, 80, "set", colEnd(10), 664);
+        valueUnit(c, s.set, 80, "set", colEnd(10), 664, toneColor(s.setTone));
         valueUnit(c, s.fan, 80, "fan", colEnd(12), 664);
     }
 
@@ -945,10 +945,17 @@ final class ScreenView extends View {
 
     /** "value unit" right-aligned to xEnd: the unit ends at xEnd, the value 12 px before it. */
     private void valueUnit(Canvas c, String value, float size, String unit, float xEnd, float baseline) {
+        valueUnit(c, value, size, unit, xEnd, baseline, WHITE);
+    }
+
+    /** Values.climateTone as a colour, as the power number: amber heating, blue cooling, white neither. */
+    static int toneColor(int tone) { return tone > 0 ? AMBER : tone < 0 ? BLUE : WHITE; }
+
+    private void valueUnit(Canvas c, String value, float size, String unit, float xEnd, float baseline, int color) {
         float uw = label.measureText(unit);
         c.drawText(unit, xEnd - uw, baseline, label);
         num.setTextSize(size);
-        num.setColor(value == null ? HAZE : WHITE);
+        num.setColor(value == null ? HAZE : color);
         num.setTextAlign(Paint.Align.RIGHT);
         c.drawText(value == null ? DASH : value, xEnd - uw - 12, baseline, num);
         num.setTextAlign(Paint.Align.LEFT);

@@ -80,6 +80,9 @@ key-filter services such as MG4Control still see it), the link
   ◀ / ▶ fan −/+ in columns 4 / 7 (from AUTO: 2 / 4; 1..11 as on the car, never 15 = auto); AUTO in the centre (columns 5–6).
   Rows y 96 / 224 / 352, 112 px tall.
 - Values right-aligned on column 9: set temperature (°C) level with ▲, fan level with ▼.
+- Set temperature colour (here and on the driving screen, 5.30), from the outside temperature until the car's own
+  heating / cooling state is found: amber = set at least 1° above outside (or HI), blue = at least 1° below (or LO) with
+  A/C on, white = neither (within 1°, A/C off when it would need cooling, climate off or outside unknown).
 - Small row y 488–544, columns 4–9: On/Off, A/C, ECO, recirculation, front demist, rear demist (presses).
 - Right joystick (SAIC keys 297 up, 298 down, 299 left, 300 right, 301 centre; confirmed on SWI131) does the same as the
   cross. JoystickFilter (an accessibility key filter, enabled by the app itself) swallows those keys while the popup is
