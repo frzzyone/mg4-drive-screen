@@ -47,6 +47,25 @@ public class LogicTest {
         assertEquals(0, Values.customBars(Values.PEDAL, null));
     }
 
+    @Test public void toLimit() {
+        assertEquals(Integer.valueOf(42), Values.toLimit(42, false));
+        assertNull(Values.toLimit(42, true));                 // stopped: stale
+        assertNull(Values.toLimit(2046, false));
+        assertEquals("42", Values.hm(42));
+        assertEquals("1:05", Values.hm(65));
+        assertEquals("–", Values.hm(null));
+        assertEquals(Integer.valueOf(80), Values.limitPercent(5));
+        assertEquals(Integer.valueOf(100), Values.limitPercent(7));
+        assertNull(Values.limitPercent(0));
+    }
+
+    @Test public void liveChargingHidesTheAcCurrentButtons() {
+        float x = ScreenView.colStart(3) + 10, y = ChargingActivity.ROW2 + 50;
+        assertEquals(4, ChargingActivity.hit(ChargingActivity.CHARGING, x, y));            // 6 A, unplugged
+        assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.CHARGING, x, y, true));   // the graph
+        assertEquals(ChargingActivity.MINUS, ChargingActivity.hit(ChargingActivity.CHARGING, x, ChargingActivity.ROW1 + 50, true));
+    }
+
     @Test public void chargingViewOnlyPluggedInPStanding() {
         assertTrue(Values.chargingView(10, 4, 0f));        // DC charging, in P
         assertTrue(Values.chargingView(5, 4, 0.4f));       // plugged, not charging

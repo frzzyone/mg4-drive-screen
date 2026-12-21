@@ -155,6 +155,22 @@ final class Values {
         return pos >= 0 && pos <= 2 ? pos + 1 : 0;
     }
 
+    /** Minutes to the charge limit: null when the car marks it stale (stopped) or it is out of range (max 1023). */
+    static Integer toLimit(Integer min, Boolean stale) {
+        return Boolean.TRUE.equals(stale) || min == null || min <= 0 || min > 1023 ? null : min;
+    }
+
+    /** CHRG_TRGT_SOC code 1..7 → 40..100 %; anything else null. */
+    static Integer limitPercent(Integer code) {
+        return code != null && code >= 1 && code <= 7 ? 30 + 10 * code : null;
+    }
+
+    /** 42 → "42", 65 → "1:05", null → "–". */
+    static String hm(Integer min) {
+        if (min == null) return "–";
+        return min < 60 ? String.valueOf(min) : min / 60 + ":" + (min % 60 < 10 ? "0" : "") + min % 60;
+    }
+
     static String degrees(Float c) {
         if (c == null) return null;
         int d = Math.round(c);

@@ -54,6 +54,10 @@ public class ChargingActivity extends Activity {
         Integer limit, current, schedule, startH, startM, endH, endM, charge, lock;
         Integer floor, discharge, heating;
         Float soc, perKm;
+        Integer sts, toLimit;                                             // BMS_CHRG_STS, minutes to the charge limit (null = not valid)
+        Float kw, amps, volts;                                           // battery side; kW into it is negative
+        float[] session = new float[0];                                  // ConsumptionLog.Session, kW in, one a second
+        long sessionStart;
         Float[] sinceStart = new Float[3], sinceCharge = new Float[3];   // total, AC and other, regen
         float[] history = new float[0];                                  // ConsumptionLog graph 1, oldest first
     }
@@ -89,7 +93,15 @@ public class ChargingActivity extends Activity {
                 v.perKm = ConsumptionLog.reading(car);
                 v.sinceStart = new Float[]{kwh(START_TOTAL), kwh(START_AC), kwh(START_REGEN)};
                 v.sinceCharge = new Float[]{kwh(CHARGE_TOTAL), kwh(CHARGE_AC), kwh(CHARGE_REGEN)};
+                v.sts = car.getInt(MainActivity.CHARGE_STS, Vhal.AREA_GLOBAL, 0);
+                v.toLimit = local.mg4drive.Values.toLimit(car.getInt(MainActivity.TO_LIMIT, Vhal.AREA_GLOBAL, 0),
+                        car.getBool(MainActivity.TO_LIMIT_STALE, Vhal.AREA_GLOBAL, 0));
+                v.volts = car.getFloat(MainActivity.PACK_V, Vhal.AREA_GLOBAL, 0);
+                v.amps = car.getFloat(MainActivity.PACK_A, Vhal.AREA_GLOBAL, 0);
+                v.kw = local.mg4drive.Values.powerKw(v.volts, v.amps);
             }
+            v.session = ConsumptionLog.session.all();
+            v.sessionStart = ConsumptionLog.session.startedAt;
             v.history = ConsumptionLog.load(ChargingActivity.this);
             track = ConsumptionLog.track(ChargingActivity.this);
             ui.post(() -> page.show(v));
@@ -132,9 +144,20 @@ public class ChargingActivity extends Activity {
 
     private Float kwh(int id) { return local.mg4drive.Values.valid(car.getFloat(id, Vhal.AREA_GLOBAL, 0), 0, 1000); }
 
+    static boolean demoPlugged;                                // adb: --ez plugged true, the live view of a DC charge
+
     /** The mockups' numbers. */
     private static Values demoValues() {
         Values v = new Values();
+        if (demoPlugged) {                                    // as on the car 2026-12-21, 25 minutes in
+            v.sts = 10; v.toLimit = 42; v.volts = 396f; v.amps = -215f; v.kw = -85f;
+            v.session = new float[25 * 60];
+            for (int i = 0; i < v.session.length; i++) {
+                float t = i / 60f;                            // minutes: a ramp, the plateau, then the taper
+                v.session[i] = t < 1 ? 116 * t : t < 20 ? 116 - t * 0.25f : 111 - (t - 20) * 5.2f;
+            }
+            v.sessionStart = System.currentTimeMillis() - 25 * 60_000L;
+        }
         v.limit = 5; v.current = 4; v.schedule = 2; v.startH = 22; v.startM = 0; v.endH = 6; v.endM = 0;
         v.charge = 2; v.lock = 2; v.floor = 4; v.discharge = 2; v.heating = 1;
         v.soc = 14f; v.perKm = 10.3f;
@@ -145,6 +168,7 @@ public class ChargingActivity extends Activity {
             v.history[i] = (float) (13 + 4 * Math.sin(i / 3.5) + 3 * Math.sin(i / 1.2) + 4 * Math.sin(i * 2.3)   // km-to-km jumps, as on the car
                     - (i > 30 && i < 34 ? 20 : 0));
         }
+        if (demoPlugged) v.soc = 72f;
         return v;
     }
 
@@ -188,6 +212,7 @@ public class ChargingActivity extends Activity {
 
     private void open(android.content.Intent i) {
         demo = i.getBooleanExtra("demo", false);
+        demoPlugged = i.getBooleanExtra("plugged", false);
         page.current = Math.max(0, Math.min(PAGES.length - 1, i.getIntExtra("page", STATISTICS)));
         page.invalidate();
     }
@@ -235,7 +260,10 @@ public class ChargingActivity extends Activity {
      * What design point (x, y) is on, on that page. The controls exist on Charging only: Discharging's −/+ are in
      * the same place as the charge limit's, so a page-blind test would write the charge limit.
      */
-    static int hit(int page, float x, float y) {
+    static int hit(int page, float x, float y) { return hit(page, x, y, false); }
+
+    /** live: the Charging page shows the charge (a cable in), so rows 2–3 are the graph and readouts, not buttons. */
+    static int hit(int page, float x, float y, boolean live) {
         if (x < NAV_DIVIDER) {
             if (y >= CLOSE_T) return CLOSE;
             for (int i = 0; i < PAGES.length; i++) if (y >= navTop(i) && y <= navTop(i) + PH) return NAV + i;
@@ -249,7 +277,7 @@ public class ChargingActivity extends Activity {
         boolean row1 = y >= ROW1 && y <= ROW1 + PH, row2 = y >= ROW2 && y <= ROW2 + PH;
         if (row1 && x >= colStart(3) && x <= colEnd(4)) return MINUS;
         if (row1 && x >= colStart(7) && x <= colEnd(8)) return PLUS;
-        if (row2 && x >= colStart(3) && x <= colEnd(10)) {
+        if (row2 && !live && x >= colStart(3) && x <= colEnd(10)) {
             int code = 1;                             // 6 A, 8 A, 16 A, Max on cols 3-4, 5-6, 7-8, 9-10
             while (code < 4 && x > colEnd(2 + 2 * code)) code++;
             return 3 + code;
@@ -314,6 +342,7 @@ public class ChargingActivity extends Activity {
             control(c, 9, 2, ROW1, Integer.valueOf(1).equals(v.charge) ? "Stop charging" : "Start charging");
             control(c, 11, 2, ROW1, Integer.valueOf(1).equals(v.lock) ? "Unlock cable" : "Lock cable");
 
+            if (local.mg4drive.Values.plugged(v.sts)) { drawLive(c); return; }
             rowLabel(c, 3, ROW2, "AC charging current");
             String[] amps = {"6 A", "8 A", "16 A", "Max"};
             for (int i = 0; i < 4; i++) option(c, 3 + 2 * i, ROW2, amps[i], Integer.valueOf(i + 1).equals(v.current), true);
@@ -326,6 +355,71 @@ public class ChargingActivity extends Activity {
             rowLabel(c, 11, ROW3, "End");
             control(c, 9, 2, ROW3, time(v.startH, v.startM));
             control(c, 11, 2, ROW3, time(v.endH, v.endM));
+        }
+
+        /**
+         * A cable in: this charge in place of rows 2–3. The status on row 2's label line, the power
+         * into the battery since the cable went in across the page (blue, as all power in), then five readouts.
+         */
+        private void drawLive(Canvas c) {
+            label.setColor(WHITE);
+            c.drawText(statusWord(v.sts), colStart(3), ROW2 - 16, label);   // time to limit is a readout below
+
+            float left = colStart(3), right = colEnd(12), top = ROW2, bottom = GRAPH_B;
+            float[] s = v.session;
+            float max = 50;
+            for (float k : s) max = Math.max(max, k);
+            float unit = (bottom - top) / max;
+            fill.setColor(TICK);
+            c.drawRect(left, bottom - 1, right, bottom + 1, fill);
+            fill.setColor(BLUE);
+            int px = (int) (right - left);
+            for (int x = 0; x < px && s.length > 0; x++) {      // the whole charge across the width, averaged per px
+                int from = (int) ((long) x * s.length / px), to2 = Math.max(from + 1, (int) ((long) (x + 1) * s.length / px));
+                float sum = 0;
+                for (int i = from; i < to2; i++) sum += s[i];
+                float k = Math.max(0, sum / (to2 - from));
+                if (k > 0) c.drawRect(left + x, bottom - k * unit, left + x + 1, bottom, fill);
+            }
+            num.setTextSize(32);
+            num.setColor(HAZE);
+            num.setTextAlign(Paint.Align.LEFT);
+            String since = v.sessionStart == 0 ? "" : "Since " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date(v.sessionStart));
+            c.drawText(since, left, bottom + 40, num);
+            num.setTextAlign(Paint.Align.RIGHT);
+            c.drawText("Now", right, bottom + 40, num);
+            num.setTextAlign(Paint.Align.CENTER);
+            c.drawText("Charging power", (left + right) / 2, bottom + 40, num);
+
+            Float in = v.kw == null ? null : -v.kw;
+            readout(c, 4, "Battery", v.soc == null ? null : String.valueOf(Math.round(v.soc)), "%", WHITE);
+            readout(c, 6, "To limit", v.toLimit == null ? null : local.mg4drive.Values.hm(v.toLimit),
+                    v.toLimit != null && v.toLimit >= 60 ? "hour" : "min", WHITE);
+            readout(c, 8, "Power", in == null ? null : String.valueOf(Math.round(Math.abs(in))), "kW", in == null ? WHITE : in > 0.5f ? BLUE : AMBER);
+            readout(c, 10, "Current", v.amps == null ? null : String.valueOf(Math.round(Math.abs(v.amps))), "A", WHITE);
+            readout(c, 12, "Voltage", v.volts == null ? null : String.valueOf(Math.round(v.volts)), "V", WHITE);
+        }
+
+        /** A header over a 72 px value with its unit, right-aligned to the end of col. */
+        private void readout(Canvas c, int col, String head, String value, String unit, int color) {
+            float right = colEnd(col);
+            label.setColor(HAZE);
+            c.drawText(head, right - label.measureText(head), 538, label);
+            float uw = label.measureText(unit);
+            c.drawText(unit, right - uw, 630, label);
+            num.setTextSize(72);
+            num.setColor(value == null ? HAZE : color);
+            num.setTextAlign(Paint.Align.RIGHT);
+            c.drawText(value == null ? "–" : value, right - uw - 8, 630, num);
+            num.setTextAlign(Paint.Align.CENTER);
+        }
+
+        /** BMS_CHRG_STS in words: SAIC's EV app (R27 EvCharge g.S(), design/firmware-r27.md). */
+        private String statusWord(Integer sts) {
+            String[] w = {"Unplugged", "AC charging", "Charging complete", "Trickle charging", "Charge fault", "Connecting",
+                    "Not recognised", "Connected, not charging", "Charging stopped", "Charging scheduled", "DC charging",
+                    "Charging", "Charging", "Discharging", "Discharge stopped", "Discharge finished", "Wireless charging"};
+            return sts == null ? "Plugged in" : sts >= 0 && sts < w.length ? w[sts] : "Status " + sts;
         }
 
         /** Codes 1..7 = base + 10..70 %. */
@@ -603,7 +697,8 @@ public class ChargingActivity extends Activity {
 
         @Override public boolean onTouchEvent(MotionEvent e) {
             float k = Math.min(getWidth() / W, getHeight() / H);
-            int t = hit(current, (e.getX() - (getWidth() - W * k) / 2) / k, (e.getY() - (getHeight() - H * k) / 2) / k);
+            int t = hit(current, (e.getX() - (getWidth() - W * k) / 2) / k, (e.getY() - (getHeight() - H * k) / 2) / k,
+                    local.mg4drive.Values.plugged(v.sts));
             int action = e.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) downOn = t;
             // As the climate popup: a tap counts only if it ends where it began.

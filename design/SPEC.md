@@ -41,8 +41,10 @@ Baseline of all readouts: y 320 (bottom of the D plate).
   negative too); ignore > 200 kW regen / > 400 kW power; persisted.
 - **Charging view (5.31):** with a cable in (BMS_CHRG_STS `0x2140f409` not 0 and not discharging 11/13–15; seen on DC:
   5 plugged, 7 starting, 10 charging), in P and standing (< 1 km/h), the bar shows battery % from the left end, blue while power flows in (< −0.5 kW), white when idle (5.40)
-  (no ticks, no peaks) and the speed slot shows the battery temperature (`0x2160f43c`, valid −40…80, "31° batt").
-  The kW number stays. Status and temperature are read once a second; each status change is logged.
+  (no ticks, no peaks), with a notch under it at the charge limit when that is under 100 % (in the bar's colour, 5.41),
+  and the speed slot shows the time to the limit (`0x2140f417`, minutes, dash when `0x2120f426` marks it stale or > 1023;
+  "42 min", "1:05 hour", widest "17:03 hour"; 5.41: the head unit has no battery temperature, design/firmware-r27.md).
+  The kW number stays. Status, time and limit are read once a second; each status change is logged.
   A, V, AC phases and a power-over-time graph belong on the Charging page, not here (user, 2026-12-21).
 - **Climate watch (5.32, temporary, read only):** once a second the app reads the climate group's unreported read-only
   values (`MainActivity.CLIMATE_WATCH`) and logs each change ("climate watch: …"), to find a heating / cooling state or a
@@ -127,6 +129,11 @@ a bar, others dim), Close at y 544. The Charging and Discharging pictures are ol
     as a smooth line through every km (monotone cubic: no overshoot, no averaging; user chose it over a 5 km average, 5.34).
 - Headline: Used / Regen, the power now in kW, as on the driving screen (whole kW, no sign, amber drawing, blue regen); Consumption, the average over the graph ("Last N km"), before the first km
   the car's own figure ("Now"). The log compares our summed Wh with the car's since-start counters every km.
+- Charging with a cable in (`Values.plugged`, 5.41, settings_charging_live): row 1 stays; rows 2–3 (AC current, schedule, not
+  tappable then) give way to SAIC's status words on row 2's label line (EvCharge `g.S()`), the power into the battery since the
+  cable went in across columns 3–12 (y 296–440, blue, one reading a second, up to 12 h, memory only: an app restart starts it
+  over), "Since HH:MM · Charging power · Now" under it, and readouts right-aligned to columns 4/6/8/10/12: Battery %, To limit,
+  Power (blue in), Current A, Voltage V. Demo: `--ez demo true --ez plugged true --ei page 1`.
 - Discharging: amber line when the battery is below the cut-off.
 - Without a car: `adb shell am start -n local.mg4drive/.ChargingActivity --ez demo true` (`--ei page 1` Charging, `2` Discharging).
 

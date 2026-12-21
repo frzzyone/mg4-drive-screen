@@ -33,7 +33,7 @@ final class Demo {
                 break;
             case "charging":   // DC charger, as on the car 2026-12-21
                 s.kw = -116f; s.speed = 0f; s.gear = 4; s.soc = 51f; s.range = 248;
-                s.charging = true; s.battTemp = 31f;
+                s.charging = true; s.toLimit = 42; s.limit = 80;
                 s.regen = "1PD"; s.drive = "Custom"; s.customBars = new int[]{2, 3, 1};
                 s.auto = true; s.ac = true; s.eco = true; s.recirc = true; s.front = false; s.rear = false;
                 s.out = "20°"; s.set = "26°"; s.fan = "A"; s.setTone = 1;

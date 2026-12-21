@@ -24,6 +24,7 @@ final class ConsumptionLog {
     private static boolean started;
     private static Track track;
     static volatile Runnable onReading;                   // set while the Statistics page shows; called on the recorder's thread
+    static final Session session = new Session();         // this charge, for the Charging page
 
     private ConsumptionLog() { }
 
@@ -42,7 +43,8 @@ final class ConsumptionLog {
             private final Track track = track(app);
             private float km;                             // graph 1
             private int count;                            // km since the process started
-            private long last, saved;
+            private long last, saved, sessionAt;
+            private boolean wasPlugged;
 
             @Override public void run() {
                 long began = SystemClock.uptimeMillis(), next = STOPPED_MS;
@@ -58,6 +60,13 @@ final class ConsumptionLog {
                     }
                     if (page != null || speed != null && Math.abs(speed) >= MOVING_KMH) next = MOVING_MS;
                     long now = SystemClock.elapsedRealtime();
+                    boolean plugged = Values.plugged(sts);
+                    if (plugged && !wasPlugged) session.reset(System.currentTimeMillis());   // a cable went in (or the app started)
+                    wasPlugged = plugged;
+                    if (plugged && kw != null && now - sessionAt >= 1000) {
+                        sessionAt = now;
+                        session.add(-kw);                             // into the battery = positive
+                    }
                     long ms = last == 0 ? 0 : now - last;
                     last = now;
                     km += distance(speed, ms);
@@ -120,6 +129,27 @@ final class ConsumptionLog {
         float sum = 0;
         for (float p : points) sum += p;
         return sum / points.length;
+    }
+
+    /**
+     * This charge: one reading a second of the power going into the battery (kW), from the moment a cable went in.
+     * ponytail: memory only, so an app restart starts it again; save it if that turns out to matter.
+     */
+    static final class Session {
+        static final int MAX = 12 * 3600;                 // 12 hours, a slow AC charge
+        private float[] kw = new float[600];
+        private int n;
+        long startedAt;                                   // wall clock, ms
+
+        synchronized void reset(long now) { n = 0; startedAt = now; }
+
+        synchronized void add(float k) {
+            if (n == MAX) { System.arraycopy(kw, 1, kw, 0, n - 1); n--; }
+            if (n == kw.length) kw = java.util.Arrays.copyOf(kw, Math.min(MAX, 2 * n));
+            kw[n++] = k;
+        }
+
+        synchronized float[] all() { return java.util.Arrays.copyOf(kw, n); }
     }
 
     /** Graph 2 at three levels. Written by the recorder, drawn by the page. The last 2.5 minutes are in memory only. */

@@ -423,7 +423,7 @@ final class ScreenView extends View {
         num.setTextAlign(Paint.Align.LEFT);
         c.drawText("kW", colStart(6), 320, label);
 
-        if (s.charging) valueUnit(c, Values.degrees(s.battTemp), 112, "batt", colEnd(8), 320);
+        if (s.charging) valueUnit(c, Values.hm(s.toLimit), 112, s.toLimit != null && s.toLimit >= 60 ? "hour" : "min", colEnd(8), 320);
         else valueUnit(c, s.speed == null ? null : String.valueOf(Math.round(s.speed)), 112, "km/h", colEnd(8), 320);
         valueUnit(c, s.soc == null ? null : String.valueOf(Math.round(s.soc)), 112, "%", colEnd(10), 320);
         valueUnit(c, s.range == null ? null : String.valueOf(s.range), 112, "km", colEnd(12), 320);
@@ -796,14 +796,17 @@ final class ScreenView extends View {
         fill.setColor(KERB);
         c.drawRoundRect(left, top, right, bottom, rad, rad, fill);
         if (s.charging) {                                 // battery %, from the left end; no ticks, no peaks
+            // Blue while energy flows in (as the kW number), white when plugged but idle: not started, stopped, full
+            int color = s.kw != null && s.kw < -0.5f ? BLUE : WHITE;
+            // The charge limit, under 100 %: a notch under the bar in its colour, as the driving peaks
+            if (s.limit != null && s.limit < 100) peakMark(c, left + s.limit / 100f * (right - left), top, bottom, color);
             if (s.soc == null || s.soc <= 0) return;
             track.rewind();
             track.addRoundRect(left, top, right, bottom, rad, rad, Path.Direction.CW);
             level.rewind();
             level.addRect(left, top, left + s.soc / 100f * (right - left), bottom, Path.Direction.CW);
             level.op(track, Path.Op.INTERSECT);
-            // Blue while energy flows in (as the kW number), white when plugged but idle: not started, stopped, full
-            fill.setColor(s.kw != null && s.kw < -0.5f ? BLUE : WHITE);
+            fill.setColor(color);
             c.drawPath(level, fill);
             return;
         }
