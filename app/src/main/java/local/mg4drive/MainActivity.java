@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
     private String lights;                    // last logged light state, to log changes only
     private long lastFogPress;                // background thread: one press per second at most
     private CarAdapter.Climate climate = new CarAdapter.Climate();
+    private boolean bmsLogged;
     private Integer chargeSts;                // 1 Hz, kept between ticks
     private Float battTemp;
 
@@ -91,8 +92,9 @@ public class MainActivity extends Activity {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < CLIMATE_WATCH.length; i++) {
             int id = CLIMATE_WATCH[i];
-            Object v = (id & 0x00ff0000) == 0x00600000 ? car.getFloat(id, Vhal.AREA_HVAC, Vhal.AREA_GLOBAL, 0)
-                    : car.getInt(id, Vhal.AREA_HVAC, Vhal.AREA_GLOBAL, 0);
+            Object v;                                    // not ?: — Float vs Integer would unbox a null (5.38 bug)
+            if ((id & 0x00ff0000) == 0x00600000) v = car.getFloat(id, Vhal.AREA_HVAC, Vhal.AREA_GLOBAL, 0);
+            else v = car.getInt(id, Vhal.AREA_HVAC, Vhal.AREA_GLOBAL, 0);
             if (!java.util.Objects.equals(v, climateSeen[i])) {
                 b.append(' ').append(Integer.toHexString(id)).append(' ').append(climateSeen[i]).append(" -> ").append(v);
             }
@@ -469,7 +471,8 @@ public class MainActivity extends Activity {
             logClimateWatch();
         }
         s.charging = Values.chargingView(chargeSts, s.gear, s.speed);
-        s.battTemp = Values.valid(battTemp, -40, 80);
+        // ponytail: 0x2160f43c read exactly 0.0 on the car while DC charging (5.38): 0 shows a dash until the real id is known
+        s.battTemp = battTemp != null && battTemp == 0 ? null : Values.valid(battTemp, -40, 80);
         boolean anyCustom = customRaw != null && (customRaw[0] != null || customRaw[1] != null || customRaw[2] != null);
         if (anyCustom && "Custom".equals(s.drive)) {   // nothing readable: no meters at all
             s.customBars = new int[]{Values.customBars(Values.POWER, customRaw[0]),
@@ -532,6 +535,14 @@ public class MainActivity extends Activity {
             Logbook.i("raw: mode=" + mode + " regen=" + level + " onePedal=" + onePedal + " custom=" + Arrays.toString(customRaw));
             Logbook.i("raw: climate on=" + cl.on + " auto=" + cl.auto + " ac=" + cl.ac + " eco=" + cl.eco + " recirc=" + cl.recirc);
             Logbook.i("raw: fan=" + cl.fan + " set=" + cl.set + " out=" + cl.out + " front=" + cl.front + " rear=" + cl.rear);
+            if (!bmsLogged) {                         // read only, once: find the battery temperature (0x2160f43c reads 0)
+                bmsLogged = true;
+                StringBuilder b = new StringBuilder("bms:");
+                for (int id : car.propertyIds()) {
+                    if ((id & 0xff00ff00) == 0x2100f400) b.append(' ').append(Integer.toHexString(id)).append('=').append(car.readAny(id));
+                }
+                Logbook.i(b.toString());
+            }
             Logbook.i("raw: scale -" + scale.maxRegen + "/+" + scale.maxDraw + " kW, poll " + lastPollMs + " ms, adapter: " + adapter.lastError);
         }
         return s;
