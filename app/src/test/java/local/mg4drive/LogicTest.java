@@ -322,6 +322,12 @@ public class LogicTest {
         for (int i = 0; i < 100; i++) t.add(1f, 72f, 103);  // a late reading is still one px
         assertEquals(5f, t.bars(0)[end - 2 * 101], 0);
 
+        ConsumptionLog.Track plug = new ConsumptionLog.Track();   // with the car's charging status (5.33)
+        assertFalse(plug.add(-116f, 0f, 10, 100));         // the car says charging (DC, 10)
+        assertFalse(plug.add(2f, 0f, 5, 100));             // plugged in, not charging: still at a charger
+        assertTrue(plug.add(-3f, 0.5f, 0, 100));           // nothing plugged: the last regen while stopping counts
+        assertTrue(Values.plugged(7) && !Values.plugged(0) && !Values.plugged(14) && !Values.plugged(null));
+
         ConsumptionLog.Track again = new ConsumptionLog.Track();
         again.load(1, "");
         again.load(1, t.save(1));                          // after a restart: all but the px being filled

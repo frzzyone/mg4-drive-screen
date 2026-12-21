@@ -49,8 +49,10 @@ final class ConsumptionLog {
                 Runnable page = onReading;
                 try {
                     Float speed = null, kw = null;
+                    Integer sts = null;
                     if (car.connected()) {
                         speed = car.getFloat(MainActivity.SPEED, MainActivity.GLOBAL);
+                        sts = car.getInt(MainActivity.CHARGE_STS, MainActivity.GLOBAL);
                         kw = Values.powerKw(car.getFloat(MainActivity.PACK_V, MainActivity.GLOBAL),
                                 car.getFloat(MainActivity.PACK_A, MainActivity.GLOBAL));
                     }
@@ -67,7 +69,7 @@ final class ConsumptionLog {
                                 + " Wh; car since start: total " + car.getFloat(ChargingActivity.START_TOTAL, MainActivity.GLOBAL)
                                 + ", regen " + car.getFloat(ChargingActivity.START_REGEN, MainActivity.GLOBAL) + " kWh");
                     }
-                    if (track.add(kw, speed, ms) && now - saved >= SAVE_MS) {
+                    if (track.add(kw, speed, sts, ms) && now - saved >= SAVE_MS) {
                         saved = now;
                         SharedPreferences.Editor e = prefs(app).edit();
                         for (int i = 1; i < PX_MS.length; i++) e.putString(POWER_KEY + i, track.save(i));
@@ -128,11 +130,16 @@ final class ConsumptionLog {
 
         Track() { for (int i = 0; i < levels.length; i++) levels[i] = new Level(PX_MS[i]); }
 
-        /** One reading, held for ms; false = left out: unreadable, the unit slept, or charging (power into a standing car). */
-        synchronized boolean add(Float kw, Float kmh, long ms) {
+        synchronized boolean add(Float kw, Float kmh, long ms) { return add(kw, kmh, null, ms); }
+
+        /**
+         * One reading, held for ms; false = left out: unreadable, the unit slept, or a cable in (BMS_CHRG_STS sts,
+         * Values.plugged). With the status unreadable, power into a standing car counts as charging.
+         */
+        synchronized boolean add(Float kw, Float kmh, Integer sts, long ms) {
             this.kw = kw;
-            boolean standing = kmh != null && Math.abs(kmh) < MOVING_KMH;
-            if (kw == null || ms <= 0 || ms > GAP_MS || standing && kw < 0) return false;
+            boolean charging = sts != null ? Values.plugged(sts) : kmh != null && Math.abs(kmh) < MOVING_KMH && kw != null && kw < 0;
+            if (kw == null || ms <= 0 || ms > GAP_MS || charging) return false;
             levels[0].add(kw, Math.round(ms / 100.0) * 100);   // whole px, so every 10 Hz reading moves it by exactly one
             for (int i = 1; i < levels.length; i++) levels[i].add(kw, ms);
             float wh = kw * ms / 3600;

@@ -121,7 +121,7 @@ a bar, others dim), Close at y 544. The Charging and Discharging pictures are ol
     10 Hz moving, 1 Hz stopped). One px is 0.1 s (2.5 min, one reading), 1 s (25 min, the default) or 5 s (2 hours); in
     the last two it's the average power out and the average power in, kept apart, and the newest px changes as it fills.
     Scale 40 up / 20 down, grows to 160 / 80. Left out, so the graph stops and the drives join up: time when the unit sleeps, the
-    power is unreadable, or energy flows into the standing car (charging; the headline still shows it). 25 min and 2 hours are saved every minute; 2.5 min is in memory only.
+    power is unreadable, or a charging cable is in (BMS_CHRG_STS, `Values.plugged`, 5.33; with the status unreadable: energy into the standing car). The headline still shows the power. 25 min and 2 hours are saved every minute; 2.5 min is in memory only.
   - "Consumption" (settings_statistics_consumption): the car's current kWh/100 km (0x2160f41d), stored every km for 50 km,
     as a line.
 - Headline: Used / Regen, the power now in kW, as on the driving screen (whole kW, no sign, amber drawing, blue regen); Consumption, the average over the graph ("Last N km"), before the first km
