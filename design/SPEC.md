@@ -44,6 +44,9 @@ Baseline of all readouts: y 320 (bottom of the D plate).
   (no ticks, no peaks) and the speed slot shows the battery temperature (`0x2160f43c`, valid −40…80, "31° batt").
   The kW number stays. Status and temperature are read once a second; each status change is logged.
   A, V, AC phases and a power-over-time graph belong on the Charging page, not here (user, 2026-12-21).
+- **Climate watch (5.32, temporary, read only):** once a second the app reads the climate group's unreported read-only
+  values (`MainActivity.CLIMATE_WATCH`) and logs each change ("climate watch: …"), to find a heating / cooling state or a
+  cabin temperature (`0x1560250c` = 33 is writable, so a setting, not the cabin).
 - Power = pack V (`0x2160f406`, valid 200–500) × pack A (`0x2160f407`, valid −1000…2276.75) ÷ 1000.
 
 ## Drive row (baseline y 520)

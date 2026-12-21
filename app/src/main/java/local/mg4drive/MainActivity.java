@@ -77,6 +77,29 @@ public class MainActivity extends Activity {
     private CarAdapter.Climate climate = new CarAdapter.Climate();
     private Integer chargeSts;                // 1 Hz, kept between ticks
     private Float battTemp;
+
+    /**
+     * Read only, 1 Hz: the climate group's read-only values nothing reports (car 2026-12-21), to find a real
+     * heating / cooling state or a cabin temperature. Logs each change ("climate watch: id old -> new").
+     * ponytail: temporary probe; drop it once the values are named (design/SPEC.md, todo #4).
+     */
+    static final int[] CLIMATE_WATCH = {0x15402509, 0x15402529, 0x1540252e, 0x15402537, 0x15402538, 0x15402539,
+            0x1540253f, 0x15402540, 0x15402542, 0x15402543, 0x15402544, 0x1560252a, 0x1560250c};
+    private final Object[] climateSeen = new Object[CLIMATE_WATCH.length];
+
+    private void logClimateWatch() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < CLIMATE_WATCH.length; i++) {
+            int id = CLIMATE_WATCH[i];
+            Object v = (id & 0x00ff0000) == 0x00600000 ? car.getFloat(id, Vhal.AREA_HVAC, Vhal.AREA_GLOBAL, 0)
+                    : car.getInt(id, Vhal.AREA_HVAC, Vhal.AREA_GLOBAL, 0);
+            if (!java.util.Objects.equals(v, climateSeen[i])) {
+                b.append(' ').append(Integer.toHexString(id)).append(' ').append(climateSeen[i]).append(" -> ").append(v);
+            }
+            climateSeen[i] = v;
+        }
+        if (b.length() > 0) Logbook.i("climate watch:" + b);
+    }
     private Phone.Status phoneStatus;
     private final Phone phone = new Phone();
     private Integer[] customRaw;
@@ -443,6 +466,7 @@ public class MainActivity extends Activity {
             if (!java.util.Objects.equals(sts, chargeSts)) Logbook.i("charge status: " + chargeSts + " -> " + sts);
             chargeSts = sts;
             battTemp = car.getFloat(BATT_TEMP, GLOBAL);
+            logClimateWatch();
         }
         s.charging = Values.chargingView(chargeSts, s.gear, s.speed);
         s.battTemp = Values.valid(battTemp, -40, 80);
