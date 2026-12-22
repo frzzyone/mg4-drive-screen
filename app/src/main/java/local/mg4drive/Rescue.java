@@ -67,13 +67,19 @@ final class Rescue {
     private static final java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean();
     private static final java.util.Set<java.net.Socket> open = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static volatile String client;                 // the connected computer's address, or null
+    /** Global setting: the first computer that connected while the relay is on; nobody else gets in until ADB off. */
+    private static final String RELAY_OWNER = "mg4drive_adb_relay_owner";
+    static final long IDLE_OFF_MS = 30 * 60_000L;          // no ADB session this long: relay and adbd off
+    private static volatile long idleSince;                // uptime the last session ended (or the relay started)
 
     /** "adb connect <ip>:5556" while waiting (the line to type), "connected from <ip>" once a computer is on. */
     static String adbRow() {
         if (enabling) return "enabling…";
         if (relay == null) return "off";
         String c = client;
-        return c != null ? "connected from " + c : "adb connect " + ip() + ":" + RELAY_PORT;
+        if (c != null) return "connected from " + c;
+        String o = owner;
+        return "adb connect " + ip() + ":" + RELAY_PORT + (o != null ? " · only " + o : "");
     }
 
     /**
@@ -116,7 +122,9 @@ final class Rescue {
         } finally {
             enabling = false;
         }
-        serve(server);
+        Settings.Global.putString(ctx.getContentResolver(), RELAY_OWNER, null);   // a new session: first comer owns it
+        owner = null;
+        serve(ctx, server);
         Settings.Global.putInt(ctx.getContentResolver(), RELAY_BOOT, bootCount(ctx));
     }
 
@@ -128,7 +136,8 @@ final class Rescue {
         if (relay != null || bootCount(ctx) < 0
                 || Settings.Global.getInt(ctx.getContentResolver(), RELAY_BOOT, -1) != bootCount(ctx)) return;
         try {
-            serve(new java.net.ServerSocket(RELAY_PORT));
+            owner = Settings.Global.getString(ctx.getContentResolver(), RELAY_OWNER);
+            serve(ctx, new java.net.ServerSocket(RELAY_PORT));
             Logbook.i("adb: relay resumed (switched on earlier this boot)");
         } catch (Exception e) {
             Logbook.w("adb: relay not resumed", e);
@@ -145,6 +154,8 @@ final class Rescue {
         for (java.net.Socket s : open) closeQuietly(s);
         open.clear();
         client = null;
+        owner = null;
+        Settings.Global.putString(ctx.getContentResolver(), RELAY_OWNER, null);
         Settings.Global.putInt(ctx.getContentResolver(), RELAY_BOOT, -1);
         // adbd off too, so off is off after a reboot. persist.sys.service.otg_gadget=1 stays: what 0 does to the
         // USB port is unknown (README, "ADB").
@@ -152,13 +163,51 @@ final class Rescue {
         Logbook.i("adb: relay stopped, adbd off");
     }
 
-    private static void serve(java.net.ServerSocket server) {
+    private static volatile String owner;                  // RELAY_OWNER, as this process knows it
+
+    /** Whether a connection from addr may use the relay: the first computer of a session owns it (any network). */
+    static boolean allowed(String owner, String addr) {
+        return owner == null || owner.equals(addr);
+    }
+
+    /** Whether the relay has gone unused long enough to switch off: no session open, the last one ended IDLE_OFF_MS ago. */
+    static boolean idleOff(boolean sessionOpen, long idleSince, long now) {
+        return !sessionOpen && now - idleSince >= IDLE_OFF_MS;
+    }
+
+    private static void serve(Context ctx, java.net.ServerSocket server) {
         relay = server;
+        idleSince = android.os.SystemClock.uptimeMillis();
         Logbook.i("adb: enabled, relay listening on " + RELAY_PORT);
+        Context app = ctx.getApplicationContext();
+        new Thread(() -> {                                  // the idle switch-off
+            while (relay == server) {
+                android.os.SystemClock.sleep(60_000);
+                synchronized (Rescue.class) {
+                    if (relay == server && idleOff(!open.isEmpty(), idleSince, android.os.SystemClock.uptimeMillis())) {
+                        Logbook.i("adb: no session for " + IDLE_OFF_MS / 60_000 + " min, switching off");
+                        stopRelay(app);
+                    }
+                }
+            }
+        }, "adb-relay-idle").start();
         new Thread(() -> {
             while (!server.isClosed()) {
                 try {
                     java.net.Socket from = server.accept();
+                    String addr = from.getInetAddress().getHostAddress();
+                    synchronized (Rescue.class) {
+                        if (owner == null) {
+                            owner = addr;
+                            Settings.Global.putString(app.getContentResolver(), RELAY_OWNER, addr);
+                            Logbook.i("adb: relay belongs to " + addr + " until ADB is switched off");
+                        }
+                    }
+                    if (!allowed(owner, addr)) {
+                        Logbook.w("adb: refused " + addr + " (the relay belongs to " + owner + ")", null);
+                        closeQuietly(from);
+                        continue;
+                    }
                     new Thread(() -> bridge(from), "adb-relay").start();
                 } catch (Exception closed) {
                     return;
@@ -190,6 +239,7 @@ final class Rescue {
             open.remove(in);
             if (adbd != null) open.remove(adbd);
             client = null;
+            idleSince = android.os.SystemClock.uptimeMillis();
         }
     }
 

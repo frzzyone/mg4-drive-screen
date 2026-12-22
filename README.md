@@ -94,6 +94,8 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
     5555 (the car's firewall drops 5555), running inside the app until the next restart. The row shows the exact
     `adb connect <ip>:5556` line to type. Off needs "Confirm" (it cuts a live session) and also switches adbd off;
     ADBUtil's `persist.sys.service.otg_gadget=1` stays set (what 0 does to the USB port is untested).
+    Safety (5.45): the first computer to connect owns the relay until ADB is switched off (any network; others are
+    refused and logged), and the relay and adbd switch off after 30 minutes without a session.
   - **Phone**: make the phone the media source.
   - **Reverse**: our reverse view ⇄ SAIC's (kept across restarts).
   - **Power**: reset the power bar to its starting limits (then "Confirm" within 3 s).

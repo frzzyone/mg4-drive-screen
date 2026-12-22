@@ -378,4 +378,15 @@ public class LogicTest {
         assertTrue(Rescue.busy("com.abupdate.ota", fg));                    // its install screen on top
         assertFalse(Rescue.busy("com.saicmotor.media", fg));
     }
+
+    @org.junit.Test
+    public void adbRelayBelongsToOneComputerAndSwitchesOffWhenIdle() {
+        assertTrue(Rescue.allowed(null, "172.20.10.2"));                    // first comer
+        assertTrue(Rescue.allowed("172.20.10.2", "172.20.10.2"));
+        assertFalse(Rescue.allowed("172.20.10.2", "172.20.10.3"));          // anyone else on any network
+        long t = 1_000_000;
+        assertFalse(Rescue.idleOff(false, t, t + Rescue.IDLE_OFF_MS - 1));
+        assertTrue(Rescue.idleOff(false, t, t + Rescue.IDLE_OFF_MS));
+        assertFalse(Rescue.idleOff(true, t, t + 10 * Rescue.IDLE_OFF_MS));  // a session open: never
+    }
 }
