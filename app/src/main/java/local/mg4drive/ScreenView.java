@@ -33,13 +33,17 @@ final class ScreenView extends View {
     private final RectF r = new RectF();
     private MainActivity.State s = new MainActivity.State();
     private volatile boolean showLog;   // three taps on the gears toggle the service panel (log + status + buttons)
-    // Service panel (design/service_panel5*_grid.png): status rows {label, value, "amber"?}, lit buttons, restart arming.
-    // Service panel actions. Buttons under the status panel: Wi-Fi (settings) col 8, Files col 9, Apps (SAIC's app
-    // list: USB update, settings, ...; nothing else opens it while ours is Home) col 10, Restart MHU cols 11-12 (it
-    // needs a second tap); the log has cols 1-7 down to the bottom.
-    // SAIC's own screens open directly: their app list needs their home's service, which ours replaces (car, 5.44)
-    static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Files", "Settings", "Vehicle", "USB update", "Restart MHU"};
-    static final int[][] BUTTON_COLS = {{1, 1}, {2, 2}, {3, 3}, {4, 4}, {5, 6}, {11, 12}};   // first and last column of each
+    // Service panel (design/service_panel_merged_grid.png): the log on cols 1-7 down to the bottom; on cols 8-12 the
+    // status rows {label, value, "amber"?} in three groups (the last one three switches, REPLACED), then a row of
+    // buttons, and Restart alone at the bottom right (it needs a second tap). SAIC's Settings, Vehicle and Update open
+    // their apps directly: SAIC's app list needs their home's service, which ours replaces (car, 5.44).
+    static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Files", "Settings", "Vehicle", "Update", "Restart"};
+    static final int[] BUTTON_COL = {8, 9, 10, 11, 12, 12};
+    static final int ROWS = 7, PANEL_BOTTOM = 32 + ROWS * 56 + 8;               // 432
+    static final int[] BUTTON_TOP = {456, 456, 456, 456, 456, 600};            // 64 px plates
+    /** The last status row: three switches as text, {"Replaced", s, s, s}; "!" before one = amber. */
+    static final String REPLACED = "Replaced";
+    static final String[] PLATE_ROWS = {"Home", "Overlay", "Reverse"};          // each switch's action, via rowAction
     static final int WIFI_SETTINGS = 0, FILES = 1, SAIC_SETTINGS = 2, VEHICLE = 3, USB_UPDATE = 4, RESTART = 5;
     static final int WIFI = 6, ADB = 7, OVERLAY = 8, RESET_POWER = 9, PHONE_SOURCE = 10, REVERSE_SOURCE = 11, HOME = 12;   // rows
 
@@ -60,7 +64,7 @@ final class ScreenView extends View {
     private String[][] serviceRows = new String[0][];
     private long armedUntil, armedAt;
     private int armed = -1;                     // RESTART or RESET_POWER while waiting for "Confirm"
-    private int rowPressed = -1, buttonPressed = -1;
+    private int rowPressed = -1, buttonPressed = -1, platePressed = -1;
     private long rowPressedAt, buttonPressedAt;
     java.util.function.IntConsumer onService = i -> { };
     private int gearTaps;
@@ -135,7 +139,7 @@ final class ScreenView extends View {
     }
 
     // ---- the service panel's log: a one-finger drag up / down on cols 1-7 scrolls it, a line per LOG_STEP px ----
-    static final int LOG_LINES = 16;                     // the button row below, across the width
+    static final int LOG_LINES = 19;
     static final float LOG_STEP = 34;
     private int logBack;                                   // lines back from the newest
     private float logDragY = -1;
@@ -234,7 +238,7 @@ final class ScreenView extends View {
     private void drawLog(Canvas c) {
         fill.setColor(ASPHALT);                           // solid: the log reaches over the climate row
         c.drawRect(0, 0, W, H, fill);
-        // Log: cols 1-7, 16 lines (the last baseline on y 562), cut with "…" before the status panel. Scrolled back,
+        // Log: cols 1-7, 19 lines (the last baseline on y 664), cut with "…" before the status panel. Scrolled back,
         // the last line says how many newer lines are below, in amber.
         label.setTextSize(26);
         label.setColor(WHITE);
@@ -251,9 +255,10 @@ final class ScreenView extends View {
             label.setColor(AMBER);
             c.drawText("↓ " + newer + " newer line" + (newer == 1 ? "" : "s") + " (drag up)", MARGIN, y, label);
         }
-        // Status: cols 8-12, y 32-544, rows 56 px apart; amber = something to act on (the adb line, a pending switch).
+        // Status: cols 8-12, y 32-432, rows 56 px apart; amber = something to act on (the adb line, a pending switch);
+        // "›" ends a row a tap acts on.
         fill.setColor(0xFF22262B);
-        r.set(colStart(8) - GUT, 32, colEnd(12), 544);
+        r.set(colStart(8) - GUT, 32, colEnd(12), PANEL_BOTTOM);
         c.drawRoundRect(r, 12, 12, fill);
         boolean armedNow = android.os.SystemClock.uptimeMillis() < armedUntil;
         String[][] rows = serviceRows;
@@ -265,29 +270,94 @@ final class ScreenView extends View {
             }
             label.setColor(HAZE);
             c.drawText(rows[i][0], colStart(8), base, label);
+            boolean askHome = armedNow && armed == HOME && REPLACED.equals(rows[i][0]);
+            if (REPLACED.equals(rows[i][0]) && !askHome) {
+                drawSwitches(c, rows[i], base, i);
+                continue;
+            }
+            boolean tappable = rowAction(rows[i][0]) >= 0 || REPLACED.equals(rows[i][0]);
+            if (tappable) {
+                label.setTextSize(44);
+                c.drawText("›", colEnd(12) - 36, base + 2, label);
+                label.setTextSize(26);
+            }
             boolean ask = armedNow && armed >= 0 && armed == rowAction(rows[i][0]);
             num.setColor(ask || rows[i].length > 2 ? AMBER : WHITE);
             String value = !ask ? rows[i][1] : armed == ADB ? "Confirm: switch ADB off"
-                    : armed == HOME ? (rows[i][1].startsWith("SAIC") ? "Confirm: ours as Home" : "Confirm: SAIC's as Home")
+                    : armed == HOME ? (rows[i][1].startsWith("Home SAIC") ? "Confirm: ours as Home" : "Confirm: SAIC's as Home")
                     : "Confirm: reset to " + Math.round(PowerScale.START_DRAW) + " / "
                     + Math.round(PowerScale.START_REGEN) + " kW";
-            c.drawText(fit(value, num, colEnd(12) - colStart(9)), colStart(9), base, num);
+            c.drawText(fit(value, num, colEnd(12) - colStart(9) - (tappable ? 48 : 0)), colStart(9), base, num);
         }
-        // Buttons: on the climate row's line (y 600-664), across the width under the log and the status panel.
-
+        // Hairlines between the three groups of rows: app and car / connections / what replaces SAIC's.
+        fill.setColor(ASPHALT);
+        for (int g : new int[]{3, 6}) c.drawRect(colStart(8) - GUT, 32 + g * 56 + 2, colEnd(12), 32 + g * 56 + 6, fill);
+        // Buttons: a row under the status panel, Restart alone on the climate row's line (y 600-664).
         num.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
             boolean amber = i == RESTART && armedNow && armed == RESTART;
-            float l = colStart(BUTTON_COLS[i][0]), r = colEnd(BUTTON_COLS[i][1]);
+            float l = colStart(BUTTON_COL[i]), r = colEnd(BUTTON_COL[i]), t = BUTTON_TOP[i];
             boolean off = i == RESTART && restarting;      // confirmed: disabled, dim, "Restarting…"
             boolean down = i == buttonPressed && android.os.SystemClock.uptimeMillis() - buttonPressedAt < FLASH_MS;
-            plate(c, l, 600, r, 664, down ? pressed(KERB) : amber ? AMBER : KERB);
+            plate(c, l, t, r, t + 64, down ? pressed(KERB) : amber ? AMBER : KERB);
             num.setColor(amber ? ASPHALT : off ? HAZE : WHITE);
-            c.drawText(amber ? "Confirm" : off ? "Restarting…" : SERVICE_BUTTONS[i], (l + r) / 2, 643, num);
+            c.drawText(amber ? "Confirm" : off ? "Restarting…" : SERVICE_BUTTONS[i], (l + r) / 2, t + 43, num);
         }
         num.setTextAlign(Paint.Align.LEFT);
         label.setTextSize(40);
         label.setColor(HAZE);
+    }
+
+    /** Where each switch of the REPLACED row was drawn: {left, right} per switch (main thread). */
+    private final float[][] switchX = new float[3][2];
+
+    /** The REPLACED row as text from col 9, "Home ours · Fog ours · Reverse ours", amber where one waits; then "›". */
+    private void drawSwitches(Canvas c, String[] row, float base, int i) {
+        float x = colStart(9);
+        long now = android.os.SystemClock.uptimeMillis();
+        for (int k = 0; k < PLATE_ROWS.length && k + 1 < row.length; k++) {
+            if (k > 0) {
+                num.setColor(WHITE);
+                c.drawText(" · ", x, base, num);
+                x += num.measureText(" · ");
+            }
+            boolean amber = row[k + 1].startsWith("!");
+            String t = amber ? row[k + 1].substring(1) : row[k + 1];
+            float w = num.measureText(t);
+            if (platePressed == rowAction(PLATE_ROWS[k]) && now - rowPressedAt < FLASH_MS) {
+                plate(c, x - 8, 32 + i * 56 + 8, x + w + 8, 32 + (i + 1) * 56, pressed(KERB));   // the tap's flash
+            }
+            num.setColor(amber ? AMBER : WHITE);
+            c.drawText(t, x, base, num);
+            switchX[k][0] = x;
+            switchX[k][1] = x + w;
+            x += w;
+        }
+        label.setTextSize(44);
+        c.drawText("›", colEnd(12) - 36, base + 2, label);
+        label.setTextSize(26);
+    }
+
+    /** The switch (0..2) of the REPLACED row at x, or -1: the drawn words, the separators split between them. */
+    static int switchAt(float x, float[][] drawn) {
+        for (int k = 0; k < drawn.length; k++) {
+            float l = k == 0 ? drawn[k][0] - 16 : (drawn[k - 1][1] + drawn[k][0]) / 2;
+            float r = k == drawn.length - 1 ? colEnd(12) : (drawn[k][1] + drawn[k + 1][0]) / 2;
+            if (x >= l && x < r) return k;
+        }
+        return -1;
+    }
+
+    /** The REPLACED row from the Home, Overlay and Reverse rows' long values (pure, LogicTest). */
+    static String[] replacedRow(String[] home, String[] overlay, String reverse) {
+        String h = home[1].startsWith("SAIC") ? "Home SAIC's" : home[1].contains("keep") ? "!Home keep?" : "Home ours";
+        String o = overlay[1];
+        String f = o.startsWith("no overlay") ? "Fog SAIC's"
+                : o.contains("after restart") ? "!Fog " + (o.contains("hidden") ? "ours" : "SAIC's") + " ↻"
+                : o.contains("system UI changed") ? "!Fog unsafe"
+                : o.contains("tap to show") ? "Fog ours" : "Fog SAIC's";
+        String r = reverse.startsWith("ours") ? "Reverse ours" : reverse.contains("SAIC") ? "Reverse SAIC's" : "Reverse –";
+        return new String[]{REPLACED, h, f, r};
     }
 
     /** s, cut with "…" to fit width w with paint p. */
@@ -309,6 +379,14 @@ final class ScreenView extends View {
     private int serviceButton(MotionEvent e) {
         float[] p = design(e);
         int row = statusRowAt(p[0], p[1]);
+        if (row >= 0 && row < serviceRows.length && REPLACED.equals(serviceRows[row][0])) {
+            int k = switchAt(p[0], switchX);
+            if (k < 0) return -1;
+            platePressed = rowAction(PLATE_ROWS[k]);
+            rowPressedAt = android.os.SystemClock.uptimeMillis();
+            postInvalidateDelayed(FLASH_MS + 20);
+            return platePressed;
+        }
         if (row >= 0 && row < serviceRows.length && rowAction(serviceRows[row][0]) >= 0) {
             rowPressed = row;                             // press feedback, as the buttons' plates
             rowPressedAt = android.os.SystemClock.uptimeMillis();
@@ -326,15 +404,15 @@ final class ScreenView extends View {
 
     /** The status panel row (0..) at design point (x, y), or -1: rows 56 px apart, baselines from 76. */
     static int statusRowAt(float x, float y) {
-        if (x < colStart(8) - GUT || x > colEnd(12) || y < 32 || y > 544) return -1;
+        if (x < colStart(8) - GUT || x > colEnd(12) || y < 32 || y > PANEL_BOTTOM) return -1;
         return (int) ((y - 32) / 56);
     }
 
     /** Which service button design point (x, y) is on, or -1 (a little slack, as the fog plate). */
     static int serviceButtonAt(float x, float y) {
-        if (y < 600 - 16 || y > 664 + 16) return -1;
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
-            if (x >= colStart(BUTTON_COLS[i][0]) - 8 && x <= colEnd(BUTTON_COLS[i][1]) + 8) return i;
+            if (y >= BUTTON_TOP[i] - 8 && y <= BUTTON_TOP[i] + 64 + 8
+                    && x >= colStart(BUTTON_COL[i]) - 8 && x <= colEnd(BUTTON_COL[i]) + 8) return i;
         }
         return -1;
     }
@@ -360,7 +438,7 @@ final class ScreenView extends View {
         if (i == RESTART || i == RESET_POWER) return true;
         for (String[] row : serviceRows) {
             if (i == ADB && "ADB".equals(row[0])) return adbIsOn(row[1]);
-            if (i == HOME && "Home".equals(row[0])) return !row[1].contains("keep");   // "keep" is the confirmation
+            if (i == HOME && REPLACED.equals(row[0])) return !row[1].contains("keep");   // "keep" is the confirmation
         }
         return false;
     }

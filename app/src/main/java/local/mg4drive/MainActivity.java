@@ -636,15 +636,14 @@ public class MainActivity extends Activity {
                 scale.maxDraw, scale.maxRegen, learned ? "(learned)" : "(starting values)");
         String adb = Rescue.adbRow();
         return new String[][]{
+                // the app and the car; connections; what replaces SAIC's
                 {"App", version + " · " + systemProperty("ro.build.mt2712.version") + " · poll " + lastPollMs + " ms"},
-                Home.row(this),
-                {"Wi-Fi", Rescue.wifiRow(this)},
-                adb.startsWith("adb connect") ? new String[]{"ADB", adb, "amber"} : new String[]{"ADB", adb},
                 {"Car", carRow},
-                {"Phone", phoneRow},
                 {"Power", power},
-                Rescue.overlayStatus(this),
-                {"Reverse", ReverseWatch.status},
+                {"Wi-Fi", Rescue.wifiRow(this)},
+                adb.contains(":" + Rescue.RELAY_PORT) ? new String[]{"ADB", adb, "amber"} : new String[]{"ADB", adb},   // waiting
+                {"Phone", phoneRow},
+                ScreenView.replacedRow(Home.row(this), Rescue.overlayStatus(this), ReverseWatch.status),
         };
     }
 

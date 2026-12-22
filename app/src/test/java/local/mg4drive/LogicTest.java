@@ -246,15 +246,31 @@ public class LogicTest {
     }
 
     @Test public void servicePanelButtonsAndRestartConfirm() {
-        assertEquals(ScreenView.WIFI_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(1) + 10, 632));
-        assertEquals(ScreenView.FILES, ScreenView.serviceButtonAt(ScreenView.colEnd(2) - 10, 632));
-        assertEquals(ScreenView.SAIC_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(3) + 70, 632));
-        assertEquals(ScreenView.VEHICLE, ScreenView.serviceButtonAt(ScreenView.colStart(4) + 70, 632));
-        assertEquals(ScreenView.USB_UPDATE, ScreenView.serviceButtonAt(ScreenView.colEnd(6) - 10, 632));
-        assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(8) + 70, 632));     // the gap before Restart
+        assertEquals(ScreenView.WIFI_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(8) + 10, 488));
+        assertEquals(ScreenView.FILES, ScreenView.serviceButtonAt(ScreenView.colEnd(9) - 10, 488));
+        assertEquals(ScreenView.SAIC_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(10) + 70, 488));
+        assertEquals(ScreenView.VEHICLE, ScreenView.serviceButtonAt(ScreenView.colStart(11) + 70, 488));
+        assertEquals(ScreenView.USB_UPDATE, ScreenView.serviceButtonAt(ScreenView.colEnd(12) - 10, 488));
+        assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(4), 632));          // the log reaches the bottom
+        assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(9), 632));          // only Restart down there
         assertEquals(ScreenView.RESTART, ScreenView.serviceButtonAt(ScreenView.colEnd(12), 640));
+        assertEquals(-1, ScreenView.statusRowAt(ScreenView.colStart(9), 450));            // under the panel: buttons
+        float[][] drawn = {{1280, 1400}, {1430, 1530}, {1560, 1720}};    // "Home ours · Fog ours · Reverse ours"
+        assertEquals(0, ScreenView.switchAt(1270, drawn));
+        assertEquals(0, ScreenView.switchAt(1414, drawn));                // the separator: split between neighbours
+        assertEquals(1, ScreenView.switchAt(1416, drawn));
+        assertEquals(2, ScreenView.switchAt(ScreenView.colEnd(12) - 1, drawn));
+        assertEquals(-1, ScreenView.switchAt(1200, drawn));
+        assertArrayEquals(new String[]{"Replaced", "Home ours", "Fog ours", "Reverse ours"}, ScreenView.replacedRow(
+                new String[]{"Home", "ours · tap for SAIC's"}, new String[]{"Overlay", "tap to show SAIC's"},
+                "ours in R · SAIC's view off"));
+        assertArrayEquals(new String[]{"Replaced", "!Home keep?", "!Fog SAIC's ↻", "Reverse SAIC's"},
+                ScreenView.replacedRow(new String[]{"Home", "ours · tap to keep it", "amber"},
+                        new String[]{"Overlay", "SAIC's shown after restart", "amber"}, "SAIC's view (car readings stalled)"));
+        assertEquals("Fog SAIC's", ScreenView.replacedRow(new String[]{"Home", "SAIC's · tap to use ours"},
+                new String[]{"Overlay", "no overlay installed"}, "not started")[2]);
         assertEquals(-1, ScreenView.serviceButtonAt(600, 400));                          // the log: not a button
-        assertEquals(6, ScreenView.statusRowAt(ScreenView.colStart(9), 76 + 6 * 56 - 10));  // the Power row's text
+        assertEquals(6, ScreenView.statusRowAt(ScreenView.colStart(9), 76 + 6 * 56 - 10));  // the Home row's text
         assertEquals(0, ScreenView.statusRowAt(ScreenView.colEnd(12), 40));
         assertEquals(-1, ScreenView.statusRowAt(600, 412));                               // the log, not the panel
         assertEquals(ScreenView.ADB, ScreenView.rowAction("ADB"));

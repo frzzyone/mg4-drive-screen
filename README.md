@@ -83,11 +83,12 @@ While you slide, a card shows what's changing and its value, and fades a second 
 
 Three taps on the gear indicator open it (and take a snapshot of the raw values into the log):
 
-- **Log** (left; drag up / down to scroll through the last 200 lines) and a **live status** column (right): app and firmware version, how long one read of the car takes,
-  which Home app is in use, Wi-Fi network / IP / signal, ADB, the car connections, phone and media source, the power
-  bar's learned limits, the overlay, and the reverse view.
-- **Tap a status row** to act on it:
-  - **Home**: SAIC's home screen ⇄ ours as the Home app (tap, then "Confirm"). After switching to ours, tap the row
+- **Log** (left; drag up / down to scroll through the last 200 lines) and a **live status** column (right), in three
+  groups: app and firmware version with how long one read of the car takes, the car connections (and the OBD dongle),
+  the power bar's learned limits; Wi-Fi network / IP / signal, ADB, phone and media source; and **Replaced**: what
+  replaces SAIC's, "Home ours · Fog ours · Reverse ours".
+- **Tap a status row** to act on it (the rows that act end in "›"; in the Replaced row, tap the word pair):
+  - **Home**: SAIC's home screen ⇄ ours as the Home app (tap, then "Confirm"). After switching to ours, tap it
     again within 30 s to keep it; otherwise SAIC's comes back by itself. See *Our screen as the Home app*.
   - **Wi-Fi**: switch on and reconnect to the best saved network (a phone hotspot joined once before).
   - **ADB**: on / off. What [ADBUtil](https://github.com/lkernan/ADBUtil) does, plus a relay from port 5556 to adbd's
@@ -99,12 +100,12 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
   - **Phone**: make the phone the media source.
   - **Reverse**: our reverse view ⇄ SAIC's (kept across restarts).
   - **Power**: reset the power bar to its starting limits (then "Confirm" within 3 s).
-  - **Overlay**: MG4 Overlay on / off: SAIC's floating fog button and volume bar hidden or shown. The row says what
-    a tap does; in amber, a switch waiting for the next restart, or that SystemUI changed and the overlay isn't safe.
-- **Buttons**, along the bottom: **Wi-Fi** (Android's Wi-Fi settings, to add a network), **Files** (the Files
+  - **Fog**: MG4 Overlay on / off: SAIC's floating fog button and volume bar hidden ("ours") or shown. In amber with
+    "↻", a switch waiting for the next restart; "unsafe", SystemUI changed and the overlay isn't safe.
+- **Buttons**, under the status column: **Wi-Fi** (Android's Wi-Fi settings, to add a network), **Files** (the Files
   app on Downloads, where an APK pushed over ADB lands: tap it to install), SAIC's **Settings**, **Vehicle** and
-  **USB update** (opened directly: SAIC's app list needs their home, and its tiles do nothing with ours) and
-  **Restart MHU** (tap, then "Confirm"
+  **Update** (USB update; opened directly: SAIC's app list needs their home, and its tiles do nothing with ours);
+  **Restart** alone at the bottom right (tap, then "Confirm"
   within 3 s; refused while a SAIC update app is working, so a module is never left half-flashed).
 
 ## What it does to the car
