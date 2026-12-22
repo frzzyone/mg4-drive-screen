@@ -324,9 +324,6 @@ final class Rescue {
 
     // ---- restart ----
 
-    /** SAIC's app list (USB update, settings, theme store, ...): stays enabled when ours is Home, but only SAIC's home opens it. */
-    static final android.content.ComponentName SAIC_APP_LIST =
-            new android.content.ComponentName("com.saicmotor.launcher", "com.saicmotor.launcher.view.MoreActivity");
 
     /** Apps that flash or install while running (design/stock-apps.md §4): a reboot then can leave a module half-flashed. */
     static final java.util.List<String> UPDATERS =

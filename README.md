@@ -101,9 +101,10 @@ Three taps on the gear indicator open it (and take a snapshot of the raw values 
   - **Power**: reset the power bar to its starting limits (then "Confirm" within 3 s).
   - **Overlay**: MG4 Overlay on / off: SAIC's floating fog button and volume bar hidden or shown. The row says what
     a tap does; in amber, a switch waiting for the next restart, or that SystemUI changed and the overlay isn't safe.
-- **Buttons**, under the status column: **Wi-Fi** (Android's Wi-Fi settings, to add a network), **Files** (the Files
-  app on Downloads, where an APK pushed over ADB lands: tap it to install), **Apps** (SAIC's app list: USB update,
-  settings, vehicle settings, ...; with ours as Home nothing else opens it) and **Restart MHU** (tap, then "Confirm"
+- **Buttons**, along the bottom: **Wi-Fi** (Android's Wi-Fi settings, to add a network), **Files** (the Files
+  app on Downloads, where an APK pushed over ADB lands: tap it to install), SAIC's **Settings**, **Vehicle** and
+  **USB update** (opened directly: SAIC's app list needs their home, and its tiles do nothing with ours) and
+  **Restart MHU** (tap, then "Confirm"
   within 3 s; refused while a SAIC update app is working, so a module is never left half-flashed).
 
 ## What it does to the car

@@ -99,8 +99,9 @@ mode (password-gated), activation, manuals, privacy (T-box).
 **Updates.** Nothing here can update the head unit without Android running, and none of it wipes /data.
 - `com.saicmotor.upgrade` (USB firmware): `usb_ota_update.zip` → `UpdateEngine` (A/B, so a failed install falls back
   to the old slot; /data kept). Also flashes the head unit's MCU, DSP, touch controller, RL78, DAB tuner (through a
-  native daemon on localhost:7777) and the T-box. **Its only user entry is the stock launcher's "USB update" tile:
-  our Home must keep one** (→ `com.saicmotor.upgrade/.view.MainActivity`). Resumes a half-done MCU/DSP flash after a
+  native daemon on localhost:7777) and the T-box. **Its only user entry is the stock home page's "USB update" tile
+  (not in the MG4's app list, whose tiles do nothing anyway without SAIC's home): ours is the service panel's
+  USB update button (5.49)** (→ `com.saicmotor.upgrade/.view.MainActivity`). Resumes a half-done MCU/DSP flash after a
   reboot from flag files.
 - `com.abupdate.ota` (over the air): the update master and the mobile link live in the T-box. **No T-box (this car):
   no OTA, USB only.** Settings binds `com.abupdate.ota.server.OtaInterService` for "new version?".

@@ -246,10 +246,12 @@ public class LogicTest {
     }
 
     @Test public void servicePanelButtonsAndRestartConfirm() {
-        assertEquals(ScreenView.WIFI_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(8) + 10, 632));
-        assertEquals(ScreenView.FILES, ScreenView.serviceButtonAt(ScreenView.colEnd(9) - 10, 632));
-        assertEquals(ScreenView.APPS, ScreenView.serviceButtonAt(ScreenView.colStart(10) + 70, 632));
-        assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(3), 632));         // the log reaches the bottom
+        assertEquals(ScreenView.WIFI_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(1) + 10, 632));
+        assertEquals(ScreenView.FILES, ScreenView.serviceButtonAt(ScreenView.colEnd(2) - 10, 632));
+        assertEquals(ScreenView.SAIC_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(3) + 70, 632));
+        assertEquals(ScreenView.VEHICLE, ScreenView.serviceButtonAt(ScreenView.colStart(4) + 70, 632));
+        assertEquals(ScreenView.USB_UPDATE, ScreenView.serviceButtonAt(ScreenView.colEnd(6) - 10, 632));
+        assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(8) + 70, 632));     // the gap before Restart
         assertEquals(ScreenView.RESTART, ScreenView.serviceButtonAt(ScreenView.colEnd(12), 640));
         assertEquals(-1, ScreenView.serviceButtonAt(600, 400));                          // the log: not a button
         assertEquals(6, ScreenView.statusRowAt(ScreenView.colStart(9), 76 + 6 * 56 - 10));  // the Power row's text

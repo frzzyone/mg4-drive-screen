@@ -37,10 +37,11 @@ final class ScreenView extends View {
     // Service panel actions. Buttons under the status panel: Wi-Fi (settings) col 8, Files col 9, Apps (SAIC's app
     // list: USB update, settings, ...; nothing else opens it while ours is Home) col 10, Restart MHU cols 11-12 (it
     // needs a second tap); the log has cols 1-7 down to the bottom.
-    static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Files", "Apps", "Restart MHU"};
-    static final int[][] BUTTON_COLS = {{8, 8}, {9, 9}, {10, 10}, {11, 12}};   // first and last column of each
-    static final int WIFI_SETTINGS = 0, FILES = 1, APPS = 2, RESTART = 3;
-    static final int WIFI = 4, ADB = 5, OVERLAY = 6, RESET_POWER = 7, PHONE_SOURCE = 8, REVERSE_SOURCE = 9, HOME = 10;   // rows
+    // SAIC's own screens open directly: their app list needs their home's service, which ours replaces (car, 5.44)
+    static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Files", "Settings", "Vehicle", "USB update", "Restart MHU"};
+    static final int[][] BUTTON_COLS = {{1, 1}, {2, 2}, {3, 3}, {4, 4}, {5, 6}, {11, 12}};   // first and last column of each
+    static final int WIFI_SETTINGS = 0, FILES = 1, SAIC_SETTINGS = 2, VEHICLE = 3, USB_UPDATE = 4, RESTART = 5;
+    static final int WIFI = 6, ADB = 7, OVERLAY = 8, RESET_POWER = 9, PHONE_SOURCE = 10, REVERSE_SOURCE = 11, HOME = 12;   // rows
 
     /** Status rows that act when tapped: label → its action. */
     static int rowAction(String label) {
@@ -134,7 +135,7 @@ final class ScreenView extends View {
     }
 
     // ---- the service panel's log: a one-finger drag up / down on cols 1-7 scrolls it, a line per LOG_STEP px ----
-    static final int LOG_LINES = 19;
+    static final int LOG_LINES = 16;                     // the button row below, across the width
     static final float LOG_STEP = 34;
     private int logBack;                                   // lines back from the newest
     private float logDragY = -1;
@@ -233,7 +234,7 @@ final class ScreenView extends View {
     private void drawLog(Canvas c) {
         fill.setColor(ASPHALT);                           // solid: the log reaches over the climate row
         c.drawRect(0, 0, W, H, fill);
-        // Log: cols 1-7, 19 lines (the last baseline on y 664), cut with "…" before the status panel. Scrolled back,
+        // Log: cols 1-7, 16 lines (the last baseline on y 562), cut with "…" before the status panel. Scrolled back,
         // the last line says how many newer lines are below, in amber.
         label.setTextSize(26);
         label.setColor(WHITE);
@@ -272,7 +273,7 @@ final class ScreenView extends View {
                     + Math.round(PowerScale.START_REGEN) + " kW";
             c.drawText(fit(value, num, colEnd(12) - colStart(9)), colStart(9), base, num);
         }
-        // Buttons: on the climate row's line (y 600-664), two columns each.
+        // Buttons: on the climate row's line (y 600-664), across the width under the log and the status panel.
 
         num.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {

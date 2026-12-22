@@ -177,7 +177,9 @@ public class MainActivity extends Activity {
                 case ScreenView.ADB: new Thread(() -> { Rescue.adbTap(this); serviceWanted = true; }, "adb-enable").start(); break;
                 case ScreenView.FILES: open(new android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); break;
                 case ScreenView.OVERLAY: bg.post(() -> Rescue.overlayTap(this)); break;
-                case ScreenView.APPS: open(new android.content.Intent().setComponent(Rescue.SAIC_APP_LIST)); break;
+                case ScreenView.SAIC_SETTINGS: openApp("com.saicmotor.settings"); break;
+                case ScreenView.VEHICLE: openApp("com.saicmotor.vehiclesetting"); break;
+                case ScreenView.USB_UPDATE: openApp("com.saicmotor.upgrade"); break;   // the stock home's "USB update" tile
                 case ScreenView.RESTART:
                     bg.post(() -> {
                         try {
@@ -604,6 +606,13 @@ public class MainActivity extends Activity {
     }
 
     /** Another app's screen (Wi-Fi settings, Files' Downloads); a missing one must not take down the process. */
+    /** A SAIC app's own start screen, as their launcher opens it. */
+    private void openApp(String pkg) {
+        android.content.Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+        if (i == null) Logbook.w(pkg + " unavailable", null);
+        else open(i);
+    }
+
     private void open(android.content.Intent i) {
         try {
             startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
