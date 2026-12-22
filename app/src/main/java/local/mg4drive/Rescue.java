@@ -79,7 +79,7 @@ final class Rescue {
         String c = client;
         if (c != null) return "connected from " + c;
         String o = owner;
-        return "adb connect " + ip() + ":" + RELAY_PORT + (o != null ? " · only " + o : "");
+        return (o != null ? "" : "adb connect ") + ip() + ":" + RELAY_PORT + (o != null ? " · only " + o : "");   // fits the row
     }
 
     /**
@@ -238,7 +238,8 @@ final class Rescue {
             closeQuietly(adbd);
             open.remove(in);
             if (adbd != null) open.remove(adbd);
-            client = null;
+            client = open.stream().map(java.net.Socket::getInetAddress).filter(a -> !a.isLoopbackAddress())
+                    .map(java.net.InetAddress::getHostAddress).findFirst().orElse(null);   // another session still open
             idleSince = android.os.SystemClock.uptimeMillis();
         }
     }
