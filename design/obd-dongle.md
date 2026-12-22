@@ -8,7 +8,7 @@ Dongle: Vgate iCar Pro 2S (ELM327 commands, Bluetooth 5.x; classic SPP or BLE on
   "Talking to the BCM while the alarm is set will set it off"). OVMS's MG4 module stops polling when the car is
   locked and asks owners to leave a door ajar to watch a charge.
 - No remote commands over OBD (OVMS: charge control, lock / unlock, pre-heat / cool: "No"). Those go through the T-box.
-- The OBD port has a permanent 12 V pin: unplug the dongle (or switch it off) before locking.
+- The OBD port has a permanent 12 V pin; the Vgate sleeps at ~3 mA. The owner's has stayed plugged in for months: no alarm, no flat 12 V. The dongle never asks anything by itself; our app asks only while READY.
 
 So the dongle is for **our screen while the car is READY**, read-only.
 
@@ -71,7 +71,7 @@ panel's Car row. A failure waits 60 s before the next try. Emulator: no READY, s
 ## Plan (step 2)
 
 1. Owner test at the car (no code): Car Scanner, car READY, note the dongle's name and whether "Bluetooth" or
-   "Bluetooth LE" works; unplug before locking.
+   "Bluetooth LE" works.
 2. Our app, read-only: connect from the head unit (SPP or GATT, separate from the phone's link); poll only the BMS
    (0x7E5) and only while READY (0x2140157C = 1), never the BCM; stop at once when not READY; a few PIDs every 5 s.
 3. Check on the car that calls, Bluetooth music and CarPlay are unaffected by the second link, and that SAIC's
