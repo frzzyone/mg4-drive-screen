@@ -36,7 +36,8 @@ final class Obd {
     static final long POLL_GAP_MS = 5_000;                  // one round of the five PIDs, then this gap
     static final long RETRY_MS = 60_000;                    // after a failed search or connection
     static final long STALE_MS = 30_000;                    // a reading this old isn't shown
-    private static final String BMS = "7E5";                // battery unit; replies from 0x7ED (OVMS vehicle_mgev)
+    /** Where to ask, where the reply comes from: physical 7E5, functional 7DF (OVMS), ZS EV's 781. */
+    private static final String[][] HEADERS = {{"7E5", "7ED"}, {"7DF", "7ED"}, {"7DF", null}, {"781", "789"}};
     private static final String[] PIDS = {"B056", "B05C", "B058", "B059", "B061"};
     private static final String PREFS = "obd", ADDRESS = "address";
     private static final java.util.UUID SPP = java.util.UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
@@ -86,7 +87,18 @@ final class Obd {
             }
             String id = link.ask("ATZ", 3000);
             if (!id.contains("ELM")) throw new java.io.IOException("not an ELM327: " + id);
-            for (String c : new String[]{"ATE0", "ATL0", "ATS0", "ATH0", "ATSP6", "ATSH" + BMS}) link.ask(c, 2000);
+            // ATAT0 ATSTFF: wait the full ~1 s for each answer; the battery unit is slow, and a late answer would land on
+            // the next question (car, 2026-12-22)
+            for (String c : new String[]{"ATE0", "ATL0", "ATS0", "ATH0", "ATSP6", "ATAT0", "ATSTFF"}) link.ask(c, 2000);
+            String via = null;
+            for (String[] h : HEADERS) {                    // the first address the battery unit answers on
+                link.ask("ATSH" + h[0], 2000);
+                link.ask(h[1] == null ? "ATAR" : "ATCRA" + h[1], 2000);
+                String reply = link.ask("22B056", 3000);
+                Logbook.i("obd: to " + h[0] + (h[1] == null ? "" : " from " + h[1]) + ": " + reply.trim());
+                if (data("B056", reply) != null) { via = h[0]; break; }
+            }
+            if (via == null) throw new java.io.IOException("battery unit doesn't answer");
             remember(ctx, link.address);
             status = "OBD ✓";
             tries = 0;                                      // connected: a later drop gets its 3 tries again

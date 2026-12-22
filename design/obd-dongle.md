@@ -81,3 +81,27 @@ panel's Car row. A failure waits 60 s before the next try. Emulator: no READY, s
 Sources: OVMS docs (docs.openvehicles.com, vehicle_mgev) and source (github.com/openvehicles/
 Open-Vehicle-Monitoring-System-3, components/vehicle_mgev/src: mg_obd_pids.h, mg_poll_bms.cpp, vehicle_mg4.cpp);
 mgevs.com threads on the OBD alarm.
+
+## On the car, 2026-12-22 (5.46 → 5.48)
+
+- Vgate iCar Pro 2S = "IOS-Vlink", BLE, ELM327 v2.3; found by the head unit at −37 dBm, no pairing, Car Scanner on
+  the phone then refused ("adapter in use") while ours held it.
+- The battery unit doesn't answer on 7E5 (physical): ask on **7DF** (functional), replies from 7ED (5.47).
+- It answers slowly: with the ELM's adaptive timing a reply missed the wait and landed on a later question.
+  **ATAT0 ATSTFF** fixed it (5.48): all five values every round.
+- Probe B040…B07F, parked, READY, head unit 421 V / 1.35 A / SoC 86.0 %: 38 items answer. Decoded so far:
+
+| PID | reply | reading |
+|---|---|---|
+| B041, B042 | 0694 | 1684 / 4 = 421.0 V pack (matches the head unit) |
+| B043 | 9C72 | (40050 − 40000) / 40 = 1.25 A |
+| B046 | 0323 | 803 → (803 − 25) × 100 / 905 = 86.0 % displayed SoC |
+| B048 | 03 | BMS status 3 = running |
+| B056 | 80 0A | 24.0 °C, **highest** battery temperature, sensor 10 |
+| B057 | 7C 05 | 22.0 °C, **lowest** battery temperature, sensor 5 (Car Scanner's pair) |
+| B058 / B059 | 0FD5 32 / 0FCC 56 | 4.053 V cell 50 / 4.044 V cell 86 |
+| B05C | 80 | 24.0 °C coolant |
+| B061 | 2602 | 97.30 % SoH |
+| B072 / B073 | 1F5D / 1F10 | 80.29 / 79.52: probably highest / lowest cell SoC (raw SoC 80.3) |
+
+  Unknown yet: B045 3FFF, B049 02, B04C 03, B062 0220, B063…B068, B06D, B074…B07F (counters?).
