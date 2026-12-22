@@ -188,7 +188,7 @@ from MG4 Rescue (every boot, uninstall, a watchdog within 1 s of the filter stop
 
 Three taps on the gear column. Opaque (ASPHALT) over the driving screen: the log on cols 1–7 (19 lines of the last 200, 26 px,
 34 px apart, the last baseline on y 664, cut with "…"; a one-finger drag scrolls it, an amber last line says how many
-newer lines are below; it reopens on the newest), a status panel on cols 8–12 (y 32–432, inside cols 8–12, 7 rows 56 px apart in
+newer lines are below; it reopens on the newest), a status panel on cols 8–12 (y 32–439, inside cols 8–12, 20 px clear of the text above and below, 7 rows 56 px apart in
 three groups split by 4 px ASPHALT lines: App, Car, Power / Wi-Fi, ADB, Phone / Replaced; label haze 26 px 16 px into col 8,
 value 32 px from col 9; a 44 px haze "›" ends each row a tap acts on; amber = something to act on: ADB waiting for
 a computer, a fog switch pending the next restart). Replaced (5.51) is "Home ours · Fog ours · Reverse ours": each

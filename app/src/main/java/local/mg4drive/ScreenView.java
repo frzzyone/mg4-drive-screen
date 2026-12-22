@@ -39,7 +39,7 @@ final class ScreenView extends View {
     // their apps directly: SAIC's app list needs their home's service, which ours replaces (car, 5.44).
     static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Files", "Settings", "Vehicle", "Update", "Restart"};
     static final int[] BUTTON_COL = {8, 9, 10, 11, 12, 12};
-    static final int ROWS = 7, PANEL_BOTTOM = 32 + ROWS * 56 + 8;               // 432
+    static final int ROWS = 7, PANEL_BOTTOM = 32 + ROWS * 56 + 15;              // 439: 20 px under the last row's descenders, as above the first
     static final int[] BUTTON_TOP = {456, 456, 456, 456, 456, 600};            // 64 px plates
     /** The last status row: three switches as text, {"Replaced", s, s, s}; "!" before one = amber. */
     static final String REPLACED = "Replaced";
