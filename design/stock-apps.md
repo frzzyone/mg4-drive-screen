@@ -43,7 +43,7 @@ legal or licensed: never cover, disable or replace · **LEFTOVER** unused AOSP a
 | com.saicmotor.folder ("Video") | USB video, pictures, documents | REPLACE-FULLY | MediaStore + speed | **must block video at speed ≥ 0.5 and pause in reverse** (regulatory) |
 | com.saicmotor.settings | system settings (§3) | REPLACE screens; package KEEP | standard Android for Wi-Fi, BT, brightness, time, language; caradapter for sound / EQ / units / country / cluster sync | **its BootService owns BT pairing dialogs and CarPlay/AA BT hand-over**; time and language must also be sent to the cluster (IPK) |
 | com.saicmotor.vehiclesetting | drive mode, regen, ADAS, lights, locks | REPLACE (P5) | vehicle-settings.md | wrong write; one at a time |
-| com.saicmotor.bindingvehicle | iSMART binding QR (VIN + TOTP) | REPLACE-FULLY or hide | 3 properties, no network | none (no T-box on this car) |
+| com.saicmotor.bindingvehicle | iSMART binding QR | REPLACE-FULLY or hide | 3 properties, no network | none (no T-box on this car) |
 | com.saicmotor.adapterservice | SAIC adapter (GDPR, BT, cluster helpers) | KEEP | — | many apps call it |
 | com.saicmotor.caradapter | the car API hub for SAIC apps | KEEP | we use it | — |
 | com.yfve.carotherservice | daemon: amplifier type at boot, load-shed audio, reverse ducking, CarPlay/AA screen focus | KEEP | — | disabling it: wrong amplifier config, audio in reverse |
