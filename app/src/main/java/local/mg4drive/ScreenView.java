@@ -258,7 +258,7 @@ final class ScreenView extends View {
         // Status: cols 8-12, y 32-432, rows 56 px apart; amber = something to act on (the adb line, a pending switch);
         // "›" ends a row a tap acts on.
         fill.setColor(0xFF22262B);
-        r.set(colStart(8) - GUT, 32, colEnd(12), PANEL_BOTTOM);
+        r.set(colStart(8), 32, colEnd(12), PANEL_BOTTOM);                 // inside cols 8-12, not the gutter
         c.drawRoundRect(r, 12, 12, fill);
         boolean armedNow = android.os.SystemClock.uptimeMillis() < armedUntil;
         String[][] rows = serviceRows;
@@ -266,10 +266,10 @@ final class ScreenView extends View {
         for (int i = 0; i < rows.length; i++) {
             float base = 76 + i * 56;
             if (i == rowPressed && android.os.SystemClock.uptimeMillis() - rowPressedAt < FLASH_MS) {
-                plate(c, colStart(8) - GUT / 2, 32 + i * 56 + 4, colEnd(12) - GUT / 2, 32 + (i + 1) * 56 + 4, pressed(KERB));
+                plate(c, colStart(8) + GUT / 2, 32 + i * 56 + 4, colEnd(12) - GUT / 2, 32 + (i + 1) * 56 + 4, pressed(KERB));
             }
             label.setColor(HAZE);
-            c.drawText(rows[i][0], colStart(8), base, label);
+            c.drawText(rows[i][0], colStart(8) + GUT, base, label);           // a gutter inside the panel
             boolean askHome = armedNow && armed == HOME && REPLACED.equals(rows[i][0]);
             if (REPLACED.equals(rows[i][0]) && !askHome) {
                 drawSwitches(c, rows[i], base, i);
@@ -291,7 +291,7 @@ final class ScreenView extends View {
         }
         // Hairlines between the three groups of rows: app and car / connections / what replaces SAIC's.
         fill.setColor(ASPHALT);
-        for (int g : new int[]{3, 6}) c.drawRect(colStart(8) - GUT, 32 + g * 56 + 2, colEnd(12), 32 + g * 56 + 6, fill);
+        for (int g : new int[]{3, 6}) c.drawRect(colStart(8), 32 + g * 56 + 2, colEnd(12), 32 + g * 56 + 6, fill);
         // Buttons: a row under the status panel, Restart alone on the climate row's line (y 600-664).
         num.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
@@ -404,7 +404,7 @@ final class ScreenView extends View {
 
     /** The status panel row (0..) at design point (x, y), or -1: rows 56 px apart, baselines from 76. */
     static int statusRowAt(float x, float y) {
-        if (x < colStart(8) - GUT || x > colEnd(12) || y < 32 || y > PANEL_BOTTOM) return -1;
+        if (x < colStart(8) || x > colEnd(12) || y < 32 || y > PANEL_BOTTOM) return -1;
         return (int) ((y - 32) / 56);
     }
 
