@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     static final int RANGE = 0x2140f41c;       // int km, 1023 = no value
     static final int PACK_V = 0x2160f406, PACK_A = 0x2160f407;
     static final int OUTSIDE = 0x15602511;     // float °C, HVAC area; fallback when climate is silent
+    static final int READY = 0x2140157c;       // SENSOR_EPTRDY int, 1 = READY: the only time the OBD dongle is asked
     static final int CHARGE_STS = 0x2140f409;  // BMS_CHRG_STS int, see Values.chargingView
     static final int TO_LIMIT = 0x2140f417,     // CHRGNG_RMNNG_TIME, minutes (R27; counted down on the car 2026-12-21)
             TO_LIMIT_STALE = 0x2120f426;        // its validity flag: false while charging, true once stopped
@@ -78,6 +79,7 @@ public class MainActivity extends Activity {
     private long lastFogPress;                // background thread: one press per second at most
     private CarAdapter.Climate climate = new CarAdapter.Climate();
     private Integer chargeSts;                // 1 Hz, kept between ticks
+    private Integer lastReady;                // 1 Hz, for the READY log line
     private Integer toLimit, limit;
 
     /**
@@ -469,6 +471,10 @@ public class MainActivity extends Activity {
             Integer sts = car.getInt(CHARGE_STS, GLOBAL);
             if (!java.util.Objects.equals(sts, chargeSts)) Logbook.i("charge status: " + chargeSts + " -> " + sts);
             chargeSts = sts;
+            Integer ready = car.getInt(READY, GLOBAL);
+            if (!java.util.Objects.equals(ready, lastReady)) Logbook.i("READY: " + lastReady + " -> " + ready);
+            lastReady = ready;
+            if (Integer.valueOf(1).equals(ready)) Obd.want(this, s.speed, s.kw, s.soc);   // never while not READY: locked = alarm
             limit = Values.limitPercent(car.getInt(Vhal.CHARGE_LIMIT, GLOBAL));
             toLimit = Values.toLimit(car.getInt(TO_LIMIT, GLOBAL), car.getBool(TO_LIMIT_STALE, GLOBAL));
             logClimateWatch();
@@ -612,7 +618,7 @@ public class MainActivity extends Activity {
         try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { version = "?"; }
         String ok = " ✓", bad = " ✗";
         String carRow = "climate" + (climate.on != null ? ok : bad) + " · gear" + (lastSaicGear != null ? ok : bad)
-                + " · properties" + (car.connected() ? ok : bad);
+                + " · properties" + (car.connected() ? ok : bad) + (Obd.status.isEmpty() ? "" : " · " + Obd.status);
         Phone.Status ph = phoneStatus;
         String phoneRow = (ph == null || !ph.connected ? "no phone" : ph.name) + " · media source: "
                 + Rescue.sourceName(PhoneAudio.lastSource(this));

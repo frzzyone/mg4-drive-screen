@@ -389,4 +389,42 @@ public class LogicTest {
         assertTrue(Rescue.idleOff(false, t, t + Rescue.IDLE_OFF_MS));
         assertFalse(Rescue.idleOff(true, t, t + 10 * Rescue.IDLE_OFF_MS));  // a session open: never
     }
+
+    @org.junit.Test
+    public void obdRepliesDecode() {
+        assertArrayEquals(new int[]{0x8B}, Obd.data("B056", "62B0568B\r\r"));            // ATS0 reply
+        assertArrayEquals(new int[]{0x26, 0x0C}, Obd.data("B061", "62 B0 61 26 0C"));     // with spaces
+        assertNull(Obd.data("B056", "NO DATA"));
+        assertNull(Obd.data("B056", "7F2231"));                                          // negative response
+        assertNull(Obd.data("B056", "62B05"));
+        Obd.Reading r = new Obd.Reading();
+        Obd.decode(r, "B056", new int[]{0x8B});            // 139 × 0.5 − 40
+        Obd.decode(r, "B05C", new int[]{0x8C});
+        Obd.decode(r, "B058", new int[]{0x0F, 0x0A});      // 3850 mV
+        Obd.decode(r, "B059", new int[]{0x0E, 0xEE});      // 3822 mV
+        Obd.decode(r, "B061", new int[]{0x26, 0x0C});      // 9740 / 100
+        assertEquals(29.5f, r.batteryTemp, 0.01f);
+        assertEquals(30.0f, r.coolantTemp, 0.01f);
+        assertEquals(3.850f, r.cellMax, 0.001f);
+        assertEquals(3.822f, r.cellMin, 0.001f);
+        assertEquals(97.4f, r.soh, 0.01f);
+        Obd.decode(r, "B058", new int[]{0x0F});            // one byte: no value
+        assertNull(r.cellMax);
+        Obd.decode(r, "B061", new int[]{0xFF, 0xFF});      // out of range
+        assertNull(r.soh);
+        assertTrue(Obd.dongleName("IOS-Vlink"));
+        assertTrue(Obd.dongleName("OBDII"));
+        assertFalse(Obd.dongleName("Pixel 8"));
+        assertFalse(Obd.dongleName(null));
+    }
+
+    @org.junit.Test
+    public void obdDriveLogAndProbe() {
+        assertEquals("13:51:20,42.000,,29.500", Obd.csvRow("13:51:20", 42f, null, 29.5f));
+        java.util.List<String> p = Obd.probePids();
+        assertEquals(64, p.size());
+        assertEquals("B040", p.get(0));
+        assertEquals("B07F", p.get(63));
+        assertTrue(p.contains("B056") && p.contains("B061"));    // the known ones are inside: a check on the reading
+    }
 }

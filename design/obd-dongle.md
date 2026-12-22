@@ -49,7 +49,26 @@ we'd address the BMS directly so no other module answers.
 Car Scanner shows a lowest and a highest battery temperature; OVMS reads one (B056) plus per-block stats
 (B001…B0DD: min / max voltage and temperature per block): which PID gives Car Scanner's pair is to find.
 
-## Plan (step 2, not started)
+## Built in 5.46 (2026-12-22): the reader, drive log and probe, no screen yet
+
+`Obd.java`: MainActivity's once-a-second poll calls `Obd.want()` only while READY (0x2140157C = 1); the worker
+stops 5 s after the calls stop. It finds the dongle (remembered address; else a paired classic one with a dongle's
+name; else a 10 s BLE scan accepting only a strong signal, ≥ −65 dBm, so a neighbour's dongle is never picked),
+checks ATZ answers "ELM", sets ATE0 ATL0 ATS0 ATH0 ATSP6 ATSH7E5, then reads B056 B05C B058 B059 B061 every 5 s.
+Values in `Obd.last` (null when absent or older than 30 s), a log line every 30 s, "OBD ✓ / ✗" in the service
+panel's Car row. A failure waits 60 s before the next try. Emulator: no READY, so it never starts; nothing changed.
+
+- **Drive log:** every round (5 s) appends a row to `drive-<date>.csv`: time, the head unit's speed, power and SoC,
+  then battery / coolant temperature, cell min / max, SoH. No position. A file per day, files older than 7 days deleted.
+- **Probe:** once per app process, after the first round: every item B040…B07F (64) asked once, raw replies to
+  `probe-<date-time>.csv` with the known values of that moment on the first line; a log line counts the answers.
+  Stops when READY ends; three timeouts in a row end the session like any failure.
+- Quiet without a dongle: 3 connection tries per READY session, then nothing until READY comes again.
+- Logged for a first connection that fails: every dongle-named scan hit with its signal (also those too far), and the
+  BLE services / characteristics the dongle offers when no notify + write pair fits.
+- Files: `adb pull /sdcard/Android/data/local.mg4drive/files/obd/` (write and pull checked on the emulator).
+
+## Plan (step 2)
 
 1. Owner test at the car (no code): Car Scanner, car READY, note the dongle's name and whether "Bluetooth" or
    "Bluetooth LE" works; unplug before locking.
