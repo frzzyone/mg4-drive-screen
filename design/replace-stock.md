@@ -112,6 +112,8 @@ number (client 8 #4) and the config bytes that decide which rows exist, and one 
 
 ## 4. Risk assessment
 
+Worst cases and recovery, per stock app: design/stock-apps.md §6 (2026-12-22, supersedes the table below where they differ).
+
 Severity: **S** = safety, **D** = driving comfort / function, **C** = cosmetic. Each risk with what we do about it.
 
 | # | Risk | Sev. | Likelihood | Mitigation |
