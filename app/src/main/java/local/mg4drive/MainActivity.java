@@ -175,6 +175,7 @@ public class MainActivity extends Activity {
                 case ScreenView.ADB: new Thread(() -> { Rescue.adbTap(this); serviceWanted = true; }, "adb-enable").start(); break;
                 case ScreenView.FILES: open(new android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)); break;
                 case ScreenView.OVERLAY: bg.post(() -> Rescue.overlayTap(this)); break;
+                case ScreenView.APPS: open(new android.content.Intent().setComponent(Rescue.SAIC_APP_LIST)); break;
                 case ScreenView.RESTART:
                     bg.post(() -> {
                         try {
@@ -601,7 +602,7 @@ public class MainActivity extends Activity {
         try {
             startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException e) {
-            Logbook.w(i.getAction() + " unavailable", e);
+            Logbook.w((i.getAction() != null ? i.getAction() : i.getComponent().flattenToShortString()) + " unavailable", e);
         }
     }
 

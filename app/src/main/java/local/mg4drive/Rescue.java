@@ -274,7 +274,40 @@ final class Rescue {
 
     // ---- restart ----
 
+    /** SAIC's app list (USB update, settings, theme store, ...): stays enabled when ours is Home, but only SAIC's home opens it. */
+    static final android.content.ComponentName SAIC_APP_LIST =
+            new android.content.ComponentName("com.saicmotor.launcher", "com.saicmotor.launcher.view.MoreActivity");
+
+    /** Apps that flash or install while running (design/stock-apps.md §4): a reboot then can leave a module half-flashed. */
+    static final java.util.List<String> UPDATERS =
+            java.util.Arrays.asList("com.saicmotor.upgrade", "com.yfve.usbupdate", "com.saicmotor.update");
+    static final String OTA = "com.abupdate.ota";
+
+    /**
+     * The update app at work, or null. Upgrade, the supplier's flasher and the map updater only start to update (or
+     * to resume a half-done flash at boot), so any of them with a service or a screen counts; a cached process (after
+     * a boot check) doesn't. The OTA client always runs a service, so only its screen on top counts.
+     */
+    static String updateRunning(Context ctx) {
+        android.app.ActivityManager am = (android.app.ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+        java.util.List<android.app.ActivityManager.RunningAppProcessInfo> ps = am.getRunningAppProcesses();
+        if (ps == null) return null;
+        for (android.app.ActivityManager.RunningAppProcessInfo p : ps) {
+            for (String pkg : p.pkgList) {
+                if (busy(pkg, p.importance)) return pkg;
+            }
+        }
+        return null;
+    }
+
+    static boolean busy(String pkg, int importance) {
+        if (UPDATERS.contains(pkg)) return importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_SERVICE;
+        return OTA.equals(pkg) && importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+    }
+
     static void restart(Context ctx) {
+        String update = updateRunning(ctx);
+        if (update != null) throw new IllegalStateException("an update is running (" + update + "): restart it when that ends");
         ReverseWatch.endForGood(ctx, "restarting the head unit (service panel)");   // before the reboot, not after
         android.os.PowerManager pm = (android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
         pm.reboot(null);

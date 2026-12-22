@@ -191,8 +191,9 @@ Three taps on the gear column. Opaque (ASPHALT) over the driving screen: the log
 newer lines are below; it reopens on the newest), a status panel on cols 8–12 (y 32–544, rows 56 px apart:
 label haze 26 px on col 8, value 32 px from col 9; amber = something to act on: the `adb connect` line, a fog switch
 pending the next restart), and under it 64 px plates on the climate row's line (y 600–664): Wi-Fi (Wi-Fi settings,
-col 8), Files (the Files app on Downloads, col 9) and Restart MHU (cols 11–12, col 10 left empty; first tap: amber
-"Confirm" for 3 s). The car's Home button leaves the app. Nothing under the panel takes taps. Status rows and buttons that act flash like every other plate (180 ms, #4A525C; 5.14) when tapped: Wi-Fi (reconnect), ADB (on / off), Fog button
+col 8), Files (the Files app on Downloads, col 9), Apps (SAIC's app list `com.saicmotor.launcher/.view.MoreActivity`,
+col 10; 5.44) and Restart MHU (cols 11–12; first tap: amber "Confirm" for 3 s; refused, with a log line, while SAIC's
+USB update, supplier flasher or map updater runs a service, or the OTA screen is on top: 5.44). The car's Home button leaves the app. Nothing under the panel takes taps. Status rows and buttons that act flash like every other plate (180 ms, #4A525C; 5.14) when tapped: Wi-Fi (reconnect), ADB (on / off), Fog button
 ("tap to show / hide SAIC's"; amber: "SAIC's … after restart" pending, "can't hide: system UI changed"); Phone makes the phone the media source; Power resets the power bar (amber "Confirm: reset to 160 / 80 kW",
 confirmed as Restart).
 

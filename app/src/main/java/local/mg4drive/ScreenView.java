@@ -34,12 +34,13 @@ final class ScreenView extends View {
     private MainActivity.State s = new MainActivity.State();
     private volatile boolean showLog;   // three taps on the gears toggle the service panel (log + status + buttons)
     // Service panel (design/service_panel5*_grid.png): status rows {label, value, "amber"?}, lit buttons, restart arming.
-    // Service panel actions. Buttons under the status panel: Wi-Fi (settings) col 8, Files col 9, Restart MHU cols 11-12
-    // (col 10 empty, so Restart stands apart); the log has cols 1-7 down to the bottom.
-    static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Files", "Restart MHU"};
-    static final int[][] BUTTON_COLS = {{8, 8}, {9, 9}, {11, 12}};   // first and last column of each
-    static final int WIFI_SETTINGS = 0, FILES = 1, RESTART = 2;
-    static final int WIFI = 3, ADB = 4, OVERLAY = 5, RESET_POWER = 6, PHONE_SOURCE = 7, REVERSE_SOURCE = 8, HOME = 9;   // rows
+    // Service panel actions. Buttons under the status panel: Wi-Fi (settings) col 8, Files col 9, Apps (SAIC's app
+    // list: USB update, settings, ...; nothing else opens it while ours is Home) col 10, Restart MHU cols 11-12 (it
+    // needs a second tap); the log has cols 1-7 down to the bottom.
+    static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Files", "Apps", "Restart MHU"};
+    static final int[][] BUTTON_COLS = {{8, 8}, {9, 9}, {10, 10}, {11, 12}};   // first and last column of each
+    static final int WIFI_SETTINGS = 0, FILES = 1, APPS = 2, RESTART = 3;
+    static final int WIFI = 4, ADB = 5, OVERLAY = 6, RESET_POWER = 7, PHONE_SOURCE = 8, REVERSE_SOURCE = 9, HOME = 10;   // rows
 
     /** Status rows that act when tapped: label → its action. */
     static int rowAction(String label) {

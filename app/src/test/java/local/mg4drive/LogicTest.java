@@ -248,7 +248,7 @@ public class LogicTest {
     @Test public void servicePanelButtonsAndRestartConfirm() {
         assertEquals(ScreenView.WIFI_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(8) + 10, 632));
         assertEquals(ScreenView.FILES, ScreenView.serviceButtonAt(ScreenView.colEnd(9) - 10, 632));
-        assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(10) + 70, 632));   // the gap before Restart
+        assertEquals(ScreenView.APPS, ScreenView.serviceButtonAt(ScreenView.colStart(10) + 70, 632));
         assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(3), 632));         // the log reaches the bottom
         assertEquals(ScreenView.RESTART, ScreenView.serviceButtonAt(ScreenView.colEnd(12), 640));
         assertEquals(-1, ScreenView.serviceButtonAt(600, 400));                          // the log: not a button
@@ -366,5 +366,16 @@ public class LogicTest {
         assertEquals(10f, points[0], 0);
         assertEquals(59f, points[49], 0);
         assertEquals(34.5f, ConsumptionLog.average(points), 1e-3);
+    }
+
+    @org.junit.Test
+    public void restartWaitsForAnUpdate() {
+        int fg = 100, service = 300, cached = 400;   // RunningAppProcessInfo importances
+        assertTrue(Rescue.busy("com.saicmotor.upgrade", service));          // flashing in its service
+        assertTrue(Rescue.busy("com.yfve.usbupdate", fg));
+        assertFalse(Rescue.busy("com.saicmotor.upgrade", cached));          // left over from its boot check
+        assertFalse(Rescue.busy("com.abupdate.ota", service));              // its client service always runs
+        assertTrue(Rescue.busy("com.abupdate.ota", fg));                    // its install screen on top
+        assertFalse(Rescue.busy("com.saicmotor.media", fg));
     }
 }
