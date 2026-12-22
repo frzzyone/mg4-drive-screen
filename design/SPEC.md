@@ -102,6 +102,9 @@ key-filter services such as MG4Control still see it), the link
 - Press feedback on every touchable object, every screen (`ScreenView.FLASH_MS` / `pressed()`, 5.14):
   the plate flashes for 180 ms (unlit → #4A525C, lit white → #C9CCC4) with the system click (only if touch sounds are on).
   A tap counts only if it ends on what it started on.
+  Targets drawn without a plate get one only while they flash (5.52): the % / range readouts, the page list and Close on
+  the charging pages (Close leaves after the flash), and the graph (its name flashes). Climate popup: every press flashes,
+  also when the climate doesn't answer.
 
 ## Charging pages (`ChargingActivity`, 5.29)
 Pictures: settings_statistics (_live, _2h, _consumption), settings_charging, settings_discharging (_grid.png). Page list in

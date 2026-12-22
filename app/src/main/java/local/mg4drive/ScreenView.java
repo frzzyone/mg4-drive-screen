@@ -108,6 +108,8 @@ final class ScreenView extends View {
                     invalidate();
                     onProjectionTap.accept(s.projection);
                 } else if (onCharge(e)) {                  // % / range: the charging page
+                    chargePressedAt = android.os.SystemClock.uptimeMillis();
+                    invalidate();
                     playSoundEffect(android.view.SoundEffectConstants.CLICK);
                     onChargingTap.run();
                 } else if (onGears(e)) {
@@ -116,6 +118,7 @@ final class ScreenView extends View {
                     gearTapAt = now;
                     if (gearTaps == 3) {
                         gearTaps = 0;
+                        playSoundEffect(android.view.SoundEffectConstants.CLICK);   // the panel itself is the visible part
                         showLog = !showLog;
                         logBack = 0;                      // always opens on the newest lines
                         if (showLog) onLogShown.run();
@@ -503,6 +506,10 @@ final class ScreenView extends View {
         num.setTextAlign(Paint.Align.LEFT);
         c.drawText("kW", colStart(6), 320, label);
 
+        if (android.os.SystemClock.uptimeMillis() - chargePressedAt < FLASH_MS) {   // % / range tapped
+            plate(c, colStart(9) - 8, 208, colEnd(12) + 8, 336, pressed(KERB));
+            postInvalidateOnAnimation();
+        }
         if (s.charging) valueUnit(c, Values.hm(s.toLimit), 112, s.toLimit != null && s.toLimit >= 60 ? "hour" : "min", colEnd(8), 320);
         else valueUnit(c, s.speed == null ? null : String.valueOf(Math.round(s.speed)), 112, "km/h", colEnd(8), 320);
         valueUnit(c, s.soc == null ? null : String.valueOf(Math.round(s.soc)), 112, "%", colEnd(10), 320);
@@ -779,6 +786,8 @@ final class ScreenView extends View {
         return p[0] >= projectionRight() - PROJECTION_SIDE - 16 && p[0] <= projectionRight() + 12
                 && p[1] >= PROJECTION_BOTTOM - PROJECTION_SIDE - 16 && p[1] <= PROJECTION_BOTTOM + 16;
     }
+
+    private long chargePressedAt = -10_000;
 
     /** The touch is on the % / range readouts (columns 9-12, their digits y 200-320). */
     private boolean onCharge(MotionEvent e) {

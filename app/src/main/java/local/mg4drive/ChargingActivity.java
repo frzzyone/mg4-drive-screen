@@ -489,6 +489,7 @@ public class ChargingActivity extends Activity {
             plate(c, 12, 1, TOP, known && v.heating == 0 ? WHITE : KERB);
             plateText(c, 12, 1, TOP, "On", known && v.heating == 0 ? ASPHALT : DIM);
 
+            plate(c, 7, 2, LEVEL_T, 48, ASPHALT);             // behind the graph's name: seen only while it flashes
             if (energy) drawPower(c, track == null ? new float[0] : track.bars(level));
             else drawChart(c, colStart(3), colEnd(12), GRAPH_T, GRAPH_B);
 
@@ -652,6 +653,8 @@ public class ChargingActivity extends Activity {
 
         /** Page selector (design B): the current page white with a bar, the others dim; Close at the bottom. */
         private void drawNav(Canvas c) {
+            for (int i = 0; i < PAGES.length; i++) plate(c, 1, 2, navTop(i), ASPHALT);   // seen only while they flash
+            plate(c, 1, 2, CLOSE_T, ASPHALT);
             fill.setColor(WHITE);
             r.set(colStart(1), navTop(current) + 24, colStart(1) + 8, navTop(current) + 88);
             c.drawRoundRect(r, 4, 4, fill);
@@ -727,19 +730,17 @@ public class ChargingActivity extends Activity {
             // As the climate popup: a tap counts only if it ends where it began.
             if (action == MotionEvent.ACTION_UP && t != NONE && t == downOn) {
                 if (t == CLOSE) {
-                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
-                    finish();
+                    flash(1, CLOSE_T);
+                    postDelayed(ChargingActivity.this::finish, ScreenView.FLASH_MS);   // the flash is seen first
                 } else if (t >= LEVEL && energy) {           // the plates aren't there on the other graph
                     level = t - LEVEL;
                     flash(3 + level, LEVEL_T);
                 } else if (t >= NAV && t < LEVEL) {
-                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
                     current = t - NAV;
-                    invalidate();
+                    flash(1, navTop(current));
                 } else if (t == GRAPH || t >= LEVEL) {
-                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
                     energy = !energy;
-                    invalidate();
+                    flash(7, LEVEL_T);                        // the graph's name
                 } else if (t == MINUS || t == PLUS) {
                     flash(t == MINUS ? 10 : 12, TOP);
                     stepLimit(t == MINUS ? -1 : 1);

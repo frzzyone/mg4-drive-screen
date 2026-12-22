@@ -153,8 +153,8 @@ public class ClimatePopupActivity extends Activity {
     private void act(Action a) {
         if (closing) return;
         lastInput = SystemClock.uptimeMillis();
+        view.flash(a);                          // every press, also when the climate doesn't answer; CLOSE: the click + the fade
         if (a == Action.CLOSE) { close(); return; }
-        if (climate.on != null) view.flash(a);  // feedback only when the car's climate answers at all
         bg.post(() -> {
             if (!running) return;
             CarAdapter.Climate c = climate;
