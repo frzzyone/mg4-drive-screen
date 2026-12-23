@@ -119,9 +119,34 @@ whether the dongle may ask; the driving screen only shows the values. Before, th
 each unit answered on is remembered, so logging starts with the first round; a silent unit is still tried again every 10 minutes.
 
 **First drive with 5.55 (2026-12-23, 17 minutes, up to 65 km/h):** no dropout, a round of the main values every ~13 s, 463 watch rows. The
-motor's B405 went from 0x49 to 0x52: 33 to 42 °C if OVMS's A − 40 holds. Body, which answered on 7DF at 14:20, stayed silent this time. Every
+motor's B405 went from 33 to 52 °C and back to 42 °C (A − 40). Body, which answered on 7DF at 14:20, stayed silent this time. Every
 10 minutes the silent units cost the watch log ~48 s; the main values go on. Afterwards in P with CarPlay in front (45 s watched): both logs
 went on at the same pace, no audio trouble in logcat.
+
+**What the extra values mean (compared with the drive's speed, power and SoC, 2026-12-23):**
+
+| Unit, item | Reading | Sure? |
+|---|---|---|
+| motor B405 | motor temperature, A − 40 °C: 33 at the start, 52 after the fast part, 42 at the end | yes |
+| motor B402 | motor speed, v − 32767 rpm: 82 to 92 rpm per km/h in five readings | yes |
+| motor B401 | torque, (v − 32767) / 10 Nm: −25 / 38 / 122 against −22 / 48 / 163 from the power (read some seconds apart); minus = regen | unit likely |
+| motor 0112 | 12 V supply, A / 10: 13.7 V, the dongle itself says 13.8 | likely |
+| motor E101, gateway B921 | odometer, km (gateway: the first three bytes) | yes |
+| battery 5B | raw SoC, A / 2.55 %: within 0.3 of the head unit's, so here it is the displayed one | yes |
+| battery B046 | v / 10 %: the pack's own SoC, 3 to 4 points lower (6 at 86 %). The old formula (v − 25) / 905 gives 2 points too much today | yes |
+| battery B072 / B073 | v / 100 %: highest and lowest cell SoC, around B046 | yes |
+| battery B043 | current, (v − 40000) / 40 A, minus = into the battery | yes |
+| battery B064, B067 | seconds, counting on with the car off | yes |
+| battery B068 | km, +5 on this drive as the odometer | yes |
+| battery B066 | grows with the energy used, not with time or distance; unit open | partly |
+| battery B06D, gateway 010B | date and time (year, month, day, hour, minute, second); the battery's runs an hour ahead | yes |
+| climate B001 | set temperature, v / 10 °C: 26, then 24 after the change | yes |
+| climate E01B | v / 10 − 40 °C: 24 falling to 21 with A/C on: cabin temperature? | to check |
+| climate E013, E01C | v / 10 − 40 °C: 1 to 3 while cooling, up to 19 in between: the cooler (evaporator)? | to check |
+
+The head unit has no cabin temperature (firmware-r27.md), so E01B is the interesting one: compare it with a thermometer in the cabin.
+Still open: battery B045, B047, B049…B04C, B052, B062, B063, B065, B069, B074…B08F, the third byte group of the blocks B001…B115,
+charger B010 / B013, motor B120 / B18C, gateway D001.
 
 **After a dropout (5.55):** one missing answer ends the connection. The drive log of 2026-12-23 has 9 gaps of 78 to 98 s in
 about 5.4 hours of readings, most likely this (some may be restarts); why the dongle stays silent is not known. The next try then comes after 5 s;

@@ -21,7 +21,7 @@ Three APKs: `mg4drive.apk` (the app), `mg4rescue.apk` (MG4 Rescue) and `mg4overl
 - **Gear** (P R N D), **speed**, **state of charge**, **range**, and a clock.
 - **Drive mode** (in Custom, its three settings as small meters) and **regen level** (Low … Adaptive, 1PD). When the car
   switches regen back on after a full battery, the word flashes for 15 s: it can be set again. The app never sets it itself.
-- **Battery and coolant temperature**, with an OBD dongle that answers (optional; hidden without one).
+- **Battery and coolant temperature**, with an OBD dongle that answers (optional; hidden without one, see *OBD dongle*).
 - **Climate**: AUTO, A/C, ECO, recirculation, demisters, fan (A = automatic), set / outside temperature.
 - **Phone** over Bluetooth: signal, battery and name; the name is white while the phone's audio is the
   media source. During a call (with ours as the Home app) a green handset replaces the signal bars.
@@ -29,8 +29,8 @@ Three APKs: `mg4drive.apk` (the app), `mg4rescue.apk` (MG4 Rescue) and `mg4overl
   by itself.
 - **Volume card** whenever a volume key changes the volume (steering wheel or the keys under the screen), over any app.
 - **Rear fog light** button, shown while the lights are on.
-- **Reverse view** in R, over whatever app is in front: the closest obstacle behind in cm, large, and the four rear
-  parking sensors around the car's rear (7 steps each, red when close). It replaces SAIC's parking view, which is
+- **Reverse view** in R, over whatever app is in front: the closest obstacle behind in cm, large, in the colour of
+  the closest sensor (white, amber, red), and the four rear parking sensors around the car's rear (7 steps each). It replaces SAIC's parking view, which is
   switched off only while ours can stand in (see *MG4 Rescue*). Your own top-view photo of the car goes in `app/src/main/assets/mg4_rear.png`
   (not included: without it the car is a plain outline).
 
@@ -42,11 +42,27 @@ The layout is a 12-column grid on 1920 × 720: [design/STANDARDS.md](design/STAN
 
 ## Pages
 
-A tap on % or range opens them: **Statistics** (power over the last minutes, consumption over the last 50 km, the car's kWh
-counters), **Charging** (limit and AC current, and the charge itself while a cable is in) and **Discharging** (the same for the car's
+A tap on % or range opens them: **Statistics** (power over the last minutes or consumption over the last 50 km, switched by a tap on
+the graph, the car's kWh counters and, with an OBD dongle, battery health and the gap between the highest and lowest cell), **Charging**
+(charge limit and AC current, and the charge itself while a cable is in: power graph, energy added, time to the limit) and **Discharging** (the same for the car's
 socket adapter, read only). The discharge power is measured at the battery, so it includes what the car itself uses.
 
 ![Charging](design/emulator/charging_live.png)
+
+## OBD dongle (optional)
+
+With a Bluetooth ELM327 dongle in the car's OBD port the app also shows what the head unit doesn't know: battery and coolant
+temperature, battery health and cell gap. Without one nothing changes. Tested with a Vgate iCar Pro 2S.
+
+- **No set-up**: the app looks for a dongle by its usual names, close by only, and remembers it. The service panel shows "OBD ✓".
+- **It only reads**, and never asks for the VIN. It asks only while the car is on, whatever app is in front; with the car off, a
+  question could set off the alarm.
+- **No other app can use the dongle** (Car Scanner, for example) while the car is on.
+- **Logs**: the values are written to `Android/data/local.mg4drive/files/obd/` on the head unit, one file a day, kept 30 days,
+  without position: `drive-…csv` (the main values) and `watch-…csv` (raw answers of all the car's units that reply, for finding out
+  what they mean). They stay on the head unit.
+
+What is known about the answers: [design/obd-dongle.md](design/obd-dongle.md).
 
 ## Climate popup
 
@@ -135,10 +151,13 @@ It reads, and changes only these:
    It doesn't start the phone's music, here or when you come back from CarPlay (which also gives the phone the sound).
 6. **Home app**, only when switched in the service panel: SAIC's home screen activity off (and Android's leftover
    setup screen, a Home app above ours), ours the preferred Home (see *Our screen as the Home app*).
-7. **Calls**, with ours as the Home app: ours is the car's call screen instead of SAIC's phone app; during a call the
+7. **Charge limit** (40–100 %) and **AC charging current** (6, 8, 16 A or max), from the buttons on the Charging page. The page reads
+   the value back; if the car kept the old one, the button flashes three times.
+8. **Calls**, with ours as the Home app: ours is the car's call screen instead of SAIC's phone app; during a call the
    steering-wheel phone key answers or hangs up (held 1 s: hangs up everything), as SAIC's phone app did.
 
-Drive mode, regen and everything else are display only.
+Drive mode, regen, discharging and everything else are display only: buttons shown dark (Start, Stop, Lock, Discharging's − / +) do
+nothing yet.
 
 ### How temperature changes
 
@@ -170,14 +189,14 @@ adb install -r --install-location 2 mg4drive.apk
 
 A plain `adb install` is refused on this head unit ("Not allowed to install non-system apps on internal storage");
 `--install-location 2` gets past that check and the app still lands in `/data/app`. Updating MG4 Drive Screen this way
-restarts it and its ADB relay: run `adb connect` again afterwards. The apps run as the system user (`sharedUserId android.uid.system`); that is how sideloaded apps
+restarts it and its ADB relay: run `adb connect` again afterwards. If the driving screen was in front, it opens again by itself. The apps run as the system user (`sharedUserId android.uid.system`); that is how sideloaded apps
 work on this head unit. MG4 Drive Screen opens by itself when the head unit boots.
 
 It changes two Android settings for itself, keeping what other apps put there:
 
 - `policy_control`: adds `immersive.full=local.mg4drive` to go full screen (the same rule MG4Control and MG4Dash use),
-  and CarPlay when MG4 CarPlay 720 is installed. It does this each time its screen comes up, so apps that rewrite the
-  list don't undo it for long.
+  and CarPlay when MG4 CarPlay 720 is installed. It watches the list from boot and puts its entries back when another
+  app rewrites it.
 - Accessibility: enables its joystick key filter (see *Climate popup*).
 
 The `policy_control` entry stays after uninstalling; it is harmless.
@@ -204,7 +223,7 @@ head unit. Undo: `cmd overlay disable local.mg4drive.overlay` and restart. **Dis
 firmware update** and re-check the ids afterwards. As a safety net, MG4 Rescue (below) switches the overlay off at
 every boot if SystemUI's ids or its version changed, or if MG4 Drive Screen is gone. That only protects the
 *following* starts (the check runs once SystemUI is already up), so disabling it before an update is still the real
-protection. The service panel's Overlay row switches it on only when the ids match.
+protection. **Fog** in the service panel's Replaced row switches it on only when the ids match.
 
 ## Optional: MG4 CarPlay 720 (CarPlay on the whole screen)
 
@@ -221,14 +240,13 @@ sh overlay-carplay/build.sh                                           # → mg4c
 ```
 
 Install `mg4cpoverlay.apk`, then `adb shell cmd overlay enable local.mg4drive.cpoverlay`, and reopen CarPlay.
-Undo: `adb shell pm uninstall local.mg4drive.cpoverlay`. MG4 Drive Screen adds CarPlay to the full-screen
-list (`policy_control`) each time its screen comes up, so other apps that rewrite that list (MG4 Control does at its
-start) only bring SAIC's status bar back until you're next on the driving screen. (Patching the CarPlay app itself doesn't work: an updated copy can't load its `/system/lib64`
+Undo: `adb shell pm uninstall local.mg4drive.cpoverlay`. MG4 Drive Screen keeps CarPlay on the full-screen
+list (`policy_control`) from boot, also when another app rewrites that list (MG4 Control does at its start). (Patching the CarPlay app itself doesn't work: an updated copy can't load its `/system/lib64`
 CarPlay libraries.)
 
 ## Our screen as the Home app
 
-Optional, from the service panel's **Home** row. SAIC's launcher wins Home by priority, so only its home screen
+Optional, from **Home** in the service panel's Replaced row. SAIC's launcher wins Home by priority, so only its home screen
 *activity* is switched off; its service, which runs the media sources, steering-wheel keys and SAIC's parking view,
 keeps running. Our app binds it and registers in the home screen's place, so it carries out what the service asks of a
 home screen: open an app, open Settings, show a notice, send "system ready" at boot (again when SAIC's service
@@ -242,13 +260,13 @@ as with SAIC's home, and the app sends the "system ready" SAIC's home would.
 wins over SAIC's phone app), so SAIC's call windows never show. Calls are taken on the phone or another device; our
 screen shows a green handset in place of the phone's signal bars during a call, and the steering-wheel phone key
 keeps working (short press: answer, or hang up; held 1 s: hang up everything). Call audio is unchanged (the phone's
-Bluetooth link). It switches with the Home row, and MG4 Rescue gives the call screen back to SAIC with its home.
+Bluetooth link). It switches together with **Home**, and MG4 Rescue gives the call screen back to SAIC with its home.
 
 **Volume** (5.7): when a volume key (steering wheel or under the screen) changes the volume, MG4 Drive Screen shows
 its volume card (the same as the one-finger slide's) over any app. SAIC's volume bar is emptied by the same SystemUI
 overlay as the fog button (version 3, effective after a restart).
 
-Ways back to SAIC's home screen: the Home row; a switch not kept within 30 s; 2 crashes within a minute; and from
+Ways back to SAIC's home screen: **Home** in the service panel; a switch not kept within 30 s; 2 crashes within a minute; and from
 MG4 Rescue: an unkept switch at boot or older than 45 s, the app's filter not running for 30 s, opening MG4 Rescue,
 the USB stick, or uninstalling MG4 Drive Screen.
 
@@ -258,8 +276,8 @@ the USB stick, or uninstalling MG4 Drive Screen.
 screens back if MG4 Drive Screen can't stand in for them. Install it next to the app and open it once; MG4 Drive
 Screen only switches SAIC's parking view off while Rescue's watchdog runs. The watchdog switches SAIC's parking view
 back on within a second whenever MG4 Drive Screen's filter isn't running (force-stop, uninstall, crash). Rescue also
-does so at every boot and when MG4 Drive Screen is uninstalled, and MG4 Drive Screen itself before Restart MHU and
-on Android's shutdown. The service panel's **Reverse** row switches between our view and SAIC's (kept across
+does so at every boot and when MG4 Drive Screen is uninstalled, and MG4 Drive Screen itself before its Restart button and
+on Android's shutdown. **Reverse** in the service panel's Replaced row switches between our view and SAIC's (kept across
 restarts). Rescue also runs the overlay's guard (above). It also brings SAIC's
 home screen back when ours can't be the Home app (see above). Opening MG4 Rescue, or a USB stick with an empty
 `mg4drive_rescue.txt` at its top level, always restores SAIC's home screen.
@@ -287,7 +305,7 @@ By hand: `adb shell appops set com.saicmotor.evs SYSTEM_ALERT_WINDOW default` br
 - `--ez measure true` — measures how often the car updates speed / voltage / current.
 - `adb logcat -s MG4Drive` — the app's log.
 
-ADB on SWI131 only works over Wi-Fi: join a phone hotspot, then the service panel's **ADB** button (or
+ADB on SWI131 only works over Wi-Fi: join a phone hotspot, then the service panel's **ADB** row (or
 [ADBUtil](https://github.com/lkernan/ADBUtil) with a 5556 relay), and `adb connect <ip>:5556`.
 
 ## Credits

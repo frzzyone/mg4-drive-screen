@@ -143,7 +143,7 @@ second = screen off and the CarPlay / AA state reports. Each nice-to-have gets o
   switches reach disk ~10 s after they're made (an abrupt restart before that loses them, always towards SAIC's).
 - Not yet: a frozen (hung, not crashed) app looks healthy to Rescue's watch. Needed before daily use, not for the
   first parked tests. CarPlay / Android Auto launches and the screen-off clock: second version.
-- Car checklist: design/next-car-session.md §8.
+- Car checklist: design/next-car-session.md, "Parked, with ADB".
 
 ### Car, 2026-12-15 (5.5 first switch)
 

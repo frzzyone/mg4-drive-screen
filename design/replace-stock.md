@@ -51,7 +51,7 @@ Packages from the car (`pm list packages -f`, 2026-12-15).
 - Change ledger + Rescue "restore stock" for everything in it (Home, setup screen, reverse app-op, overlays, call slot).
 - Rescue can start the ADB relay itself (USB stick file): today ADB lives in our app, so a broken app means no ADB.
 - Hung-app watchdog (frozen without crashing), needed anyway for daily use with ours as Home.
-- Finish §8 of next-car-session.md (30 s revert, kill -9 + R, USB stick with ours kept).
+- Finish the "Parked, with ADB" checks of next-car-session.md (30 s revert, kill -9 + R).
 
 **P1 — call screen.** Our app becomes the car's call screen (Telecom in-call UI slot); SAIC's phone app stops
 receiving calls, so we take over what it did in a call:
