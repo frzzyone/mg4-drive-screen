@@ -333,10 +333,10 @@ final class ScreenView extends View {
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
             boolean amber = i == RESTART && armedNow && armed == RESTART;
             float l = colStart(BUTTON_COL[i]), r = colEnd(BUTTON_COL[i]), t = BUTTON_TOP[i];
-            boolean off = i == RESTART && restarting;      // confirmed: disabled, haze, "Wait…"
+            boolean off = i == RESTART && restarting;      // confirmed: takes no taps, so dim, "Wait…"
             float down = i == buttonPressed ? tapped(this, buttonPressedAt) : 0;
             plate(c, l, t, r, t + CONTROL, pressed(amber ? AMBER : KERB, down));
-            num.setColor(amber ? ASPHALT : off ? HAZE : WHITE);
+            num.setColor(amber ? ASPHALT : off ? DIM : WHITE);
             c.drawText(amber ? "Confirm" : off ? "Wait…" : SERVICE_BUTTONS[i], (l + r) / 2, t + 43, num);
         }
         num.setTextAlign(Paint.Align.LEFT);
@@ -719,7 +719,7 @@ final class ScreenView extends View {
         c.drawText(hudLabel, colStart(5), top + 32, label); // title
         label.setTextAlign(Paint.Align.RIGHT);
         num.setTextSize(160);
-        num.setColor(WHITE);
+        num.setColor(DASH.equals(hudValue) ? HAZE : WHITE);
         split(c, num, label, hudValue, hudUnit, colEnd(8), baseline);
         num.setTextAlign(Paint.Align.LEFT);
         float x0 = colStart(5), w = (colEnd(8) - x0 - (hudCount - 1) * 6) / hudCount, by = HUD_B - 32 - 24;

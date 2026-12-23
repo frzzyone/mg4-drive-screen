@@ -779,7 +779,7 @@ public class ChargingActivity extends Activity {
                 }
             }
             readout(c, 4, "Battery", v.soc, "%", WHITE);
-            if (live) readout(c, 6, "To limit", v.toLimit == null ? null : local.mg4drive.Values.timeLeft(v.toLimit),
+            if (live) readout(c, 6, "To limit", v.toLimit == null ? null : local.mg4drive.Values.hm(v.toLimit),
                     v.toLimit != null && v.toLimit >= 60 ? "hour" : "min", WHITE);
             else readout(c, 6, "Range", v.range == null ? null : (float) v.range, "km", WHITE);
             readout(c, 8, "Used", live && v.out.kw.length > 0 ? energy(Math.max(0, v.out.kwh)) : null, "kWh", AMBER);
