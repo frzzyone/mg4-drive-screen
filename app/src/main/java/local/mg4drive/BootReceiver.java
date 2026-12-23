@@ -9,6 +9,9 @@ import android.content.Intent;
  * activity from the background): LOCKED_BOOT_COMPLETED (at once if the user is unlocked, else at USER_UNLOCKED), the joystick filter, which Android connects ~6 s after SAIC's launcher shows, or
  * BOOT_COMPLETED, which reached us 20 s after the launcher (log 2026-12-14). Same intent as the app list, so a later
  * launch (MG4Control) reuses it.
+ *
+ * Also after an update of the app, if the driving screen was in front: Android ends it and shows the app before it
+ * (SAIC's Settings, car 2026-12-23) until someone presses Home. Never over another app, CarPlay for example.
  */
 public class BootReceiver extends BroadcastReceiver {
     /** Only this soon after boot: the filter also reconnects when the app is updated or accessibility changes. */
@@ -34,6 +37,14 @@ public class BootReceiver extends BroadcastReceiver {
                     open(app, "user unlocked");
                 }
             }, new android.content.IntentFilter(Intent.ACTION_USER_UNLOCKED));
+            return;
+        }
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
+            if (!ctx.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE).getBoolean(MainActivity.FRONT, false)) return;
+            Logbook.i("updated with the driving screen in front: opening it again");
+            // As Home it must come back as the Home task, or the Home key would open a second one
+            ctx.startActivity(new Intent(ctx, MainActivity.class).setAction(Intent.ACTION_MAIN)
+                    .addCategory(Home.ours(ctx) ? Intent.CATEGORY_HOME : Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
         if (!Intent.ACTION_BOOT_COMPLETED.equals(a)) return;

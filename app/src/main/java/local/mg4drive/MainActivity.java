@@ -23,6 +23,7 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
     static final int SPEED = 0x11600207;       // float; SAIC's VHAL already gives km/h (AOSP says m/s)
+    static final String PREFS = "scale", FRONT = "front";
     static final int GEAR = 0x11400400;
     static final int SOC = 0x2160f404;         // float %
     static final int RANGE = 0x2140f41c;       // int km, 1023 = no value
@@ -115,6 +116,7 @@ public class MainActivity extends Activity {
     private String demo;                       // set by: adb shell am start -n local.mg4drive/.MainActivity --es demo cycle
     private volatile boolean running;          // stops the poll from re-posting itself after onStop
     private volatile boolean serviceWanted;   // refresh the service panel's status now
+    private volatile long gearFrom;           // uptime: from then on the gear property counts too, without SAIC's service
     private Integer lastSaicGear;             // background thread: did SAIC's car-state service answer
     private volatile boolean snapshotWanted;   // set by opening the log, served by the next poll
     private long lastFresh;                    // main thread: when the last car reading arrived
@@ -173,7 +175,7 @@ public class MainActivity extends Activity {
         Logbook.i("firmware " + systemProperty("ro.build.mt2712.version")
                 + " / " + systemProperty("ro.build.version.incremental"));
 
-        prefs = getSharedPreferences("scale", MODE_PRIVATE);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         scale = new PowerScale(prefs.getFloat("regen", 0), prefs.getFloat("draw", 0));
         screen = new ScreenView(this);
         screen.onLogShown = () -> { snapshotWanted = true; serviceWanted = true; };
@@ -264,6 +266,8 @@ public class MainActivity extends Activity {
         if (demo == null) ConsumptionLog.start(this);     // asks the dongle; normally JoystickFilter has started it already
         visible = true;
         startedAt = android.os.SystemClock.uptimeMillis();
+        gearFrom = startedAt + 3000;
+        prefs.edit().putBoolean(FRONT, true).apply();
         Logbook.i("screen started");
         startPolling();
         ui.post(uiTick);
@@ -280,6 +284,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onStop() {
         Logbook.i("screen stopped");
+        prefs.edit().putBoolean(FRONT, false).apply();    // an update kills us without this: BootReceiver then opens us again
         visible = false;
         ui.removeCallbacks(fromCarPlay);
         running = false;
@@ -457,7 +462,8 @@ public class MainActivity extends Activity {
         Integer saicGear = adapter.gearState();       // A9 firmwares: SAIC's car-state service
         lastSaicGear = saicGear;
         Integer propGear = car.getInt(GEAR, Vhal.AREA_GLOBAL);   // for the raw log line
-        s.gear = Parking.gear(saicGear, car);
+        // Just started, SAIC's service not connected yet: no gear rather than the property's old one (D while in P, 2026-12-23)
+        s.gear = saicGear == null && android.os.SystemClock.uptimeMillis() < gearFrom ? null : Parking.gear(saicGear, car);
         Parking.readSensors(s, car);
         s.soc = Values.valid(car.getFloat(SOC, GLOBAL), 0, 100);
         Integer range = car.getInt(RANGE, GLOBAL);
