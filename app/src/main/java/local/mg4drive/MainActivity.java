@@ -83,9 +83,7 @@ public class MainActivity extends Activity {
     private long lastFogPress;                // background thread: one press per second at most
     private CarAdapter.Climate climate = new CarAdapter.Climate();
     private Integer chargeSts;                // 1 Hz, kept between ticks
-    private Integer lastReady;                // 1 Hz, for the READY log line
     private Integer toLimit, limit;
-    private Integer lastIgnition;             // 1 Hz, for its log line
 
     /**
      * Read only, 1 Hz: the climate group's read-only values nothing reports (car 2026-12-21), to find a real
@@ -263,6 +261,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onStart() {
         super.onStart();
+        if (demo == null) ConsumptionLog.start(this);     // asks the dongle; normally JoystickFilter has started it already
         visible = true;
         startedAt = android.os.SystemClock.uptimeMillis();
         Logbook.i("screen started");
@@ -284,7 +283,6 @@ public class MainActivity extends Activity {
         visible = false;
         ui.removeCallbacks(fromCarPlay);
         running = false;
-        Obd.stop();
         bg.removeCallbacks(poll);
         ui.removeCallbacks(uiTick);
         super.onStop();
@@ -484,14 +482,6 @@ public class MainActivity extends Activity {
             Integer sts = Values.cableStatus(car.getInt(CHARGE_STS, GLOBAL), s.kw);
             if (!java.util.Objects.equals(sts, chargeSts)) Logbook.i("charge status: " + chargeSts + " -> " + sts);
             chargeSts = sts;
-            Integer ready = car.getInt(READY, GLOBAL);
-            if (!java.util.Objects.equals(ready, lastReady)) Logbook.i("READY: " + lastReady + " -> " + ready);
-            lastReady = ready;
-            Integer ignition = car.getInt(IGNITION, GLOBAL);
-            if (!java.util.Objects.equals(ignition, lastIgnition)) Logbook.i("ignition: " + lastIgnition + " -> " + ignition);
-            lastIgnition = ignition;
-            if (running && Values.mayAskObd(ready, ignition)) Obd.want(this, s.speed, s.kw, s.soc);
-            else Obd.stop();                                  // the car is off: not one more question (alarm)
             limit = Values.limitPercent(car.getInt(Vhal.CHARGE_LIMIT, GLOBAL));
             toLimit = Values.toLimit(car.getInt(TO_LIMIT, GLOBAL), car.getBool(TO_LIMIT_STALE, GLOBAL));
             logClimateWatch();

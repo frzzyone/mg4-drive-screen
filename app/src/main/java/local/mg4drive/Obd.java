@@ -17,9 +17,9 @@ import android.content.SharedPreferences;
  * 7DF, which every unit hears, and with the car off one can set off the alarm. With no dongle nothing changes:
  * every value stays null and nothing is drawn.
  *
- * MainActivity calls {@link #want} once a second while its screen runs and asking is allowed, and {@link #stop} the moment
- * it isn't: no question goes out after that (wanted() is checked before each). The worker also stops by itself a few
- * seconds after the calls stop.
+ * ConsumptionLog, which runs behind every app, calls {@link #want} once a second while asking is allowed, and {@link #stop} the
+ * moment it isn't: no question goes out after that (wanted() is checked before each). The worker also stops by itself a few
+ * seconds after the calls stop. Times count the head unit's sleep too, so nothing is asked on waking up until want() says so.
  */
 final class Obd {
     private Obd() { }
@@ -27,7 +27,7 @@ final class Obd {
     /** The last full reading; null fields = not read. Replaced whole, never changed. */
     static final class Reading {
         Float batteryTemp, coolantTemp, cellMin, cellMax, soh;
-        long at;                                            // uptime ms
+        long at;                                            // ms since boot
     }
 
     static volatile Reading last;
@@ -41,6 +41,7 @@ final class Obd {
     static final long WANT_MS = 5_000;                      // the worker stops this long after the last want()
     static final long POLL_GAP_MS = 5_000;                  // one round of the five PIDs, then this gap
     static final long RETRY_MS = 60_000;                    // after a failed search or connection
+    static final long AGAIN_MS = 5_000;                     // after a working connection dropped: a minute hid batt / clnt (car, 2026-12-23)
     static final long STALE_MS = 30_000;                    // a reading this old isn't shown
     /** Where to ask, where the reply comes from: physical 7E5, functional 7DF (OVMS), ZS EV's 781. */
     private static final String[][] HEADERS = {{"7E5", "7ED"}, {"7DF", "7ED"}, {"7DF", null}, {"781", "789"}};
@@ -67,9 +68,9 @@ final class Obd {
 
     private static final class Stopped extends java.io.IOException { }
 
-    /** Asking is allowed and our screen runs (background thread, once a second), with the head unit's values. */
+    /** Asking is allowed (background thread, once a second), with the head unit's values. */
     static synchronized void want(Context ctx, Float speed, Float kw, Float soc) {
-        long now = android.os.SystemClock.uptimeMillis();
+        long now = android.os.SystemClock.elapsedRealtime();
         if (now > wantedUntil) tries = 0;                   // READY again after a break: a new session
         wantedUntil = now + WANT_MS;
         carSpeed = speed;
@@ -86,19 +87,20 @@ final class Obd {
     /** The reading if it is fresh, else null. */
     static Reading fresh() {
         Reading r = last;
-        return r != null && android.os.SystemClock.uptimeMillis() - r.at < STALE_MS ? r : null;
+        return r != null && android.os.SystemClock.elapsedRealtime() - r.at < STALE_MS ? r : null;
     }
 
     private static boolean wanted() {
-        return android.os.SystemClock.uptimeMillis() < wantedUntil;
+        return android.os.SystemClock.elapsedRealtime() < wantedUntil;
     }
 
     private static void run(Context ctx) {
         Link link = null;
+        boolean worked = false;
         try {
             link = connect(ctx);
             if (link == null) {
-                nextTry = android.os.SystemClock.uptimeMillis() + RETRY_MS;
+                nextTry = android.os.SystemClock.elapsedRealtime() + RETRY_MS;
                 return;
             }
             String id = link.ask("ATZ", 3000);
@@ -117,39 +119,43 @@ final class Obd {
             if (via == null) throw new java.io.IOException("battery unit doesn't answer");
             remember(ctx, link.address);
             status = "OBD ✓";
+            worked = true;
             tries = 0;                                      // connected: a later drop gets its 3 tries again
             Logbook.i("obd: " + link.name + " (" + link.kind + ") ready, " + id.trim());
             int rounds = 0;
             java.io.File dir = ctx.getExternalFilesDir("obd");
             prune(dir);
-            for (Unit u : UNITS) { u.via = null; u.silentUntil = 0; u.misses.clear(); }
+            for (Unit u : UNITS) {                          // where each answered last time: logged at once, without looking again
+                u.via = prefs(ctx).getString("via-" + u.name, null);
+                u.misses.clear();
+            }
             while (wanted()) {
                 Reading r = new Reading();
                 Float before = carKw;
                 for (String pid : PIDS) decode(r, pid, data(pid, query(link, pid, 2000)));
-                r.at = android.os.SystemClock.uptimeMillis();
+                r.at = android.os.SystemClock.elapsedRealtime();
                 last = r;
                 if (r.soh != null) health = r.soh;
                 Integer gap = gap(r, before, carKw);
                 if (gap != null) cellGap = gap;
                 if (rounds++ % 6 == 0) Logbook.i("obd: " + describe(r));
                 driveLog(dir, r);
-                long until = android.os.SystemClock.uptimeMillis() + POLL_GAP_MS;
+                long until = android.os.SystemClock.elapsedRealtime() + POLL_GAP_MS;
                 if (dir != null) {
                     watch(ctx, link, dir);
                     select(link, via[0], via[1]);           // back to the battery unit for the next round
                 }
-                while (wanted() && android.os.SystemClock.uptimeMillis() < until) android.os.SystemClock.sleep(250);
+                while (wanted() && android.os.SystemClock.elapsedRealtime() < until) android.os.SystemClock.sleep(250);
             }
             status = "";
-            Logbook.i("obd: stopped (the car is off, or our screen gone)");
+            Logbook.i("obd: stopped (the car is off)");
         } catch (Stopped e) {
             status = "";
-            Logbook.i("obd: stopped before a question (the car is off, or our screen gone)");
+            Logbook.i("obd: stopped before a question (the car is off)");
         } catch (Exception e) {
             Logbook.w("obd: " + (link != null ? link.name : "dongle") + " failed", e);
             if (known(ctx)) status = "OBD ✗";
-            nextTry = android.os.SystemClock.uptimeMillis() + RETRY_MS;
+            nextTry = android.os.SystemClock.elapsedRealtime() + (worked ? AGAIN_MS : RETRY_MS);
         } finally {
             if (link != null) link.close();
         }
@@ -183,8 +189,8 @@ final class Obd {
     static final class Unit {
         final String name, to, from;
         final String[] known, pages;
-        String via;                                         // the address it answered on in this session, or null
-        long silentUntil;                                   // not tried again before (uptime ms)
+        String via;                                         // the address it answered on, or null
+        long silentUntil;                                   // not tried again before (ms since boot)
         final java.util.Map<String, Integer> misses = new java.util.HashMap<>();    // no answer, times in a row, this session
 
         Unit(String name, String to, String from, String known, String pages) {
@@ -233,9 +239,9 @@ final class Obd {
      * standing; it continues where it stopped. A shorter wait for the quicker units, once we know them, if that's too slow.
      */
     private static void watch(Context ctx, Link link, java.io.File dir) throws Exception {
-        long now = android.os.SystemClock.uptimeMillis();
+        long now = android.os.SystemClock.elapsedRealtime();
         for (Unit u : UNITS) {
-            if (u.via == null && now >= u.silentUntil) { reach(link, u); return; }
+            if (u.via == null && now >= u.silentUntil) { reach(ctx, link, u); return; }
         }
         StringBuilder rows = new StringBuilder();
         try {
@@ -291,16 +297,17 @@ final class Obd {
 
     private static void silent(Unit u) {
         u.via = null;
-        u.silentUntil = android.os.SystemClock.uptimeMillis() + SILENT_MS;
+        u.silentUntil = android.os.SystemClock.elapsedRealtime() + SILENT_MS;
         Logbook.i("obd: " + u.name + " doesn't answer");
     }
 
     /** Its own address first, then 7DF, which every unit hears (the battery unit answers only there). */
-    private static void reach(Link link, Unit u) throws Exception {
+    private static void reach(Context ctx, Link link, Unit u) throws Exception {
         for (String to : new String[]{u.to, "7DF"}) {
             select(link, to, u.from);
             if (!awake(link, u)) continue;
             u.via = to;
+            prefs(ctx).edit().putString("via-" + u.name, to).apply();
             Logbook.i("obd: " + u.name + " answers on " + to);
             return;
         }
@@ -522,10 +529,10 @@ final class Obd {
         String ask(String command, long timeoutMs) throws Exception {
             synchronized (in) { in.setLength(0); }
             write((command + "\r").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-            long end = android.os.SystemClock.uptimeMillis() + timeoutMs;
+            long end = android.os.SystemClock.elapsedRealtime() + timeoutMs;
             synchronized (in) {
                 while (in.indexOf(">") < 0) {
-                    long left = end - android.os.SystemClock.uptimeMillis();
+                    long left = end - android.os.SystemClock.elapsedRealtime();
                     if (left <= 0) throw new java.io.IOException("no reply to " + command);
                     in.wait(left);
                 }
@@ -590,7 +597,10 @@ final class Obd {
         private final BluetoothGattCallback callback = new BluetoothGattCallback() {
             @Override public void onConnectionStateChange(BluetoothGatt g, int st, int state) {
                 if (state == BluetoothProfile.STATE_CONNECTED) g.discoverServices();
-                else ready.countDown();                    // failed or dropped: open() / ask() time out
+                else {                                     // failed or dropped: open() / ask() time out
+                    Logbook.i("obd: Bluetooth link lost, status " + st);
+                    ready.countDown();
+                }
             }
 
             @Override public void onServicesDiscovered(BluetoothGatt g, int st) {

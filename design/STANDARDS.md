@@ -9,7 +9,7 @@ values come from.
 - The section numbers are cited in the code and the tests: add at the end, don't renumber.
 - It covers every screen of the app. Not covered: MG4 Rescue and SAIC's own screens.
 
-**Status, 2026-12-23:** built in 5.53, every screen, not tried in the car yet. Section 12 lists what is open. The pictures are the
+**Status, 2026-12-23:** built in 5.53, every screen; seen in the car the same day, all but the volume card and the pages with a cable in. Section 12 lists what is open. The pictures are the
 app on the emulator, with made-up values.
 
 The one idea behind all of it: **the same role looks the same everywhere, and nothing moves when a value changes.**
@@ -372,7 +372,8 @@ in the graph, which would run through it. No unit: the big number at the top has
 graph's place, and "Show the graph ›" goes back. The five values stay.
 
 With no cable in, Charging shows its settings instead of the graph and values: buttons at y 320–432 and 576–688, level with the
-third page name and Close, their headings 16 above. Discharging keeps the five values and explains itself in the graph's place.
+third page name and Close, their headings 16 above. Discharging keeps the five values and explains itself in the graph's place: three lines, 56 apart, the
+middle one level with the page name (baselines 334, 390, 446), so they stand in the middle of the empty space, not at its top.
 
 ![Statistics](std_statistics.png)
 ![Live charge](std_live_charge.png)

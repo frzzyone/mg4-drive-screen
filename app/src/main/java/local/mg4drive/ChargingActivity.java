@@ -775,7 +775,7 @@ public class ChargingActivity extends Activity {
                         "The power includes what the car itself uses."};
                 for (int i = 0; i < lines.length; i++) {
                     label.setColor(low && i == 0 ? AMBER : HAZE);
-                    c.drawText(lines[i], colStart(3), GRAPH_T + 32 + ScreenView.ROW * i, label);
+                    c.drawText(lines[i], colStart(3), navTop(DISCHARGING) + 70 + ScreenView.ROW * (i - 1), label);   // the middle one level with the page name
                 }
             }
             readout(c, 4, "Battery", v.soc, "%", WHITE);

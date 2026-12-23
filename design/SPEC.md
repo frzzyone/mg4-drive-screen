@@ -58,7 +58,8 @@ Positions: STANDARDS.md 10.
 ## Temperatures (drive row)
 - `batt` and `clnt`, battery and coolant, from the OBD dongle (`Obd.fresh()`, at most 30 s
   old; obd-dongle.md). Both hidden while it doesn't answer; "–" for one that is missing.
-- The dongle is asked only while our driving screen is in front and the car is on (`Values.mayAskObd`): READY, or the ignition on
+- The dongle is asked whenever the car is on, whatever app is in front (5.54; before, only behind our driving screen), by `ConsumptionLog`,
+  the recorder that always runs. On (`Values.mayAskObd`) = READY, or the ignition on
   (`0x1140157d` = 2), so also while charging, which is never READY. The moment that ends no further question goes out
   (`Obd.stop`). Locked doors don't matter: the car locks them while driving. Not yet read on the car: `0x1140157d` while charging.
 
@@ -127,8 +128,7 @@ columns 1–2: Statistics (the one it opens on), Charging, Discharging, Close. R
 - **Ignored write**: 1.5 s after a new charge limit or AC current the page reads it back; still another value: the tapped plate swells
   three times (`refuse`), and the log says "… ignored: asked …, still …".
 - **Health and Cells** (Statistics, row 1, cols 7–9; user 2026-12-23): battery health % (B061) and highest − lowest cell, mV
-  (B058 − B059), from the OBD dongle. The last ones read since the app started, as they change slowly and the dongle isn't asked while a page
-  is open; both hidden until it has answered. The gap is taken only below 3 kW: the two cells are asked a second apart, so a changing load
+  (B058 − B059), from the OBD dongle. The last ones read since the app started, as they change slowly; both hidden until it has answered. The gap is taken only below 3 kW: the two cells are asked a second apart, so a changing load
   would look like a gap (`Obd.gap`).
 - **Scale line** on all four graphs (`scaleStep`, `scale`): one line at a round value, its number ending column 2.
 - **AC current while plugged in** (`settings`): a tap on the graph ("›" after its name) puts the four buttons in its place, "Show the

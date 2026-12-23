@@ -170,9 +170,11 @@ Install `mg4overlay.apk` (overlay version 3) too, then Restart MHU (overlays app
 - [ ] Change the charge limit and the AC current: does the button swell three times although the car did take it (slower than 1.5 s)?
 - [ ] Refresh rate: `dumpsys display | grep fps` (60 expected). While regen reads "Off" the whole screen is redrawn at that rate: `dumpsys
       gfxinfo local.mg4drive` (janky frames) and does the bar still move smoothly?
-- [ ] Dongle, first minutes: logcat "obd: … answers on / doesn't answer" for each of the 10 units. Any warning on the instrument screen or
+- [x] Which units answer (2026-12-23): battery, motor, charger, climate, body, gateway; not dcdc, tyres, keyless, screen.
+- [ ] 5.55: after a dropout, are the readings back within about 20 s? Does the log say "Bluetooth link lost" or only "no reply to …"?
+- [ ] 5.54: does `watch-<date>.csv` go on while CarPlay is in front, and does the sound stay clean? Any warning on the instrument screen or
       odd behaviour: unplug the dongle and note which unit was asked last. Do the alarm and the locks stay quiet after switching off?
-- [ ] Dongle, standing 10 minutes (READY or charging, driving screen in front): does the search move on ("search-<unit>") and find anything?
+- [ ] Dongle, standing 10 minutes (READY or charging, any app in front): does the search move on ("search-<unit>") and find anything?
 - [ ] Dongle: after a drive of 20 minutes and after a charge, pull `files/obd/` (drive, watch). Do Health and Cells show on Statistics
       (97 % and about 9 mV on 2026-12-22)? Do `batt` and `clnt` still refresh as before with the extra questions?
 - [ ] Reversing towards a wall: at how many cm does the first band turn amber, then red? The distance now takes the closest sensor's

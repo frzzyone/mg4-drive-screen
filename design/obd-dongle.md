@@ -113,6 +113,19 @@ Asked while the car is on, not only READY, so that the temperatures show while c
 a question could go out up to ~20 s after READY ended). Our questions go to 7DF, which every unit hears. **To check on the car:**
 the ignition value while charging, whether the battery unit answers then, and that switching off and locking stays quiet.
 
+**Behind every app (5.54; the owner, 2026-12-23):** `ConsumptionLog`, started by the key filter and always running, decides once a second
+whether the dongle may ask; the driving screen only shows the values. Before, the log paused whenever CarPlay or another app was in front
+(first drive with 5.53: 1 of 10 minutes logged). While the car is on, no other app such as Car Scanner can use the dongle. The address
+each unit answered on is remembered, so logging starts with the first round; a silent unit is still tried again every 10 minutes.
+
+**After a dropout (5.55):** one missing answer ends the connection. The drive log of 2026-12-23 has 9 gaps of 78 to 98 s in
+about 5.4 hours of readings, most likely this (some may be restarts); why the dongle stays silent is not known. The next try then comes after 5 s;
+before, after a minute, during which `batt` and `clnt` disappeared. The minute stays for a dongle that isn't there. The log says
+"Bluetooth link lost" when it was the radio, only "no reply to …" when the dongle just didn't answer.
+
+**Answered on the car (2026-12-23, 5.53):** battery, motor, charger, climate and body on 7DF, the gateway on 710. Silent: dcdc, tyres,
+keyless, screen.
+
 **Watch log (5.53; the owner, 2026-12-23: "ask for every possible values"):** between two rounds of the five main values, up to 8 more
 questions, so the main ones come round every ~14 s instead of ~10. It replaces the one-off B040…B07F probe.
 
@@ -129,7 +142,7 @@ questions, so the main ones come round every ~14 s instead of ~10. It replaces t
 - **Written** to `watch-<date>.csv`: `time,speed_kmh,power_kw,soc_pct,unit,item,raw`, only answers, no position; about 0.1 MB an hour, kept 30
   days like the drive log.
 - **Tested** 2026-12-23 on the emulator with a pretend dongle (a battery unit on 7DF only, a motor unit, silent others, a long answer, a late
-  answer): the search, the log and the stop work. Not tested on the car: which units answer, and how fast.
+  answer): the search, the log and the stop work. 5.54 with another app in front, the car off and on again: logs on, no question while off.
 
 To read later: motor temperature = B405 (A − 40 °C); motor coolant B309 (A − 40); cells B001… : lowest, highest (v / 2000 + 1 V) and
 temperatures (A × 0.5 − 40) of each block; battery resistance B045 (v / 2). All from OVMS.

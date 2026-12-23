@@ -10,6 +10,7 @@ import android.os.SystemClock;
  * The Statistics page's two graphs. Started by JoystickFilter, so it records whatever app is in front (the driving
  * screen's own 10 Hz poll stops when it's left). Read only. Distance = speed × time: no confirmed odometer property.
  * 1. The car's own current kWh/100 km, stored every km for 50 km (the car keeps no history; SAIC's app keeps its own too).
+ * Also decides once a second whether the OBD dongle may ask the car (Obd), so its logs run behind other apps too.
  * 2. Battery power out and in (pack voltage × current) over the last 2.5 minutes, 25 minutes and 51 minutes (Track).
  */
 final class ConsumptionLog {
@@ -45,7 +46,8 @@ final class ConsumptionLog {
             private final Track track = track(app);
             private float km;                             // graph 1
             private int count;                            // km since the process started
-            private long last, saved, noted;
+            private long last, saved, noted, asked;
+            private Integer ready, ignition;              // as last read, for the log
             private boolean wasPlugged, wasDischarging;
 
             @Override public void run() {
@@ -62,6 +64,7 @@ final class ConsumptionLog {
                     }
                     if (page != null || speed != null && Math.abs(speed) >= MOVING_KMH) next = MOVING_MS;
                     long now = SystemClock.elapsedRealtime();
+                    if (now - asked >= 950) { asked = now; dongle(speed, kw); }
                     sts = Values.cableStatus(sts, kw);
                     boolean plugged = Values.plugged(sts);
                     if (plugged && !wasPlugged) session.reset(System.currentTimeMillis(), now, null);   // a cable went in (or the app started)
@@ -100,6 +103,18 @@ final class ConsumptionLog {
                     Logbook.w("consumption reading failed", e);
                 }
                 bg.postAtTime(this, began + next);        // from the start of this reading, so 10 Hz is 10 Hz
+            }
+
+            /** The car on: the dongle may ask, whatever app is in front (user, 2026-12-23). Off or unreadable: not one more question (alarm). */
+            private void dongle(Float speed, Float kw) {
+                Integer r = car.connected() ? car.getInt(MainActivity.READY, MainActivity.GLOBAL) : null;
+                Integer i = car.connected() ? car.getInt(MainActivity.IGNITION, MainActivity.GLOBAL) : null;
+                if (Values.mayAskObd(r, i)) Obd.want(app, speed, kw, car.getFloat(MainActivity.SOC, MainActivity.GLOBAL));
+                else Obd.stop();
+                if (!java.util.Objects.equals(r, ready)) Logbook.i("READY: " + ready + " -> " + r);
+                if (!java.util.Objects.equals(i, ignition)) Logbook.i("ignition: " + ignition + " -> " + i);
+                ready = r;
+                ignition = i;
             }
         });
     }
