@@ -16,14 +16,16 @@ Three APKs: `mg4drive.apk` (the app), `mg4rescue.apk` (MG4 Rescue) and `mg4overl
 ## What it shows
 
 - **Battery power** in kW, large, amber while drawing and blue while regenerating, with a bar that
-  learns the car's real limits (starts at −80 / +160 kW, grows only from peaks held for 0.3 s). A thin
-  line and a notch under the bar, amber and blue, mark the most power and regen since you last shifted into D.
+  learns the car's real limits (starts at −80 / +160 kW, grows only from peaks held for 0.3 s), a tick every 50 kW and, above it, small amber and blue marks at the most power
+  and regen since you last shifted into D.
 - **Gear** (P R N D), **speed**, **state of charge**, **range**, and a clock.
-- **Regen level** (Low … Adaptive, 1PD) and **drive mode**, with the three Custom-mode settings as small meters.
-- **Climate**: AUTO, A/C, ECO, recirculation, demisters, outside / set temperature, fan (A = automatic).
+- **Drive mode** (in Custom, its three settings as small meters) and **regen level** (Low … Adaptive, 1PD). When the car
+  switches regen back on after a full battery, the word flashes for 15 s: it can be set again. The app never sets it itself.
+- **Battery and coolant temperature**, with an OBD dongle that answers (optional; hidden without one).
+- **Climate**: AUTO, A/C, ECO, recirculation, demisters, fan (A = automatic), set / outside temperature.
 - **Phone** over Bluetooth: signal, battery and name; the name is white while the phone's audio is the
   media source. During a call (with ours as the Home app) a green handset replaces the signal bars.
-- **CarPlay / Android Auto**: while a phone for it is plugged in, a button in the drive row opens it. Nothing opens
+- **CarPlay / Android Auto**: while a phone for it is plugged in, its icon in the top row opens it. Nothing opens
   by itself.
 - **Volume card** whenever a volume key changes the volume (steering wheel or the keys under the screen), over any app.
 - **Rear fog light** button, shown while the lights are on.
@@ -35,7 +37,16 @@ Three APKs: `mg4drive.apk` (the app), `mg4rescue.apk` (MG4 Rescue) and `mg4overl
 Every touchable control gives feedback: the pressed plate flashes briefly, with the system click if touch sounds are on.
 
 Everything refreshes 10 times a second (the rate the car updates speed and battery current).
-The layout is a 12-column grid on 1920 × 720; see [design/SPEC.md](design/SPEC.md).
+The layout is a 12-column grid on 1920 × 720: [design/STANDARDS.md](design/STANDARDS.md) is how every screen looks,
+[design/SPEC.md](design/SPEC.md) what it does.
+
+## Pages
+
+A tap on % or range opens them: **Statistics** (power over the last minutes, consumption over the last 50 km, the car's kWh
+counters), **Charging** (limit and AC current, and the charge itself while a cable is in) and **Discharging** (the same for the car's
+socket adapter, read only). The discharge power is measured at the battery, so it includes what the car itself uses.
+
+![Charging](design/emulator/charging_live.png)
 
 ## Climate popup
 

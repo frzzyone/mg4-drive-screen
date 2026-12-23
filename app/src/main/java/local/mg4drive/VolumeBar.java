@@ -91,8 +91,8 @@ final class VolumeBar {
             int v = call(a, "getGroupVolume", g), m = call(a, "getGroupMaxVolume", g);
             String name = g == call(a, "getVolumeGroupIdForUsage", 1) ? "Volume"
                     : g == call(a, "getVolumeGroupIdForUsage", 2) ? "Call volume"
-                    : g == call(a, "getVolumeGroupIdForUsage", 12) ? "Navigation volume"
-                    : g == call(a, "getVolumeGroupIdForUsage", 6) ? "Ringtone volume" : "Volume";
+                    : g == call(a, "getVolumeGroupIdForUsage", 12) ? "Nav volume"
+                    : g == call(a, "getVolumeGroupIdForUsage", 6) ? "Ring volume" : "Volume";
             ui.post(() -> show(g, v, m, name));
         } catch (Exception e) {
             Logbook.w("volume band: volume unreadable", e);

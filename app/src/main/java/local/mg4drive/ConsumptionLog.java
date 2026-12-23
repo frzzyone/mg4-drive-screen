@@ -24,7 +24,9 @@ final class ConsumptionLog {
     private static boolean started;
     private static Track track;
     static volatile Runnable onReading;                   // set while the Statistics page shows; called on the recorder's thread
-    static final Session session = new Session();         // this charge, for the Charging page
+    static final Session session = new Session(),         // this charge, for the Charging page
+            discharge = new Session();                    // this discharge, for the Discharging page
+    private static final int AC_A = 0x2160f43c, AC_V = 0x2160f43d;   // the on-board charger's AC side: does it answer while discharging?
 
     private ConsumptionLog() { }
 
@@ -43,8 +45,8 @@ final class ConsumptionLog {
             private final Track track = track(app);
             private float km;                             // graph 1
             private int count;                            // km since the process started
-            private long last, saved, sessionAt;
-            private boolean wasPlugged;
+            private long last, saved, noted;
+            private boolean wasPlugged, wasDischarging;
 
             @Override public void run() {
                 long began = SystemClock.uptimeMillis(), next = STOPPED_MS;
@@ -60,16 +62,21 @@ final class ConsumptionLog {
                     }
                     if (page != null || speed != null && Math.abs(speed) >= MOVING_KMH) next = MOVING_MS;
                     long now = SystemClock.elapsedRealtime();
+                    sts = Values.cableStatus(sts, kw);
                     boolean plugged = Values.plugged(sts);
-                    if (plugged && !wasPlugged) session.reset(System.currentTimeMillis());   // a cable went in (or the app started)
-                    wasPlugged = plugged;
+                    if (plugged && !wasPlugged) session.reset(System.currentTimeMillis(), now, null);   // a cable went in (or the app started)
+                    if (sts != null) wasPlugged = plugged;
                     if (plugged && last != 0 && now - last > GAP_MS) {   // the unit slept mid-charge (locked car?): how long
                         Logbook.i("charge gap: " + (now - last) / 1000 + " s, soc " + car.getFloat(MainActivity.SOC, MainActivity.GLOBAL)
                                 + ", sts " + sts);
                     }
-                    if (plugged && kw != null && now - sessionAt >= 1000) {
-                        sessionAt = now;
-                        session.add(-kw);                             // into the battery = positive
+                    boolean discharging = Values.discharging(sts);
+                    if (discharging && !wasDischarging) discharge.reset(System.currentTimeMillis(), now, car.getFloat(MainActivity.SOC, MainActivity.GLOBAL));
+                    if (sts != null) wasDischarging = discharging;   // a missed reading doesn't start it over
+                    if (plugged && kw != null) session.add(-kw, now);   // into the battery = positive
+                    if (discharging && kw != null) {
+                        discharge.add(kw, now);                       // out of it = positive
+                        if (now - noted >= 60_000) { noted = now; logDischarge(car, sts, kw); }
                     }
                     long ms = last == 0 ? 0 : now - last;
                     last = now;
@@ -95,6 +102,13 @@ final class ConsumptionLog {
                 bg.postAtTime(this, began + next);        // from the start of this reading, so 10 Hz is 10 Hz
             }
         });
+    }
+
+    /** Read only, once a minute: is there a reading at the socket, and which current does the car allow? (car check) */
+    private static void logDischarge(Vhal car, Integer sts, Float kw) {
+        Logbook.i("discharge: sts " + sts + ", battery " + kw + " kW, " + car.getFloat(MainActivity.PACK_A, MainActivity.GLOBAL)
+                + " A; ac side " + car.getFloat(AC_A, MainActivity.GLOBAL) + " A " + car.getFloat(AC_V, MainActivity.GLOBAL)
+                + " V; range " + car.getInt(0x2140f42d, MainActivity.GLOBAL) + ", soc " + car.getFloat(MainActivity.SOC, MainActivity.GLOBAL));
     }
 
     /** The car's current kWh/100 km; null = unreadable. Below 0 = more regen than use. */
@@ -136,24 +150,70 @@ final class ConsumptionLog {
     }
 
     /**
-     * This charge: one reading a second of the power going into the battery (kW), from the moment a cable went in.
+     * This charge (or discharge), from the moment the cable went in: the power into (out of) the battery, kW, for each
+     * second, and the kWh. Seconds without a reading (the unit slept) stay 0, are not in the kWh, and set gaps.
      * ponytail: memory only, so an app restart starts it again; save it if that turns out to matter.
      */
     static final class Session {
-        static final int MAX = 12 * 3600;                 // 12 hours, a slow AC charge
+        static final int MAX = 12 * 3600;                 // the last 12 hours, a slow AC charge; the kWh are of all of it
         private float[] kw = new float[600];
         private int n;
-        long startedAt;                                   // wall clock, ms
+        private long from, last;                          // elapsed ms: second 0 of the array, the last reading
+        private double kwh;
+        private boolean gaps;
+        private long startedAt;                           // wall clock, ms
+        private Float soc;                                // battery % at the start, null = unread
 
-        synchronized void reset(long now) { n = 0; startedAt = now; }
+        synchronized void reset(long wall, long now, Float percent) { soc = percent; n = 0; kwh = 0; gaps = false; startedAt = wall; from = last = now; }
 
-        synchronized void add(float k) {
-            if (n == MAX) { System.arraycopy(kw, 1, kw, 0, n - 1); n--; }
-            if (n == kw.length) kw = java.util.Arrays.copyOf(kw, Math.min(MAX, 2 * n));
-            kw[n++] = k;
+        synchronized void add(float k, long now) {
+            long ms = now - last;
+            boolean gap = ms > GAP_MS;
+            if (gap) gaps = true; else kwh += k * ms / 3_600_000d;
+            int sec = (int) ((now - from) / 1000);
+            if (sec >= MAX) {
+                int drop = Math.min(n, sec - MAX + 1);
+                System.arraycopy(kw, drop, kw, 0, n - drop);
+                n -= drop;
+                from += (sec - MAX + 1) * 1000L;
+                sec = MAX - 1;
+            }
+            if (sec >= kw.length) kw = java.util.Arrays.copyOf(kw, Math.min(MAX, Math.max(sec + 1, 2 * kw.length)));
+            while (n <= sec) { kw[n] = gap && n < sec ? 0 : k; n++; }
+            last = now;
         }
 
-        synchronized float[] all() { return java.util.Arrays.copyOf(kw, n); }
+        synchronized Record record() { return new Record(java.util.Arrays.copyOf(kw, n), startedAt, (float) kwh, gaps, soc); }
+    }
+
+    /** What the pages draw of a Session. */
+    static final class Record {
+        final float[] kw;
+        final long startedAt;
+        final float kwh;
+        final boolean gaps;
+        final Float soc;
+
+        /**
+         * Minutes until this discharge reaches the limit, at the mean power of its last 10 minutes; null = can't tell. An
+         * estimate, no signal of the car's is known: to 10 min, under an hour to 5. The battery's kWh per % is measured by
+         * this discharge itself once it has used 3 %; before that, the 64 kWh pack's.
+         */
+        Integer toLimit(Float now, Integer limit) {
+            int from = Math.max(0, kw.length - 600);
+            float sum = 0;
+            for (int i = from; i < kw.length; i++) sum += kw[i];
+            float mean = sum / Math.max(1, kw.length - from);
+            if (now == null || limit == null || mean < 0.05f) return null;
+            float used = soc == null ? 0 : soc - now, perPercent = used >= 3 && !gaps ? kwh / used : 0.62f;
+            float min = Math.max(0, now - limit) * perPercent / mean * 60;
+            int step = min >= 60 ? 10 : 5;
+            return Math.round(min / step) * step;
+        }
+
+        Record(float[] kw, long startedAt, float kwh, boolean gaps, Float soc) {
+            this.kw = kw; this.startedAt = startedAt; this.kwh = kwh; this.gaps = gaps; this.soc = soc;
+        }
     }
 
     /** Graph 2 at three levels. Written by the recorder, drawn by the page. The last 2.5 minutes are in memory only. */

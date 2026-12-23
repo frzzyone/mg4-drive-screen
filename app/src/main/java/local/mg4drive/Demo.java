@@ -2,7 +2,7 @@ package local.mg4drive;
 
 /**
  * Fake states matching the design mockups, for checking the layout without a car:
- * adb shell am start -n local.mg4drive/.MainActivity --es demo cycle   (or driving / regen / parked / longest / reverse / charging)
+ * adb shell am start -n local.mg4drive/.MainActivity --es demo cycle   (or driving / regen / parked / longest / reverse / charging / nodongle / regenback)
  */
 final class Demo {
     private Demo() { }
@@ -17,7 +17,7 @@ final class Demo {
                 s.kw = -26f; s.speed = 54f; s.gear = 8; s.soc = 62f; s.range = 271;
                 s.regen = "1PD"; s.drive = "Custom"; s.customBars = new int[]{3, 3, 1};
                 s.auto = true; s.ac = false; s.eco = false; s.recirc = false; s.front = false; s.rear = false;
-                s.out = "12°"; s.set = "20°"; s.fan = "3"; s.setTone = 1;
+                s.out = "12°"; s.set = "20°"; s.fan = "3";
                 break;
             case "parked":
                 s.kw = 0f; s.speed = 0f; s.gear = 4; s.soc = 71f; s.range = 318;
@@ -29,14 +29,14 @@ final class Demo {
                 s.kw = 150f; s.speed = 200f; s.gear = 8; s.soc = 100f; s.range = 999;
                 s.regen = "Adaptive"; s.drive = "Normal";
                 s.auto = true; s.ac = true; s.eco = true; s.recirc = true; s.front = true; s.rear = true;
-                s.out = "−40°"; s.set = "LO"; s.fan = "12"; s.setTone = -1;
+                s.out = "−40°"; s.set = "LO"; s.fan = "12";
                 break;
             case "charging":   // DC charger, as on the car 2026-12-21
                 s.kw = -116f; s.speed = 0f; s.gear = 4; s.soc = 51f; s.range = 248;
                 s.charging = true; s.toLimit = 42; s.limit = 80;
                 s.regen = "1PD"; s.drive = "Custom"; s.customBars = new int[]{2, 3, 1};
                 s.auto = true; s.ac = true; s.eco = true; s.recirc = true; s.front = false; s.rear = false;
-                s.out = "20°"; s.set = "26°"; s.fan = "A"; s.setTone = 1;
+                s.out = "20°"; s.set = "26°"; s.fan = "A";
                 break;
             case "reverse": {   // backing up from 150 cm to 20 cm over 13 s, then clear for 2 s
                 s.kw = 2f; s.speed = 3f; s.gear = 2; s.soc = 64f; s.range = 286;
@@ -51,10 +51,16 @@ final class Demo {
                 s.kw = 88f; s.speed = 104f; s.gear = 8; s.soc = 64f; s.range = 286;
                 s.regen = "Low"; s.drive = "Sport";
                 s.auto = true; s.ac = true; s.eco = false; s.recirc = false; s.front = false; s.rear = false;
-                s.out = "31°"; s.set = "21°"; s.fan = "A"; s.setTone = -1;
+                s.out = "31°"; s.set = "21°"; s.fan = "A";
         }
         s.phone = !"parked".equals(which);
         s.phoneName = "longest".equals(which) ? "A very long phone name that must be cut short" : "Phone";
+        s.dongle = !"nodongle".equals(which);
+        s.batt = "31°";
+        if (!"parked".equals(which)) s.clnt = "28°";       // parked: one value missing
+        if ("regenback".equals(which)) {                  // 12 s of Off, then the level is back
+            s.regen = tick < 12 * MainActivity.HZ ? "Off" : "High";
+        }
         s.phoneSignal = 4;
         s.phoneBattery = 3;
         s.phoneAudio = "driving".equals(which);

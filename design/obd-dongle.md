@@ -8,9 +8,9 @@ Dongle: Vgate iCar Pro 2S (ELM327 commands, Bluetooth 5.x; classic SPP or BLE on
   "Talking to the BCM while the alarm is set will set it off"). OVMS's MG4 module stops polling when the car is
   locked and asks owners to leave a door ajar to watch a charge.
 - No remote commands over OBD (OVMS: charge control, lock / unlock, pre-heat / cool: "No"). Those go through the T-box.
-- The OBD port has a permanent 12 V pin; the Vgate sleeps at ~3 mA. The owner's has stayed plugged in for months: no alarm, no flat 12 V. The dongle never asks anything by itself; our app asks only while READY.
+- The OBD port has a permanent 12 V pin; the Vgate sleeps at ~3 mA. The owner's has stayed plugged in for months: no alarm, no flat 12 V. The dongle never asks anything by itself; our app asks only while the car is on.
 
-So the dongle is for **our screen while the car is READY**, read-only.
+So the dongle is for **our screen while the car is on** (READY, or since 5.53 the ignition on: charging is never READY), read-only.
 
 ## The owner's Car Scanner log (2026-09-18, 41 min city drive, phone + iCar Pro 2S)
 
@@ -105,3 +105,31 @@ mgevs.com threads on the OBD alarm.
 | B072 / B073 | 1F5D / 1F10 | 80.29 / 79.52: probably highest / lowest cell SoC (raw SoC 80.3) |
 
   Unknown yet: B045 3FFF, B049 02, B04C 03, B062 0220, B063…B068, B06D, B074…B07F (counters?).
+
+## Since 5.53 (2026-12-23)
+
+Asked while the car is on, not only READY, so that the temperatures show while charging (`Values.mayAskObd`: READY, or ignition
+`0x1140157d` = 2). `Obd.stop()` ends it at once: every question checks first, also one from a worker still connecting (before,
+a question could go out up to ~20 s after READY ended). Our questions go to 7DF, which every unit hears. **To check on the car:**
+the ignition value while charging, whether the battery unit answers then, and that switching off and locking stays quiet.
+
+**Watch log (5.53; the owner, 2026-12-23: "ask for every possible values"):** between two rounds of the five main values, up to 8 more
+questions, so the main ones come round every ~14 s instead of ~10. It replaces the one-off B040…B07F probe.
+
+- **Who** (`Obd.UNITS`): battery, motor (VCU), charger, 12 V converter (dcdc), climate, tyres, gateway, body (doors, lights), keyless entry,
+  screen (the instruments). OVMS confirms the battery unit, the charger, the gateway and the body unit on an MG4; the others come from its
+  ZS EV list, so each is tried first, on its own address, then on 7DF. One that stays silent is tried again every 10 minutes.
+- **What:** the items OVMS knows, in turn. One that misses 3 times in a row is left out until the next connection. The dongle's own reading
+  of the 12 V battery (`ATRV`) goes along; that is no question to the car.
+- **Search:** only while standing still (speed 0), two turns of three ask unknown items, under the first bytes in `Unit.pages`: 5,888 items at
+  a second each, 7 a turn, so about 6 hours of standing; it goes on where it stopped, also after a restart, and what answers is watched
+  from then on.
+- **Never:** any service but 01 and 22 (reading), F190 (the VIN), OVMS's gateway login, and anything while the car is off. Body and keyless
+  entry belong to the alarm, which a question sets off only with the car off (the owner, 2026-12-23), when we don't ask.
+- **Written** to `watch-<date>.csv`: `time,speed_kmh,power_kw,soc_pct,unit,item,raw`, only answers, no position; about 0.1 MB an hour, kept 30
+  days like the drive log.
+- **Tested** 2026-12-23 on the emulator with a pretend dongle (a battery unit on 7DF only, a motor unit, silent others, a long answer, a late
+  answer): the search, the log and the stop work. Not tested on the car: which units answer, and how fast.
+
+To read later: motor temperature = B405 (A − 40 °C); motor coolant B309 (A − 40); cells B001… : lowest, highest (v / 2000 + 1 V) and
+temperatures (A × 0.5 − 40) of each block; battery resistance B045 (v / 2). All from OVMS.

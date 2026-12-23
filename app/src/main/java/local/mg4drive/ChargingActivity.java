@@ -22,16 +22,22 @@ import static local.mg4drive.ScreenView.KERB;
 import static local.mg4drive.ScreenView.TICK;
 import static local.mg4drive.ScreenView.W;
 import static local.mg4drive.ScreenView.WHITE;
+import static local.mg4drive.ScreenView.BLOCK;
+import static local.mg4drive.ScreenView.BOTTOM;
+import static local.mg4drive.ScreenView.COMPACT;
+import static local.mg4drive.ScreenView.MEDIUM;
+import static local.mg4drive.ScreenView.TOP;
 import static local.mg4drive.ScreenView.colEnd;
 import static local.mg4drive.ScreenView.colStart;
 
 /**
- * P5: the Statistics, Charging and Discharging pages (design/settings_{statistics,charging,discharging}_grid.png,
+ * P5: the Statistics, Charging and Discharging pages (design/STANDARDS.md 11,
  * design/vehicle-settings.md §8). The car's properties, read once a second. Writes are switched on one at a time,
  * after the user has tried each in the car (user, 2026-12-16). On so far: the charge limit −/+ and the AC current
  * (2026-12-17), both on Charging. Every other control, and all of the other two pages, only shows the car's values.
  * Opened from the driving screen (a tap on % / range) or the app list ("Charging").
- * Without a car: adb shell am start -n local.mg4drive/.ChargingActivity --ez demo true (the mockups' numbers, no writes; --ei page 1 Charging, 2 Discharging)
+ * Without a car: adb shell am start -n local.mg4drive/.ChargingActivity --ez demo true (made-up numbers, no writes;
+ * --ei page 1 Charging, 2 Discharging; --ez plugged true: a cable in, charging or, on page 2, discharging)
  */
 public class ChargingActivity extends Activity {
     static final int LIMIT = 0x2140f40c,         // 1..7 = 40..100 %
@@ -49,6 +55,8 @@ public class ChargingActivity extends Activity {
     static final String[] PAGES = {"Statistics", "Charging", "Discharging"};
     static final int STATISTICS = 0, CHARGING = 1, DISCHARGING = 2;
 
+    private static final ConsumptionLog.Record NOTHING = new ConsumptionLog.Record(new float[0], 0, 0, false, null);
+
     /** One reading; null = unreadable. */
     static final class Values {
         Integer limit, current, schedule, startH, startM, endH, endM, charge, lock;
@@ -56,8 +64,10 @@ public class ChargingActivity extends Activity {
         Float soc, perKm;
         Integer sts, toLimit;                                             // BMS_CHRG_STS, minutes to the charge limit (null = not valid)
         Float kw, amps, volts;                                           // battery side; kW into it is negative
-        float[] session = new float[0];                                  // ConsumptionLog.Session, kW in, one a second
-        long sessionStart;
+        ConsumptionLog.Record in = NOTHING, out = NOTHING;               // this charge / discharge
+        Integer range;                                                   // km
+        Float health;                                                    // the OBD dongle's: battery health %, cell gap mV
+        Integer cellGap;
         Float[] sinceStart = new Float[3], sinceCharge = new Float[3];   // total, AC and other, regen
         float[] history = new float[0];                                  // ConsumptionLog graph 1, oldest first
     }
@@ -76,7 +86,7 @@ public class ChargingActivity extends Activity {
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (!running) return;
-            Values v = demo ? demoValues() : new Values();
+            Values v = demo ? demoValues(page.current) : new Values();
             if (demo) {
                 if (demoTrack == null) demoTrack = new DemoTrack();
                 track = demoTrack.track;
@@ -90,6 +100,8 @@ public class ChargingActivity extends Activity {
             v.floor = read(FLOOR); v.discharge = read(DISCHARGE); v.heating = read(HEATING);
             if (car.connected()) {
                 v.soc = local.mg4drive.Values.valid(car.getFloat(MainActivity.SOC, MainActivity.GLOBAL), 0, 100);
+                Integer range = car.getInt(MainActivity.RANGE, MainActivity.GLOBAL);
+                v.range = range != null && range >= 0 && range < 1023 ? range : null;
                 v.perKm = ConsumptionLog.reading(car);
                 v.sinceStart = new Float[]{kwh(START_TOTAL), kwh(START_AC), kwh(START_REGEN)};
                 v.sinceCharge = new Float[]{kwh(CHARGE_TOTAL), kwh(CHARGE_AC), kwh(CHARGE_REGEN)};
@@ -100,14 +112,35 @@ public class ChargingActivity extends Activity {
                 v.amps = car.getFloat(MainActivity.PACK_A, Vhal.AREA_GLOBAL, 0);
                 v.kw = local.mg4drive.Values.powerKw(v.volts, v.amps);
             }
-            v.session = ConsumptionLog.session.all();
-            v.sessionStart = ConsumptionLog.session.startedAt;
+            v.sts = local.mg4drive.Values.cableStatus(v.sts, v.kw);
+            if (v.sts == null) v.sts = lastSts; else lastSts = v.sts;       // a missed reading isn't an unplugged cable
+            v.health = Obd.health;
+            v.cellGap = Obd.cellGap;
+            v.in = ConsumptionLog.session.record();
+            v.out = ConsumptionLog.discharge.record();
+            if (local.mg4drive.Values.discharging(v.sts)) v.toLimit = dischargeLeft(v);
             v.history = ConsumptionLog.load(ChargingActivity.this);
             track = ConsumptionLog.track(ChargingActivity.this);
-            ui.post(() -> page.show(v));
-            bg.postDelayed(this, 1000);
+            ui.post(() -> {
+                page.show(v);
+                ui.removeCallbacks(stale);
+                if (running) ui.postDelayed(stale, 3000);
+            });
+            bg.removeCallbacks(this);                         // a reopened page: never two of these
+            if (running) bg.postDelayed(this, car.connected() ? 1000 : 100);
         }
     };
+
+    /** While it runs (or may: 11), not once it has stopped (14) or finished (15). */
+    private static Integer dischargeLeft(Values v) {
+        return v.sts >= 14 || v.floor == null || v.floor < 1 || v.floor > 7 ? null : v.out.toLimit(v.soc, 10 + 10 * v.floor);
+    }
+
+    /** The last readable BMS_CHRG_STS; kept until the app restarts. */
+    private static volatile Integer lastSts;
+
+    /** No answer from the car for 3 s: dashes, not old numbers. */
+    private final Runnable stale = () -> page.show(new Values());
 
     /** Graph 2 moves with every reading of the recorder (10 a second), the rest of the page once a second. */
     private final Runnable redraw = () -> page.reading();
@@ -127,16 +160,25 @@ public class ChargingActivity extends Activity {
         Integer cur = page.v.limit;
         if (cur == null || cur < 1 || cur > 7) return;            // unknown: don't guess
         int code = Math.max(1, Math.min(7, cur + step));
-        if (code != cur) write(Vhal.CHARGE_LIMIT, code);
+        if (code != cur) write(Vhal.CHARGE_LIMIT, code, step < 0 ? 10 : 12, TOP);
     }
 
-    /** One write, then a fresh read. */
-    private void write(int id, int code) {
-        if (demo) return;
+    private int writes;                                     // bg only
+
+    /** One write, then a fresh read; if the car still has another value after 1.5 s, the plate at (col, top) says so. */
+    private void write(int id, int code, int col, float top) {
+        if (demo) { ui.postDelayed(() -> page.refuse(col, top), 1500); return; }   // nothing is written: as if ignored
         bg.post(() -> {                                     // on bg, so the poll chain can't double up
+            int n = ++writes;
             car.setCharging(id, code);
             bg.removeCallbacks(poll);
             bg.postDelayed(poll, 300);
+            bg.postDelayed(() -> {
+                Integer now = read(id);
+                if (n != writes || now == null || now == code) return;   // a newer tap, unreadable, or done
+                Logbook.i(Integer.toHexString(id) + " ignored: asked " + code + ", still " + now);
+                ui.post(() -> page.refuse(col, top));
+            }, 1500);
         });
     }
 
@@ -144,23 +186,42 @@ public class ChargingActivity extends Activity {
 
     private Float kwh(int id) { return local.mg4drive.Values.valid(car.getFloat(id, Vhal.AREA_GLOBAL, 0), 0, 1000); }
 
-    static boolean demoPlugged;                                // adb: --ez plugged true, the live view of a DC charge
+    static boolean demoPlugged, demoAc;                        // adb: --ez plugged true, the live view of a DC charge or a discharge; --ez ac true: of an AC charge
 
     /** The mockups' numbers. */
-    private static Values demoValues() {
+    private static Values demoValues(int page) {
         Values v = new Values();
-        if (demoPlugged) {                                    // as on the car 2026-12-21, 25 minutes in
-            v.sts = 10; v.toLimit = 42; v.volts = 396f; v.amps = -215f; v.kw = -85f;
-            v.session = new float[25 * 60];
-            for (int i = 0; i < v.session.length; i++) {
-                float t = i / 60f;                            // minutes: a ramp, the plateau, then the taper
-                v.session[i] = t < 1 ? 116 * t : t < 20 ? 116 - t * 0.25f : 111 - (t - 20) * 5.2f;
+        boolean out = demoPlugged && page == DISCHARGING;
+        if (out) {                                            // a kettle, a cooker and a lamp on the adapter, 40 minutes in
+            v.sts = 13; v.volts = 388f; v.amps = 8.8f; v.kw = 3.4f;
+            float[] kw = new float[40 * 60];
+            float kwh = 0;
+            for (int i = 0; i < kw.length; i++) {
+                float t = i / 60f;
+                kw[i] = 0.5f + (t > 4 && t < 8 ? 2.1f : 0) + (t > 15 && t < 28 ? 1.3f : 0) + (t > 34 ? 2.9f : 0);
+                kwh += kw[i] / 3600;
             }
-            v.sessionStart = System.currentTimeMillis() - 25 * 60_000L;
+            v.out = new ConsumptionLog.Record(kw, System.currentTimeMillis() - 40 * 60_000L, kwh, false, null);
+        } else if (demoPlugged) {                                    // as on the car 2026-12-21, 25 minutes in
+            v.sts = 10; v.toLimit = 42; v.volts = 396f; v.amps = -215f; v.kw = -85f;
+            float[] kw = new float[25 * 60];
+            float kwh = 0;
+            for (int i = 0; i < kw.length; i++) {
+                float t = i / 60f;                            // minutes: a ramp, the plateau, then the taper
+                kw[i] = t < 1 ? 116 * t : t < 20 ? 116 - t * 0.25f : 111 - (t - 20) * 5.2f;
+                kwh += kw[i] / 3600;
+            }
+            v.in = new ConsumptionLog.Record(kw, System.currentTimeMillis() - 25 * 60_000L, kwh, false, null);
+        }
+        if (demoPlugged && demoAc) {                          // 90 minutes of 6.6 kW
+            v.sts = 1; v.toLimit = 45; v.volts = 388f; v.amps = -17f; v.kw = -6.6f;
+            float[] kw = new float[90 * 60];
+            java.util.Arrays.fill(kw, 6.6f);
+            v.in = new ConsumptionLog.Record(kw, System.currentTimeMillis() - 90 * 60_000L, 9.9f, false, null);
         }
         v.limit = 5; v.current = 4; v.schedule = 2; v.startH = 22; v.startM = 0; v.endH = 6; v.endM = 0;
         v.charge = 2; v.lock = 2; v.floor = 4; v.discharge = 2; v.heating = 1;
-        v.soc = 14f; v.perKm = 10.3f;
+        v.health = 97.3f; v.cellGap = 9; v.soc = 14f; v.range = 58; v.perKm = 10.3f;
         v.sinceStart = new Float[]{2f, 0f, 1f};
         v.sinceCharge = new Float[]{50f, 18f, 19f};
         v.history = new float[ConsumptionLog.KEEP];
@@ -168,8 +229,9 @@ public class ChargingActivity extends Activity {
             v.history[i] = (float) (13 + 4 * Math.sin(i / 3.5) + 3 * Math.sin(i / 1.2) + 4 * Math.sin(i * 2.3)   // km-to-km jumps, as on the car
                     - (i > 30 && i < 34 ? 20 : 0));
         }
-        if (demoPlugged) { v.soc = 72f; v.charge = 1; v.lock = 1; }   // charging: Stop, Unlock
-        else v.kw = 1f;                                       // parked, the climate on
+        if (out) { v.soc = 72f; v.toLimit = dischargeLeft(v); v.range = 296; v.discharge = 1; v.lock = 1; }
+        else if (demoPlugged) { v.soc = 72f; v.charge = 1; v.lock = 1; }   // charging: Stop, Unlock
+        else { v.sts = 0; v.kw = 1.2f; v.volts = 361f; v.amps = 3.3f; }    // parked, the climate on
         return v;
     }
 
@@ -214,6 +276,8 @@ public class ChargingActivity extends Activity {
     private void open(android.content.Intent i) {
         demo = i.getBooleanExtra("demo", false);
         demoPlugged = i.getBooleanExtra("plugged", false);
+        demoAc = i.getBooleanExtra("ac", false);
+        page.settings = false;
         page.current = Math.max(0, Math.min(PAGES.length - 1, i.getIntExtra("page", STATISTICS)));
         page.invalidate();
     }
@@ -233,6 +297,7 @@ public class ChargingActivity extends Activity {
 
     @Override protected void onStop() {
         running = false;
+        ui.removeCallbacks(stale);
         ConsumptionLog.onReading = null;
         bg.removeCallbacks(poll);
         bg.removeCallbacks(demoDrive);
@@ -247,49 +312,67 @@ public class ChargingActivity extends Activity {
 
     // ---- the page, in the driving screen's 1920 × 720 design px and type scale ----
 
-    static final float ROW1 = 104, ROW2 = 296, ROW3 = 488, PH = 112;   // plate tops; labels 48 above
-    static final float NAV_DIVIDER = colStart(3) - 10, CLOSE_T = 544;   // nav/content edge for taps; no line drawn (user, 2026-12-18)
-
-    static final float TOP = 56, GRAPH_T = 192, GRAPH_B = 440, LEVEL_T = 448;   // Statistics: figure and heating, the graph across the page, the table
+    static final float ROW2 = 304, ROW3 = BOTTOM - BLOCK, PH = BLOCK;  // Charging's plate tops under the first row (TOP); labels 16 above
+    static final float NAV_DIVIDER = colStart(3) - 10, CLOSE_T = ROW3;  // nav/content edge for taps; no line drawn (user, 2026-12-18)
+    /** The same on all three pages: the graph across cols 3-12, a COMPACT row for its name, then figures down to BOTTOM. */
+    static final float GRAPH_T = TOP + PH + 32, GRAPH_B = 448, LEVEL_T = 464;
+    static final float CAPTION = LEVEL_T + COMPACT / 2 + 11, TABLE_HEAD = BOTTOM - 112, READOUT_HEAD = BOTTOM - 88;   // baselines
 
     static final int NONE = 0, CLOSE = 1, MINUS = 2, PLUS = 3;     // 4..7 = 6 A, 8 A, 16 A, Max
-    static final int GRAPH = 8;                                    // Statistics: the other graph
+    static final int GRAPH = 8;                                    // Statistics: the other graph; Charging, plugged: graph or AC current
     static final int NAV = 10;                                     // + page number
-    static final int LEVEL = 20;                                   // Statistics: + graph 2's level, columns 3-4, 5-6, 7-8 under the graph
+    static final int LEVEL = 20;                                   // Statistics: + graph 2's level, columns 3, 4, 5 under the graph
 
     /**
      * What design point (x, y) is on, on that page. The controls exist on Charging only: Discharging's −/+ are in
      * the same place as the charge limit's, so a page-blind test would write the charge limit.
      */
-    static int hit(int page, float x, float y) { return hit(page, x, y, false); }
+    static int hit(int page, float x, float y) { return hit(page, x, y, false, false); }
 
-    /** live: the Charging page shows the charge (a cable in), so rows 2–3 are the graph and readouts, not buttons. */
-    static int hit(int page, float x, float y, boolean live) {
+    /**
+     * live: the Charging page shows the charge (a cable in), so rows 2–3 are the graph and readouts; settings: with the
+     * AC current's buttons in the graph's place. Around them a tap goes back.
+     */
+    static int hit(int page, float x, float y, boolean live, boolean settings) {
         if (x < NAV_DIVIDER) {
             if (y >= CLOSE_T) return CLOSE;
             for (int i = 0; i < PAGES.length; i++) if (y >= navTop(i) && y <= navTop(i) + PH) return NAV + i;
             return NONE;
         }
-        if (page == STATISTICS && y > GRAPH_B && y <= LEVEL_T + 64) {           // taller than the 48 px plates
+        if (page == STATISTICS && y >= LEVEL_T - 24 && y <= LEVEL_T + COMPACT + 24) {   // 96 px high for the 48 px plates
             for (int i = 0; i < LEVELS.length; i++) if (x >= colStart(3 + i) && x <= colEnd(3 + i)) return LEVEL + i;
         }
-        if (page == STATISTICS && y >= GRAPH_T && y <= GRAPH_B + 48) return GRAPH;
+        if (page == STATISTICS && y >= GRAPH_T && y <= LEVEL_T + COMPACT) return GRAPH;
         if (page != CHARGING) return NONE;
         boolean row1 = y >= TOP && y <= TOP + PH, row2 = y >= ROW2 && y <= ROW2 + PH;   // row 1 as Statistics' (5.42)
         if (row1 && x >= colStart(10) && x <= colEnd(10)) return MINUS;
         if (row1 && x >= colStart(12) && x <= colEnd(12)) return PLUS;
-        if (row2 && !live && x >= colStart(3) && x <= colEnd(10)) {
+        if (row2 && (!live || settings) && x >= colStart(3) && x <= colEnd(10)) {
             int code = 1;                             // 6 A, 8 A, 16 A, Max on cols 3-4, 5-6, 7-8, 9-10
             while (code < 4 && x > colEnd(2 + 2 * code)) code++;
             return 3 + code;
         }
+        if (live && y >= GRAPH_T && y <= LEVEL_T + COMPACT) return GRAPH;
         return NONE;
     }
 
-    private static float navTop(int i) { return 64 + 128 * i; }
+    /** Charging and Discharging: one decimal under 10 kW, where whole kW say too little (3.5 kW out, 1.4 kW at 6 A). */
+    static String power(Float kw) { return kw == null || Math.abs(kw) >= 9.95f ? ScreenView.kwText(kw) : energy(Math.abs(kw)); }
+
+    /** One decimal under 10, whole from there. */
+    static String energy(float v) { return v < 9.95f ? String.format(java.util.Locale.ROOT, "%.1f", v) : String.valueOf(Math.round(v)); }
+
+    /** A graph's line: the biggest of 1, 2, 5, 10, 20, 50 … up to 70 % of its top. */
+    static float scaleStep(float max) {
+        float p = (float) Math.pow(10, Math.floor(Math.log10(max * 0.7f)));
+        return max * 0.7f >= 5 * p ? 5 * p : max * 0.7f >= 2 * p ? 2 * p : p;
+    }
+
+    static float navTop(int i) { return TOP + (PH + 32) * i; }
 
     private final class Page extends View {
         private int current;                                 // PAGES
+        private boolean settings;                            // Charging, plugged: the AC current in the graph's place
         private final android.graphics.Path line = new android.graphics.Path();
         private final Paint num = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG),
                 fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -300,7 +383,18 @@ public class ChargingActivity extends Activity {
         private float flashTop;
         private long flashAt;
 
-        /** Tap feedback (ScreenView.FLASH_MS): the plate flashes, and the system click. */
+        private int refusedCol;                              // the plate whose write the car ignored
+        private float refusedTop;
+        private long refusedAt;
+
+        void refuse(int col, float top) {
+            refusedCol = col;
+            refusedTop = top;
+            refusedAt = android.os.SystemClock.uptimeMillis();
+            invalidate();
+        }
+
+        /** Tap feedback: the plate flashes, and the system click. */
         private void flash(int col, float top) {
             flashCol = col;
             flashTop = top;
@@ -321,6 +415,7 @@ public class ChargingActivity extends Activity {
 
         void show(Values values) {
             v = values;
+            if (v.sts == null || !local.mg4drive.Values.plugged(v.sts)) settings = false;   // the next charge starts with its graph
             invalidate();
         }
 
@@ -336,40 +431,33 @@ public class ChargingActivity extends Activity {
             else drawCharging(c);
         }
 
-        private void drawCharging(Canvas c) {
-            // Row 1 as Statistics': the power now right-aligned to the end of column 4, its labels beside it; the charge
-            // limit at the right, as Statistics' battery heating: its name, −, the value, + (5.42); before it start/stop
-            // and lock/unlock, one column each (dim: their writes aren't switched on)
-            Float out = v.kw;                                   // battery side, + out, − in, as the driving screen
-            String kw = ScreenView.kwText(out);
-            num.setTextSize(112);
-            big(c, colEnd(4) - num.measureText(kw), false, TOP, kw, "kW", ScreenView.kwColor(out));
+        /**
+         * The first row of Charging and Discharging, as Statistics': the power now (number to the end of column 4, its two
+         * labels beside it), start/stop and lock/unlock, one column each (dim: their writes aren't switched on), the limit:
+         * its name, −, the value, + (live = its write is on).
+         */
+        private void drawTopRow(Canvas c, boolean running, String name, String limit, boolean live) {
+            big(c, colEnd(4), power(v.kw), "kW", ScreenView.kwColor(v.kw));
             label.setColor(HAZE);
-            c.drawText("Now", colEnd(4) + 12, TOP + 48, label);
-
-            control(c, 6, 1, TOP, Integer.valueOf(1).equals(v.charge) ? "Stop" : "Start");
+            c.drawText("Now", colStart(5) - ScreenView.before(label, "N"), TOP + 48, label);
+            control(c, 6, 1, TOP, running ? "Stop" : "Start");
             control(c, 7, 1, TOP, Integer.valueOf(1).equals(v.lock) ? "Unlock" : "Lock");
             label.setColor(HAZE);
             label.setTextAlign(Paint.Align.RIGHT);
-            c.drawText("Charge limit", colEnd(9), TOP + PH / 2 + 14, label);
+            c.drawText(name, colEnd(9), TOP + PH / 2 + 14, label);
             label.setTextAlign(Paint.Align.LEFT);
-            button(c, 10, 1, TOP, "−");
-            String limit = step(v.limit, 30);
-            num.setTextSize(72);
-            num.setColor(WHITE);
-            // Right-aligned to the end of column 11, so "%" never moves (user, 2026-12-21)
-            // The "%" glyph itself (not its advance, which has side bearing) touches the column end
-            label.getTextBounds("%", 0, 1, ink);
-            float pct = colEnd(11) - ink.right, lw = num.measureText(limit);
-            c.drawText(limit, pct - 8 - lw / 2, TOP + PH / 2 + 26, num);
-            label.setColor(HAZE);
-            c.drawText("%", pct, TOP + PH / 2 + 26, label);
-            button(c, 12, 1, TOP, "+");
+            num.setTextSize(56);
+            num.setColor(limit.equals("–") ? HAZE : WHITE);
+            ScreenView.numberUnit(c, num, label, limit, "%", colEnd(11), TOP + PH / 2 + 20);   // "%" never moves (user, 2026-12-21)
+            num.setTextAlign(Paint.Align.CENTER);
+            if (live) { button(c, 10, 1, TOP, "−"); button(c, 12, 1, TOP, "+"); }
+            else { control(c, 10, 1, TOP, "−"); control(c, 12, 1, TOP, "+"); }
+        }
 
+        private void drawCharging(Canvas c) {
+            drawTopRow(c, Integer.valueOf(1).equals(v.charge), "Charge limit", step(v.limit, 30), true);
             if (local.mg4drive.Values.plugged(v.sts)) { drawLive(c); return; }
-            rowLabel(c, 3, ROW2, "AC charging current");
-            String[] amps = {"6 A", "8 A", "16 A", "Max"};
-            for (int i = 0; i < 4; i++) option(c, 3 + 2 * i, ROW2, amps[i], Integer.valueOf(i + 1).equals(v.current), true);
+            drawCurrent(c);
 
             rowLabel(c, 3, ROW3, "Scheduled charging");
             option(c, 3, ROW3, "Off", Integer.valueOf(2).equals(v.schedule), false);
@@ -377,63 +465,110 @@ public class ChargingActivity extends Activity {
             option(c, 7, ROW3, "Then full", Integer.valueOf(3).equals(v.schedule), false);
             rowLabel(c, 9, ROW3, "Start");
             rowLabel(c, 11, ROW3, "End");
-            control(c, 9, 2, ROW3, time(v.startH, v.startM));
-            control(c, 11, 2, ROW3, time(v.endH, v.endM));
+            figure(c, 9, time(v.startH, v.startM));           // values to read, not buttons: no plate
+            figure(c, 11, time(v.endH, v.endM));
+        }
+
+        private void drawCurrent(Canvas c) {
+            rowLabel(c, 3, ROW2, "AC charging current");
+            String[] amps = {"6 A", "8 A", "16 A", "Max"};
+            for (int i = 0; i < 4; i++) option(c, 3 + 2 * i, ROW2, amps[i], Integer.valueOf(i + 1).equals(v.current), v.sts != null);
+        }
+
+        private void figure(Canvas c, int col, String text) {
+            num.setTextSize(56);
+            num.setColor(text.equals("–") ? HAZE : WHITE);
+            num.setTextAlign(Paint.Align.LEFT);
+            c.drawText(text, colStart(col) - ScreenView.before(num, text), ROW3 + PH / 2 + 20, num);
+            num.setTextAlign(Paint.Align.CENTER);
+        }
+
+        /** A cable in: this charge in place of rows 2–3, the power into the battery in blue, then five readouts. */
+        private void drawLive(Canvas c) {
+            plate(c, 7, 2, LEVEL_T, COMPACT, ASPHALT);            // behind the name: seen only while it flashes
+            if (settings) { drawCurrent(c); caption(c, "", "Show the graph ›", ""); }
+            else drawSession(c, v.in, Integer.valueOf(10).equals(v.sts) ? 50 : 8, BLUE, statusWord(v.sts) + " ›");   // DC, or AC's few kW
+            readout(c, 4, "Battery", v.soc, "%", WHITE);
+            readout(c, 6, "To limit", v.toLimit == null ? null : local.mg4drive.Values.hm(v.toLimit),
+                    v.toLimit != null && v.toLimit >= 60 ? "hour" : "min", WHITE);
+            readout(c, 8, "Added", v.in.kw.length == 0 ? null : energy(Math.max(0, v.in.kwh)), "kWh", BLUE);   // not Power: row 1 has it
+            readout(c, 10, "Current", v.amps == null ? null : energy(Math.abs(v.amps)), "A", WHITE);
+            readout(c, 12, "Voltage", v.volts, "V", WHITE);
         }
 
         /**
-         * A cable in: this charge in place of rows 2–3. The status as the graph's name, the power
-         * into the battery since the cable went in across the page (blue, as all power in), then five readouts.
+         * One charge or discharge since the cable went in, across the page: one reading a second, averaged per px. Under it
+         * since when, its name and "Now". The scale starts at least kW high and grows.
          */
-        private void drawLive(Canvas c) {
-            label.setColor(WHITE);
-            float left = colStart(3), right = colEnd(12), top = GRAPH_T, bottom = GRAPH_B;   // as Statistics' graph
-            float[] s = v.session;
-            float max = 50;
+        private void drawSession(Canvas c, ConsumptionLog.Record record, float least, int color, String name) {
+            float[] s = record.kw;
+            float left = colStart(3), right = colEnd(12), top = GRAPH_T, bottom = GRAPH_B, max = least;
             for (float k : s) max = Math.max(max, k);
             float unit = (bottom - top) / max;
             fill.setColor(TICK);
             c.drawRect(left, bottom - 1, right, bottom + 1, fill);
-            fill.setColor(BLUE);
+            float line = scaleStep(max), y = bottom - line * unit;
+            scale(c, line, y);
+            c.saveLayer(left, top, right, bottom, null);
+            fill.setColor(color);
             int px = (int) (right - left);
-            for (int x = 0; x < px && s.length > 0; x++) {      // the whole charge across the width, averaged per px
-                int from = (int) ((long) x * s.length / px), to2 = Math.max(from + 1, (int) ((long) (x + 1) * s.length / px));
-                float sum = 0;
-                for (int i = from; i < to2; i++) sum += s[i];
-                float k = Math.max(0, sum / (to2 - from));
+            for (int x = 0; x < px && s.length > 0; x++) {
+                int from = (int) ((long) x * s.length / px), to = Math.max(from + 1, (int) ((long) (x + 1) * s.length / px));
+                float part = 0;
+                for (int i = from; i < to; i++) part += s[i];
+                float k = Math.max(0, part / (to - from));
                 if (k > 0) c.drawRect(left + x, bottom - k * unit, left + x + 1, bottom, fill);
             }
+            scaleOver(c, y);
+            c.restore();
+            String pattern = android.text.format.DateFormat.is24HourFormat(getContext()) ? "HH:mm" : "h:mm";   // as the clock
+            caption(c, record.startedAt == 0 ? "" : "Since " + new java.text.SimpleDateFormat(pattern, java.util.Locale.ROOT)
+                    .format(new java.util.Date(record.startedAt)) + (record.gaps ? ", with gaps" : ""), name, "Now");
+        }
+
+        /** Every graph's scale: one thin line at a round value, its number (the unit is the big number's) ending column 2. */
+        private void scale(Canvas c, float value, float y) {
+            fill.setColor(TICK);
+            c.drawRect(colStart(3), y - 1, colEnd(12), y + 1, fill);
+            num.setTextSize(32);
+            num.setColor(HAZE);
+            num.setTextAlign(Paint.Align.RIGHT);
+            c.drawText(String.valueOf(Math.round(value)), colEnd(2), y + 11, num);
+            num.setTextAlign(Paint.Align.CENTER);
+        }
+
+        /** The same line dark where the graph covers it, as the energy bar's ticks; in the graph's own layer. */
+        private void scaleOver(Canvas c, float y) {
+            fill.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
+            fill.setColor(ASPHALT);
+            c.drawRect(colStart(3), y - 1, colEnd(12), y + 1, fill);
+            fill.setXfermode(null);
+        }
+
+        /** The three captions under a graph: left, its name, right. */
+        private void caption(Canvas c, String left, String name, String right) {
             num.setTextSize(32);
             num.setColor(HAZE);
             num.setTextAlign(Paint.Align.LEFT);
-            String since = v.sessionStart == 0 ? "" : "Since " + new java.text.SimpleDateFormat("HH:mm", java.util.Locale.ROOT).format(new java.util.Date(v.sessionStart));
-            c.drawText(since, left, bottom + 40, num);
+            c.drawText(left, colStart(3), CAPTION, num);
             num.setTextAlign(Paint.Align.RIGHT);
-            c.drawText("Now", right, bottom + 40, num);
+            c.drawText(right, colEnd(12), CAPTION, num);
             num.setTextAlign(Paint.Align.CENTER);
-            c.drawText(statusWord(v.sts), (left + right) / 2, bottom + 40, num);   // the graph's name: the status, dim as Statistics'
-
-            float added = 0;                                      // kWh since the cable went in: the 1 s readings summed
-            for (float k : s) added += k / 3600;
-            readout(c, 4, "Battery", v.soc == null ? null : String.valueOf(Math.round(v.soc)), "%", WHITE);
-            readout(c, 6, "To limit", v.toLimit == null ? null : local.mg4drive.Values.hm(v.toLimit),
-                    v.toLimit != null && v.toLimit >= 60 ? "hour" : "min", WHITE);
-            readout(c, 8, "Added", s.length == 0 ? null : String.valueOf(Math.round(added)), "kWh", BLUE);   // not Power: row 1 has it
-            readout(c, 10, "Current", v.amps == null ? null : String.valueOf(Math.round(Math.abs(v.amps))), "A", WHITE);
-            readout(c, 12, "Voltage", v.volts == null ? null : String.valueOf(Math.round(v.volts)), "V", WHITE);
+            c.drawText(name, (colStart(3) + colEnd(12)) / 2, CAPTION, num);
         }
 
-        /** A header over a 72 px value with its unit, right-aligned to the end of col. */
+        private void readout(Canvas c, int col, String head, Float value, String unit, int color) {
+            readout(c, col, head, value == null ? null : String.valueOf(Math.abs(Math.round(value))), unit, color);
+        }
+
+        /** A heading over a value (80 px) that ends the column before col; its unit starts col. */
         private void readout(Canvas c, int col, String head, String value, String unit, int color) {
             float right = colEnd(col);
             label.setColor(HAZE);
-            c.drawText(head, right - label.measureText(head), 538, label);
-            float uw = label.measureText(unit);
-            c.drawText(unit, right - uw, 630, label);
-            num.setTextSize(72);
+            c.drawText(head, colEnd(col - 1) - label.measureText(head), READOUT_HEAD, label);   // ends where the number ends
+            num.setTextSize(80);
             num.setColor(value == null ? HAZE : color);
-            num.setTextAlign(Paint.Align.RIGHT);
-            c.drawText(value == null ? "–" : value, right - uw - 8, 630, num);
+            ScreenView.split(c, num, label, value == null ? "–" : value, unit, right, BOTTOM);
             num.setTextAlign(Paint.Align.CENTER);
         }
 
@@ -441,7 +576,7 @@ public class ChargingActivity extends Activity {
         private String statusWord(Integer sts) {
             String[] w = {"Unplugged", "AC charging", "Charging complete", "Trickle charging", "Charge fault", "Connecting",
                     "Not recognised", "Connected, not charging", "Charging stopped", "Charging scheduled", "DC charging",
-                    "Charging", "Charging", "Discharging", "Discharge stopped", "Discharge finished", "Wireless charging"};
+                    "Connected", "Charging", "Discharging", "Discharge stopped", "Discharge finished", "Wireless charging"};
             return sts == null ? "Plugged in" : sts >= 0 && sts < w.length ? w[sts] : "Status " + sts;
         }
 
@@ -450,19 +585,23 @@ public class ChargingActivity extends Activity {
             return code != null && code >= 1 && code <= 7 ? String.valueOf(base + 10 * code) : "–";
         }
 
-        /** A 112 px figure with its unit, level with a plate row: centred on x together, or from x on. */
-        private void big(Canvas c, float x, boolean centred, float top, String text, String unit) {
-            big(c, x, centred, top, text, unit, WHITE);
-        }
-
-        private void big(Canvas c, float x, boolean centred, float top, String text, String unit, int color) {
+        /** The first row's 112 px figure: the number ends at xEnd, the unit starts the next column. */
+        private void big(Canvas c, float xEnd, String text, String unit, int color) {
             num.setTextSize(112);
             num.setColor(color);
             label.setColor(HAZE);
-            float nw = num.measureText(text), base = top + PH / 2 + 40;
-            if (centred) x -= (nw + 12 + label.measureText(unit)) / 2;
-            c.drawText(text, x + nw / 2, base, num);
-            c.drawText(unit, x + nw + 12, base, label);
+            ScreenView.split(c, num, label, text, unit, xEnd + ScreenView.GUT + ScreenView.COL, TOP + PH / 2 + 40);
+            num.setTextAlign(Paint.Align.CENTER);
+        }
+
+        /** Its name from column 7, the number ending column 8, the unit from column 9; on the baselines of the labels beside the big number. */
+        private void battery(Canvas c, String name, String value, String unit, float base) {
+            label.setColor(HAZE);
+            c.drawText(name, colStart(7) - ScreenView.before(label, name), base, label);
+            num.setTextSize(56);
+            num.setColor(value == null ? HAZE : WHITE);
+            ScreenView.split(c, num, label, value == null ? "–" : value, unit, colEnd(9), base);
+            num.setTextAlign(Paint.Align.CENTER);
         }
 
         /** Amber = energy out of the battery, blue = regen, as the power bar. */
@@ -474,34 +613,36 @@ public class ChargingActivity extends Activity {
             String text = energy ? ScreenView.kwText(shown)
                     : shown == null ? "–" : String.format(java.util.Locale.ROOT, "%.1f", shown);
             // The number right-aligned to the end of column 4, so the labels never move (user, 2026-12-21)
-            num.setTextSize(112);
-            big(c, colEnd(4) - num.measureText(text), false, TOP, text, energy ? "kW" : "kWh/100 km",
-                    energy ? ScreenView.kwColor(shown) : WHITE);
+            big(c, colEnd(4), text, energy ? "kW" : "kWh/100 km",
+                    shown == null ? HAZE : energy ? ScreenView.kwColor(shown) : WHITE);
             label.setColor(HAZE);
-            c.drawText(average != null ? "Last " + v.history.length + " km" : "Now", colEnd(4) + 12, TOP + 48, label);
+            c.drawText(average != null ? "Last " + v.history.length + " km" : "Now", colStart(5) - ScreenView.before(label, average != null ? "L" : "N"), TOP + 48, label);
 
             label.setTextAlign(Paint.Align.RIGHT);
-            c.drawText("Battery heating", colEnd(10), TOP + PH / 2 + 14, label);
+            c.drawText("Heating", colEnd(10), TOP + PH / 2 + 14, label);
             label.setTextAlign(Paint.Align.LEFT);
+            if (v.health != null || v.cellGap != null) {      // no dongle has answered yet: neither
+                battery(c, "Health", v.health == null ? null : String.valueOf(Math.round(v.health)), "%", TOP + 48);
+                battery(c, "Cells", v.cellGap == null ? null : String.valueOf(v.cellGap), "mV", TOP + PH / 2 + 40);
+            }
             boolean known = v.heating != null;               // reads 0 = on
             plate(c, 11, 1, TOP, known && v.heating != 0 ? WHITE : KERB);
             plateText(c, 11, 1, TOP, "Off", known && v.heating != 0 ? ASPHALT : DIM);
             plate(c, 12, 1, TOP, known && v.heating == 0 ? WHITE : KERB);
             plateText(c, 12, 1, TOP, "On", known && v.heating == 0 ? ASPHALT : DIM);
 
-            plate(c, 7, 2, LEVEL_T, 48, ASPHALT);             // behind the graph's name: seen only while it flashes
+            plate(c, 7, 2, LEVEL_T, COMPACT, ASPHALT);             // behind the graph's name: seen only while it flashes
             if (energy) drawPower(c, track == null ? new float[0] : track.bars(level));
             else drawChart(c, colStart(3), colEnd(12), GRAPH_T, GRAPH_B);
 
             label.setColor(HAZE);
-            c.drawText("Since start", colStart(3), 596, label);
-            c.drawText("Since charge", colStart(3), 654, label);
-            label.setColor(HAZE);
-            c.drawText("kWh", colStart(3), 538, label);   // the whole table's unit (user, 2026-12-21: one, not eight)
-            energyColumn(c, 6, "Drive", HAZE, AMBER, drive(v.sinceStart), drive(v.sinceCharge));
-            energyColumn(c, 8, "Acc", HAZE, AMBER, v.sinceStart[1], v.sinceCharge[1]);
-            energyColumn(c, 10, "Total", WHITE, AMBER, v.sinceStart[0], v.sinceCharge[0]);
-            energyColumn(c, 12, "Regen", HAZE, BLUE, v.sinceStart[2], v.sinceCharge[2]);   // after Total (user, 2026-12-21)
+            c.drawText("Since start", colStart(3), BOTTOM - ScreenView.ROW, label);
+            c.drawText("Since charge", colStart(3), BOTTOM, label);
+            c.drawText("kWh", colStart(3), TABLE_HEAD, label);   // the whole table's unit (user, 2026-12-21: one, not eight)
+            energyColumn(c, 6, "Drive", AMBER, drive(v.sinceStart), drive(v.sinceCharge));
+            energyColumn(c, 8, "Acc", AMBER, v.sinceStart[1], v.sinceCharge[1]);
+            energyColumn(c, 10, "Total", AMBER, v.sinceStart[0], v.sinceCharge[0]);
+            energyColumn(c, 12, "Regen", BLUE, v.sinceStart[2], v.sinceCharge[2]);   // after Total (user, 2026-12-21)
         }
 
         /** The car has no figure for driving alone: the total without AC and other. */
@@ -509,13 +650,13 @@ public class ChargingActivity extends Activity {
             return since[0] == null || since[1] == null ? null : Math.max(0, since[0] - since[1]);
         }
 
-        private void energyColumn(Canvas c, int col, String name, int nameColor, int color, Float start, Float charge) {
+        private void energyColumn(Canvas c, int col, String name, int color, Float start, Float charge) {
             float right = colEnd(col);
-            label.setColor(nameColor);
-            c.drawText(name, right - label.measureText(name), 538, label);
+            label.setColor(HAZE);
+            c.drawText(name, right - label.measureText(name), TABLE_HEAD, label);
             for (int i = 0; i < 2; i++) {
                 Float kwh = i == 0 ? start : charge;
-                float base = 596 + 58 * i;
+                float base = BOTTOM - ScreenView.ROW * (1 - i);
                 num.setTextSize(56);                          // no unit per cell: "kWh" once, at the table's top left
                 num.setColor(kwh == null ? HAZE : color);
                 num.setTextAlign(Paint.Align.RIGHT);
@@ -559,15 +700,9 @@ public class ChargingActivity extends Activity {
             float zero = bottom + lo / (hi - lo) * (bottom - top), unit = (bottom - top) / (hi - lo);
             fill.setColor(TICK);
             c.drawRect(left, zero - 1, right, zero + 1, fill);
-            num.setTextSize(32);
-            num.setColor(HAZE);
-            num.setTextAlign(Paint.Align.LEFT);
-            c.drawText(n == 0 ? "Fills in as you drive" : n + " km ago", left, bottom + 40, num);
-            num.setTextAlign(Paint.Align.RIGHT);
-            if (n > 0) c.drawText("Now", right, bottom + 40, num);
-            num.setTextAlign(Paint.Align.CENTER);
+            caption(c, n == 0 ? "Fills in as you drive" : n + " km ago", "Consumption ›", n == 0 ? "" : "Now");
             if (n == 0) return;
-            c.drawText("Consumption", (left + right) / 2, bottom + 40, num);
+            scale(c, scaleStep(hi), zero - scaleStep(hi) * unit);
             float[] ys = new float[n + 1];
             for (int i = 0; i <= n; i++) {
                 float value = i < n ? v.history[i] : v.perKm != null ? v.perKm : v.history[n - 1];
@@ -597,6 +732,9 @@ public class ChargingActivity extends Activity {
             up = Math.min(up, PowerScale.START_DRAW);
             down = Math.min(down, PowerScale.START_REGEN);
             float unit = (bottom - top) / (up + down), zero = top + up * unit;
+            float line = scaleStep(up), y = zero - line * unit;
+            scale(c, line, y);
+            c.saveLayer(left, top, right, bottom, null);
             for (int i = 0; i < s.length; i += 2) {
                 float x = right - (s.length - i) / 2;
                 if (s[i] > 0) {
@@ -608,43 +746,45 @@ public class ChargingActivity extends Activity {
                     c.drawRect(x, zero, x + 1, zero + Math.min(down, s[i + 1]) * unit, fill);
                 }
             }
+            scaleOver(c, y);
+            c.restore();
             fill.setColor(TICK);
             c.drawRect(left, zero - 1, right, zero + 1, fill);
-            num.setTextSize(32);
-            num.setColor(HAZE);
-            num.setTextAlign(Paint.Align.RIGHT);
-            c.drawText("Now", right, bottom + 40, num);
-            num.setTextAlign(Paint.Align.CENTER);
-            c.drawText("Realtime", (left + right) / 2, bottom + 40, num);   // the graph's name, as "Consumption"
+            caption(c, "", "Realtime ›", "Now");
             for (int i = 0; i < LEVELS.length; i++) {
-                plate(c, 3 + i, 1, LEVEL_T, 48, i == level ? WHITE : KERB);   // one column each
+                plate(c, 3 + i, 1, LEVEL_T, COMPACT, i == level ? WHITE : KERB);   // one column each
                 num.setColor(i == level ? ASPHALT : WHITE);
-                c.drawText(LEVELS[i], r.centerX(), LEVEL_T + 35, num);
+                c.drawText(LEVELS[i], r.centerX(), CAPTION, num);
             }
         }
 
+        /**
+         * As Charging with a cable in, in amber: the power out of the battery (so with the car's own use; no reading at
+         * the socket is known). Without the discharge connector the graph's place says how it works. All read only.
+         */
         private void drawDischarging(Canvas c) {
-            rowLabel(c, 3, ROW1, "Discharge down to");
-            control(c, 3, 2, ROW1, "−");
             String floor = step(v.floor, 10);
-            big(c, (colStart(5) + colEnd(6)) / 2, true, ROW1, floor, "%");
-            control(c, 7, 2, ROW1, "+");
-            control(c, 9, 2, ROW1, Integer.valueOf(1).equals(v.discharge) ? "Stop discharging" : "Start discharging");
-            control(c, 11, 2, ROW1, Integer.valueOf(1).equals(v.lock) ? "Unlock cable" : "Lock cable");
-
-            rowLabel(c, 3, ROW2, "Battery");
-            big(c, colStart(3), false, ROW2, v.soc == null ? "–" : String.valueOf(Math.round(v.soc)), "%");
-            num.setTextAlign(Paint.Align.LEFT);
-            if (v.soc != null && !floor.equals("–") && v.soc < 10 + 10 * v.floor) {
-                num.setTextSize(40);
-                num.setColor(AMBER);
-                c.drawText("Below " + floor + " %, so it can't discharge now.", colStart(5), 371, num);
+            drawTopRow(c, Integer.valueOf(1).equals(v.discharge), "Discharge limit", floor, false);
+            boolean live = local.mg4drive.Values.discharging(v.sts);
+            if (live) drawSession(c, v.out, 4, AMBER, statusWord(v.sts) + ", measured at the battery");   // at most about 3.5 kW
+            else {
+                boolean low = v.soc != null && !floor.equals("–") && v.soc < 10 + 10 * v.floor;
+                String[] lines = {low ? "The battery is below " + floor + " %, so it can't discharge now."
+                        : "Plug the discharge adapter into the charging port.",
+                        "Discharging stops at the limit, 20 to 80 %.",
+                        "The power includes what the car itself uses."};
+                for (int i = 0; i < lines.length; i++) {
+                    label.setColor(low && i == 0 ? AMBER : HAZE);
+                    c.drawText(lines[i], colStart(3), GRAPH_T + 32 + ScreenView.ROW * i, label);
+                }
             }
-            num.setTextSize(32);
-            num.setColor(HAZE);
-            c.drawText("Plug the discharge adapter into the charging port. It stops at the level above, 20 to 80 %.",
-                    colStart(3), 483, num);
-            num.setTextAlign(Paint.Align.CENTER);
+            readout(c, 4, "Battery", v.soc, "%", WHITE);
+            if (live) readout(c, 6, "To limit", v.toLimit == null ? null : local.mg4drive.Values.timeLeft(v.toLimit),
+                    v.toLimit != null && v.toLimit >= 60 ? "hour" : "min", WHITE);
+            else readout(c, 6, "Range", v.range == null ? null : (float) v.range, "km", WHITE);
+            readout(c, 8, "Used", live && v.out.kw.length > 0 ? energy(Math.max(0, v.out.kwh)) : null, "kWh", AMBER);
+            readout(c, 10, "Current", v.amps == null ? null : energy(Math.abs(v.amps)), "A", WHITE);
+            readout(c, 12, "Voltage", v.volts, "V", WHITE);
         }
 
         private String time(Integer h, Integer m) {
@@ -656,10 +796,10 @@ public class ChargingActivity extends Activity {
             for (int i = 0; i < PAGES.length; i++) plate(c, 1, 2, navTop(i), ASPHALT);   // seen only while they flash
             plate(c, 1, 2, CLOSE_T, ASPHALT);
             fill.setColor(WHITE);
-            r.set(colStart(1), navTop(current) + 24, colStart(1) + 8, navTop(current) + 88);
+            r.set(colStart(1), navTop(current) + 24, colStart(1) + 8, navTop(current) + PH - 24);
             c.drawRoundRect(r, 4, 4, fill);
             for (int i = 0; i < PAGES.length; i++) {
-                label.setColor(i == current ? WHITE : DIM);
+                label.setColor(i == current ? WHITE : HAZE);
                 c.drawText(PAGES[i], 64, navTop(i) + 56 + 14, label);
             }
             label.setColor(HAZE);
@@ -689,21 +829,23 @@ public class ChargingActivity extends Activity {
             plateText(c, col, span, top, text, DIM);
         }
 
+        /** The car ignored a tap on the plate at that column and top: how strong its swell is now. */
+        private float refused(int col, float top) {
+            return col == refusedCol && top == refusedTop ? ScreenView.refused(this, refusedAt) : 0;
+        }
+
         private void plate(Canvas c, int col, int span, float top, int color) { plate(c, col, span, top, PH, color); }
 
         private void plate(Canvas c, int col, int span, float top, float height, int color) {
-            if (col == flashCol && top == flashTop
-                    && android.os.SystemClock.uptimeMillis() - flashAt < ScreenView.FLASH_MS) {
-                color = ScreenView.pressed(color);
-                postInvalidateOnAnimation();
-            }
-            fill.setColor(color);
+            if (col == flashCol && top == flashTop) color = ScreenView.pressed(color, ScreenView.tapped(this, flashAt));
+            fill.setColor(ScreenView.mix(color, WHITE, refused(col, top)));
             r.set(colStart(col), top, colEnd(col + span - 1), top + height);
-            c.drawRoundRect(r, 12, 12, fill);
+            c.drawRoundRect(r, MEDIUM, MEDIUM, fill);
         }
 
         private void plateText(Canvas c, int col, int span, float top, String text, int color) {
             float cx = (colStart(col) + colEnd(col + span - 1)) / 2, cy = top + PH / 2;
+            color = ScreenView.mix(color, ASPHALT, refused(col, top));
             if (text.equals("−") || text.equals("+")) {     // drawn, 24 px, as the mockup's strokes
                 fill.setColor(color);
                 r.set(cx - 12, cy - 2, cx + 12, cy + 2);
@@ -724,20 +866,24 @@ public class ChargingActivity extends Activity {
         @Override public boolean onTouchEvent(MotionEvent e) {
             float k = Math.min(getWidth() / W, getHeight() / H);
             int t = hit(current, (e.getX() - (getWidth() - W * k) / 2) / k, (e.getY() - (getHeight() - H * k) / 2) / k,
-                    local.mg4drive.Values.plugged(v.sts));
+                    v.sts == null || local.mg4drive.Values.plugged(v.sts), settings);   // unknown: the AC current isn't tapped blind
             int action = e.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) downOn = t;
             // As the climate popup: a tap counts only if it ends where it began.
             if (action == MotionEvent.ACTION_UP && t != NONE && t == downOn) {
                 if (t == CLOSE) {
                     flash(1, CLOSE_T);
-                    postDelayed(ChargingActivity.this::finish, ScreenView.FLASH_MS);   // the flash is seen first
+                    postDelayed(ChargingActivity.this::finish, 180);   // the flash is seen first
                 } else if (t >= LEVEL && energy) {           // the plates aren't there on the other graph
                     level = t - LEVEL;
                     flash(3 + level, LEVEL_T);
                 } else if (t >= NAV && t < LEVEL) {
                     current = t - NAV;
+                    settings = false;
+                    refusedCol = 0;                          // the next page has other plates there
                     flash(1, navTop(current));
+                } else if (t == GRAPH && current == CHARGING) {
+                    if (v.sts != null) { settings = !settings; flash(7, LEVEL_T); }   // unknown: the graph isn't there
                 } else if (t == GRAPH || t >= LEVEL) {
                     energy = !energy;
                     flash(7, LEVEL_T);                        // the graph's name
@@ -747,7 +893,7 @@ public class ChargingActivity extends Activity {
                 } else if (t >= 4 && t <= 7) {
                     int code = t - 3;
                     flash(1 + 2 * code, ROW2);
-                    if (!Integer.valueOf(code).equals(v.current)) write(Vhal.AC_CURRENT, code);
+                    if (!Integer.valueOf(code).equals(v.current)) write(Vhal.AC_CURRENT, code, 1 + 2 * code, ROW2);
                 }
             }
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) downOn = NONE;

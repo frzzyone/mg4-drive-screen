@@ -35,7 +35,7 @@ public class ClimatePopupActivity extends Activity {
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (!running) return;
-            CarAdapter.Climate c = adapter.readClimate();
+            CarAdapter.Climate c = demo ? demoClimate() : adapter.readClimate();
             Float walking = temps.target();
             if (walking != null) c.set = walking;   // while the car catches up, show where it's going
             climate = c;
@@ -43,6 +43,17 @@ public class ClimatePopupActivity extends Activity {
             if (running) bg.postDelayed(this, POLL_MS);
         }
     };
+
+    /** adb shell am start -n local.mg4drive/.ClimatePopupActivity --ez demo true: made-up values, presses only flash. */
+    private boolean demo;
+
+    private static CarAdapter.Climate demoClimate() {
+        CarAdapter.Climate c = new CarAdapter.Climate();
+        c.on = c.ac = true;
+        c.auto = c.eco = c.recirc = c.front = c.rear = false;
+        c.set = 28f; c.out = 20f; c.fan = 7;
+        return c;
+    }
 
     private final Runnable idle = new Runnable() {
         @Override public void run() {
@@ -54,6 +65,7 @@ public class ClimatePopupActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        demo = getIntent().getBooleanExtra("demo", false);
         view = new ClimatePopupView(this, ScreenView.blurredScreen(this));   // before our window is drawn
         view.onAction = this::act;
         view.onTouched = () -> lastInput = SystemClock.uptimeMillis();   // any touch, even in the card's gaps
@@ -155,6 +167,7 @@ public class ClimatePopupActivity extends Activity {
         lastInput = SystemClock.uptimeMillis();
         view.flash(a);                          // every press, also when the climate doesn't answer; CLOSE: the click + the fade
         if (a == Action.CLOSE) { close(); return; }
+        if (demo) return;
         bg.post(() -> {
             if (!running) return;
             CarAdapter.Climate c = climate;

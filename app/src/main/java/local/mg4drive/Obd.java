@@ -12,12 +12,14 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 /**
- * Optional OBD dongle (ELM327 over Bluetooth LE or classic serial; design/obd-dongle.md). Read-only, battery unit only,
- * and only while the car is READY: a query while the car is locked sets off the alarm. With no dongle nothing changes:
+ * Optional OBD dongle (ELM327 over Bluetooth LE or classic serial; design/obd-dongle.md). Read-only (services 01 and
+ * 22, nothing else), never the VIN, and only while the car is on (Values.mayAskObd: READY or the ignition on, so also while charging): our questions go to
+ * 7DF, which every unit hears, and with the car off one can set off the alarm. With no dongle nothing changes:
  * every value stays null and nothing is drawn.
  *
- * MainActivity calls {@link #want} once a second while its screen runs and the car is READY; the worker stops by
- * itself a few seconds after the calls stop (READY ends, the car is locked, our screen goes away).
+ * MainActivity calls {@link #want} once a second while its screen runs and asking is allowed, and {@link #stop} the moment
+ * it isn't: no question goes out after that (wanted() is checked before each). The worker also stops by itself a few
+ * seconds after the calls stop.
  */
 final class Obd {
     private Obd() { }
@@ -29,6 +31,10 @@ final class Obd {
     }
 
     static volatile Reading last;
+    /** For the Statistics page, the last ones read since the app started (they change slowly): SoH %, and highest − lowest cell, mV. */
+    static volatile Float health;
+    static volatile Integer cellGap;
+    static final float REST_KW = 3;                         // the gap is taken only below this: see gap()
     /** "", or what the service panel's Car row shows: "OBD ✓" connected, "OBD ✗" a known dongle not reachable. */
     static volatile String status = "";
 
@@ -47,11 +53,21 @@ final class Obd {
     private static Thread worker;
     private static long nextTry;
     private static volatile Float carSpeed, carKw, carSoc;  // the head unit's, for the drive log
-    private static boolean probed;                          // the B040–B07F probe: once per process, when complete
     static final int TRIES = 3;                             // connection attempts per READY session, then quiet
     private static int tries;
 
-    /** The car is READY and our screen runs (background thread, once a second), with the head unit's values. */
+    /** Not allowed any more: no further question to the car, also from a worker still connecting. */
+    static void stop() { wantedUntil = 0; }
+
+    /** A question to the car ("22B056", or a standard value: "015B"), or an end of the session if asking is no longer allowed. */
+    private static String query(Link link, String pid, long timeoutMs) throws Exception {
+        if (!wanted()) throw new Stopped();
+        return link.ask((pid.length() == 2 ? "01" : "22") + pid, timeoutMs);
+    }
+
+    private static final class Stopped extends java.io.IOException { }
+
+    /** Asking is allowed and our screen runs (background thread, once a second), with the head unit's values. */
     static synchronized void want(Context ctx, Float speed, Float kw, Float soc) {
         long now = android.os.SystemClock.uptimeMillis();
         if (now > wantedUntil) tries = 0;                   // READY again after a break: a new session
@@ -90,13 +106,13 @@ final class Obd {
             // ATAT0 ATSTFF: wait the full ~1 s for each answer; the battery unit is slow, and a late answer would land on
             // the next question (car, 2026-12-22)
             for (String c : new String[]{"ATE0", "ATL0", "ATS0", "ATH0", "ATSP6", "ATAT0", "ATSTFF"}) link.ask(c, 2000);
-            String via = null;
+            String[] via = null;
             for (String[] h : HEADERS) {                    // the first address the battery unit answers on
                 link.ask("ATSH" + h[0], 2000);
                 link.ask(h[1] == null ? "ATAR" : "ATCRA" + h[1], 2000);
-                String reply = link.ask("22B056", 3000);
+                String reply = query(link, "B056", 3000);
                 Logbook.i("obd: to " + h[0] + (h[1] == null ? "" : " from " + h[1]) + ": " + reply.trim());
-                if (data("B056", reply) != null) { via = h[0]; break; }
+                if (data("B056", reply) != null) { via = h; break; }
             }
             if (via == null) throw new java.io.IOException("battery unit doesn't answer");
             remember(ctx, link.address);
@@ -106,19 +122,30 @@ final class Obd {
             int rounds = 0;
             java.io.File dir = ctx.getExternalFilesDir("obd");
             prune(dir);
+            for (Unit u : UNITS) { u.via = null; u.silentUntil = 0; u.misses.clear(); }
             while (wanted()) {
                 Reading r = new Reading();
-                for (String pid : PIDS) decode(r, pid, data(pid, link.ask("22" + pid, 2000)));
+                Float before = carKw;
+                for (String pid : PIDS) decode(r, pid, data(pid, query(link, pid, 2000)));
                 r.at = android.os.SystemClock.uptimeMillis();
                 last = r;
+                if (r.soh != null) health = r.soh;
+                Integer gap = gap(r, before, carKw);
+                if (gap != null) cellGap = gap;
                 if (rounds++ % 6 == 0) Logbook.i("obd: " + describe(r));
                 driveLog(dir, r);
-                if (!probed && dir != null) probed = probe(link, dir, r);
                 long until = android.os.SystemClock.uptimeMillis() + POLL_GAP_MS;
+                if (dir != null) {
+                    watch(ctx, link, dir);
+                    select(link, via[0], via[1]);           // back to the battery unit for the next round
+                }
                 while (wanted() && android.os.SystemClock.uptimeMillis() < until) android.os.SystemClock.sleep(250);
             }
             status = "";
-            Logbook.i("obd: stopped (not READY or screen gone)");
+            Logbook.i("obd: stopped (the car is off, or our screen gone)");
+        } catch (Stopped e) {
+            status = "";
+            Logbook.i("obd: stopped before a question (the car is off, or our screen gone)");
         } catch (Exception e) {
             Logbook.w("obd: " + (link != null ? link.name : "dongle") + " failed", e);
             if (known(ctx)) status = "OBD ✗";
@@ -131,7 +158,7 @@ final class Obd {
     // ---- drive log and probe: files in Android/data/local.mg4drive/files/obd, `adb pull` them ----
 
     private static final String DAY = "yyyy-MM-dd";
-    static final int KEEP_DAYS = 7;
+    static final int KEEP_DAYS = 30;                       // about 0.2 MB an hour
 
     /** One row per round, a file per day (~60 KB an hour), appended across drives; no position. */
     private static void driveLog(java.io.File dir, Reading r) {
@@ -146,6 +173,198 @@ final class Obd {
         } catch (Exception e) {
             Logbook.w("obd: drive log not written", e);
         }
+    }
+
+    /**
+     * A control unit whose values we log: its own address, where its answers come from, the items OVMS knows (the first
+     * one or two also tell whether it answers) and the first bytes under which we look for more. OVMS confirms only the battery
+     * unit, the charger, the gateway and the body unit on an MG4; the others are from the ZS EV, so each is tried first.
+     */
+    static final class Unit {
+        final String name, to, from;
+        final String[] known, pages;
+        String via;                                         // the address it answered on in this session, or null
+        long silentUntil;                                   // not tried again before (uptime ms)
+        final java.util.Map<String, Integer> misses = new java.util.HashMap<>();    // no answer, times in a row, this session
+
+        Unit(String name, String to, String from, String known, String pages) {
+            this.name = name;
+            this.to = to;
+            this.from = from;
+            this.known = known.split(" ");
+            this.pages = pages.split(" ");
+        }
+
+        /** The n-th item of the search, or null when all were asked. */
+        String search(int n) {
+            return n >= pages.length * 256 ? null
+                    : pages[n / 256] + String.format(java.util.Locale.ROOT, "%02X", n % 256);
+        }
+    }
+
+    /**
+     * Body and keyless entry belong to the alarm, which a question can set off only with the car off, when we never ask
+     * (wanted()). Never in here: F190, the VIN (LogicTest).
+     */
+    static final Unit[] UNITS = {
+        new Unit("battery", "7E5", "7ED", "B048 B046 5B 46 B041 B042 B043 B045 B047 B049 B04A B052 B057 B06D B072 B073 B0CE "
+                + "B001 B009 B011 B019 B021 B029 B0A3 B0AB B0B3 B0BB B0C3 B0CB B0DB B0DC B0DD B0DE "
+                + "B10E B10F B110 B111 B112 B113 B114 B115", "B0 B1"),
+        new Unit("motor", "7E3", "7EB", "B405 B18C B309 B401 B402 B587 B580 B581 B582 B583 B584 B703 B705 B712 B71B B900 "
+                + "B120 BA00 BA40 BB01 BB91 0112 E101", "B4 B3 B5 B7 BB B1 B9 BA E1"),
+        new Unit("charger", "7E4", "7EC", "B00F B010 B001 B003 B013", "B0"),
+        new Unit("dcdc", "785", "78D", "B026 B025 B022", "B0"),
+        new Unit("climate", "750", "758", "E01B B001 E013 E00F E01C", "E0 B0"),
+        new Unit("tyres", "724", "72C", "B001 B003", "B0"),
+        new Unit("gateway", "710", "718", "D001 B921 010B", "D0 B9"),
+        new Unit("body", "740", "748", "D112 D117 B512", "D1 B5 B0"),
+        new Unit("keyless", "745", "74D", "B013", "B0"),
+        new Unit("screen", "760", "768", "F194", "B0"),     // the instruments; F194 = software number, any unit's
+    };
+    static final int WATCH = 8;                             // per turn, up to 2 s each: with the five main ones under STALE_MS
+    static final long SILENT_MS = 600_000;                  // a unit that doesn't answer is tried again after this
+    static final int MISSES = 3;                            // then an item is left out for the rest of the session
+    private static int turn, watchAt;
+
+    /**
+     * One turn between two rounds: try a unit not heard yet; else, standing still, two turns of three look for unknown
+     * items; else the next items known to answer, raw, with the car's state at that moment (watch-<date>.csv), to see
+     * which follow what. ponytail: a silent item costs the full second (ATSTFF), so the whole search takes hours of
+     * standing; it continues where it stopped. A shorter wait for the quicker units, once we know them, if that's too slow.
+     */
+    private static void watch(Context ctx, Link link, java.io.File dir) throws Exception {
+        long now = android.os.SystemClock.uptimeMillis();
+        for (Unit u : UNITS) {
+            if (u.via == null && now >= u.silentUntil) { reach(link, u); return; }
+        }
+        StringBuilder rows = new StringBuilder();
+        try {
+            row(rows, "dongle", "ATRV", link.ask("ATRV", 2000).trim());     // the 12 V battery; the dongle's own, no question to the car
+            if (carSpeed != null && carSpeed == 0 && turn++ % 3 != 0 && search(ctx, link, rows)) return;
+            java.util.List<Object[]> all = new java.util.ArrayList<>();     // {unit, item}
+            for (Unit u : UNITS) if (u.via != null) for (String item : items(ctx, u)) {
+                if (u.misses.getOrDefault(item, 0) < MISSES) all.add(new Object[]{u, item});
+            }
+            if (all.isEmpty()) return;
+            if (watchAt >= all.size()) watchAt = 0;
+            Unit u = (Unit) all.get(watchAt)[0];
+            select(link, u.via, u.from);
+            boolean heard = false;
+            for (int i = 0; i < WATCH && watchAt < all.size() && all.get(watchAt)[0] == u; i++) {
+                String item = (String) all.get(watchAt++)[1];
+                int[] d = answer(link, item);
+                heard |= d != null;
+                u.misses.put(item, d != null ? 0 : u.misses.getOrDefault(item, 0) + 1);
+                if (d != null) row(rows, u.name, item, hex(d));
+            }
+            if (!heard && !awake(link, u)) silent(u);
+        } finally {
+            java.io.File f = new java.io.File(dir, "watch-" + android.text.format.DateFormat.format(DAY, System.currentTimeMillis()) + ".csv");
+            boolean fresh = !f.exists();
+            try (java.io.Writer w = new java.io.FileWriter(f, true)) {
+                w.write((fresh ? "time,speed_kmh,power_kw,soc_pct,unit,item,raw\n" : "") + rows);
+            } catch (java.io.IOException e) {
+                Logbook.w("obd: watch log not written", e);
+            }
+        }
+    }
+
+    private static void row(StringBuilder rows, String unit, String item, String raw) {
+        rows.append(csvRow(android.text.format.DateFormat.format("HH:mm:ss", System.currentTimeMillis()).toString(),
+                carSpeed, carKw, carSoc)).append(',').append(unit).append(',').append(item).append(',').append(raw).append('\n');
+    }
+
+    /** The answer's bytes, or null for none; a lost dongle shows in the next round. */
+    private static int[] answer(Link link, String item) throws Exception {
+        try {
+            return data(item, query(link, item, 2000));
+        } catch (Stopped e) {
+            throw e;
+        } catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
+    private static boolean awake(Link link, Unit u) throws Exception {
+        return answer(link, u.known[0]) != null || u.known.length > 1 && answer(link, u.known[1]) != null;
+    }
+
+    private static void silent(Unit u) {
+        u.via = null;
+        u.silentUntil = android.os.SystemClock.uptimeMillis() + SILENT_MS;
+        Logbook.i("obd: " + u.name + " doesn't answer");
+    }
+
+    /** Its own address first, then 7DF, which every unit hears (the battery unit answers only there). */
+    private static void reach(Link link, Unit u) throws Exception {
+        for (String to : new String[]{u.to, "7DF"}) {
+            select(link, to, u.from);
+            if (!awake(link, u)) continue;
+            u.via = to;
+            Logbook.i("obd: " + u.name + " answers on " + to);
+            return;
+        }
+        silent(u);
+    }
+
+    /** The next unasked items of the first unit that has some; what answers is kept (prefs) and watched from then on. */
+    private static boolean search(Context ctx, Link link, StringBuilder rows) throws Exception {
+        for (Unit u : UNITS) {
+            int n = prefs(ctx).getInt("search-" + u.name, 0);
+            String next = u.search(n);
+            if (u.via == null || next == null) continue;
+            select(link, u.via, u.from);
+            if (!awake(link, u)) { silent(u); return true; }  // asleep: its silence would say nothing about the items
+            java.util.Set<String> found = new java.util.TreeSet<>(items(ctx, u));
+            for (int asked = 0; asked < WATCH - 1 && (next = u.search(n)) != null; n++) {
+                if (found.contains(next) || java.util.Arrays.asList(PIDS).contains(next) && u.name.equals("battery")) continue;
+                int[] d = answer(link, next);
+                asked++;
+                if (d == null) continue;
+                found.add(next);
+                row(rows, u.name, next, hex(d));
+            }
+            found.removeAll(java.util.Arrays.asList(u.known));
+            prefs(ctx).edit().putInt("search-" + u.name, n).putStringSet("found-" + u.name, found).apply();
+            if (u.search(n) == null) Logbook.i("obd: " + u.name + " searched, also answers " + found);
+            return true;
+        }
+        return false;
+    }
+
+    /** What OVMS knows, then what the search found. */
+    private static java.util.List<String> items(Context ctx, Unit u) {
+        java.util.List<String> l = new java.util.ArrayList<>(java.util.Arrays.asList(u.known));
+        l.addAll(new java.util.TreeSet<>(prefs(ctx).getStringSet("found-" + u.name, java.util.Collections.emptySet())));
+        return l;
+    }
+
+    /** Ask this address, hear only that one. Repeated until the dongle says OK: a late answer may come first. */
+    private static void select(Link link, String to, String from) throws Exception {
+        for (String c : new String[]{"ATSH" + to, from == null ? "ATAR" : "ATCRA" + from}) {
+            int tries = 0;
+            while (!link.ask(c, 2000).contains("OK")) {
+                if (++tries == 3) throw new java.io.IOException("dongle refuses " + c);
+                android.os.SystemClock.sleep(300);
+            }
+        }
+    }
+
+    /** "3FFF"; "" for none (pure, LogicTest). */
+    static String hex(int[] d) {
+        StringBuilder b = new StringBuilder();
+        if (d != null) for (int x : d) b.append(String.format(java.util.Locale.ROOT, "%02X", x));
+        return b.toString();
+    }
+
+    /**
+     * Highest − lowest cell, mV, or null. The two are asked about a second apart, so a changing load would look like a
+     * gap: only when the battery was nearly at rest before and after (which also makes one day comparable with another).
+     */
+    static Integer gap(Reading r, Float kwBefore, Float kwAfter) {
+        if (r.cellMax == null || r.cellMin == null || kwBefore == null || kwAfter == null) return null;
+        if (Math.abs(kwBefore) >= REST_KW || Math.abs(kwAfter) >= REST_KW || r.cellMax < r.cellMin) return null;
+        return Math.round((r.cellMax - r.cellMin) * 1000);
     }
 
     /** "13:51:20,42.0,,63.7,..." (pure, LogicTest): a missing value is an empty field. */
@@ -163,56 +382,30 @@ final class Obd {
         for (java.io.File f : files) if (f.lastModified() < cut && !f.delete()) Logbook.i("obd: can't delete " + f);
     }
 
-    /** B040…B07F, the battery unit's items around the known ones (pure, LogicTest). */
-    static java.util.List<String> probePids() {
-        java.util.List<String> l = new java.util.ArrayList<>();
-        for (int i = 0x40; i <= 0x7F; i++) l.add(String.format(java.util.Locale.ROOT, "B0%02X", i));
-        return l;
-    }
-
-    /**
-     * Once per process, after the first round: ask every item in B040…B07F and write the raw replies next to the
-     * known values of that moment, to find what else the battery unit answers (design/obd-dongle.md). Read-only,
-     * still the battery unit only, about 30 s; stops when READY ends or the dongle stops answering.
-     */
-    private static boolean probe(Link link, java.io.File dir, Reading known) throws Exception {
-        java.io.File f = new java.io.File(dir, "probe-" + android.text.format.DateFormat.format("yyyy-MM-dd-HHmm", System.currentTimeMillis()) + ".csv");
-        int answered = 0, timeouts = 0;
-        StringBuilder w = new StringBuilder();
-        w.append("# known now: ").append(describe(known)).append(", head unit SoC ").append(carSoc).append(" %\n");
-        w.append("pid,reply\n");
-        for (String pid : probePids()) {
-            if (!wanted()) return false;                    // READY ended halfway: the next session probes again
-                String reply;
-                try {
-                    reply = link.ask("22" + pid, 2000).replaceAll("\\s+", " ").trim();
-                    timeouts = 0;
-                } catch (java.io.IOException e) {
-                    reply = "timeout";
-                    if (++timeouts == 3) throw e;           // the dongle has gone: end the session as any failure
-                }
-                if (data(pid, reply) != null) answered++;
-                w.append(pid).append(',').append(reply).append('\n');
-        }
-        try (java.io.Writer out = new java.io.FileWriter(f)) {
-            out.write(w.toString());
-        } catch (java.io.IOException e) {
-            Logbook.w("obd: probe file not written", e);
-            return false;
-        }
-        Logbook.i("obd: probe B040–B07F: " + answered + " items answered, " + f.getName());
-        return true;
-    }
-
     // ---- decoding (pure, LogicTest) ----
 
-    /** The data bytes of a "22" + pid reply ("62B05681" → [0x81]), or null for NO DATA / errors / junk. */
+    /**
+     * The data bytes of the reply to pid ("62B05681" → [0x81]; "415BB7" for a standard value), or null for NO DATA /
+     * errors / junk. A long answer comes in numbered lines after its length ("009", "0:62B0010DAC0D", "1:B07C7F…").
+     */
     static int[] data(String pid, String reply) {
         if (reply == null) return null;
-        String s = reply.replaceAll("[\\s>]", "").toUpperCase(java.util.Locale.ROOT);
-        int at = s.indexOf("62" + pid);
+        String s = reply.toUpperCase(java.util.Locale.ROOT);
+        if (s.contains(":")) {
+            StringBuilder b = new StringBuilder();
+            int length = Integer.MAX_VALUE;
+            for (String line : s.split("[\\r\\n>]+")) {
+                line = line.replace(" ", "");
+                if (line.matches("[0-9A-F]{3}")) length = 2 * Integer.parseInt(line, 16);
+                else if (line.matches("[0-9A-F]:[0-9A-F]+")) b.append(line, 2, line.length());
+            }
+            s = b.substring(0, Math.min(b.length(), length));   // the last line is filled up
+        }
+        s = s.replaceAll("[\\s>]", "");
+        String head = (pid.length() == 2 ? "41" : "62") + pid;
+        int at = s.indexOf(head);
         if (at < 0) return null;
-        String hex = s.substring(at + 6);
+        String hex = s.substring(at + head.length());
         if (hex.isEmpty() || hex.length() % 2 != 0 || !hex.matches("[0-9A-F]+")) return null;
         int[] b = new int[hex.length() / 2];
         for (int i = 0; i < b.length; i++) b[i] = Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16);

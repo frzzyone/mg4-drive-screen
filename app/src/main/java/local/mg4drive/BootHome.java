@@ -22,7 +22,7 @@ public class BootHome extends Activity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         View black = new View(this);
-        black.setBackgroundColor(Color.BLACK);
+        black.setBackgroundColor(ScreenView.ASPHALT);
         setContentView(black);
         Logbook.i("boot home: shown " + android.os.SystemClock.elapsedRealtime() / 1000 + " s after boot");
         LauncherLink.start(this);

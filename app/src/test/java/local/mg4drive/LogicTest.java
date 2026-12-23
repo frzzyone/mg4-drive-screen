@@ -62,8 +62,8 @@ public class LogicTest {
     @Test public void liveChargingHidesTheAcCurrentButtons() {
         float x = ScreenView.colStart(3) + 10, y = ChargingActivity.ROW2 + 50;
         assertEquals(4, ChargingActivity.hit(ChargingActivity.CHARGING, x, y));            // 6 A, unplugged
-        assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.CHARGING, x, y, true));   // the graph
-        assertEquals(ChargingActivity.MINUS, ChargingActivity.hit(ChargingActivity.CHARGING, ScreenView.colStart(10) + 10, ChargingActivity.TOP + 50, true));
+        assertEquals(ChargingActivity.GRAPH, ChargingActivity.hit(ChargingActivity.CHARGING, x, y, true, false));   // the graph
+        assertEquals(ChargingActivity.MINUS, ChargingActivity.hit(ChargingActivity.CHARGING, ScreenView.colStart(10) + 10, ScreenView.TOP + 50, true, false));
     }
 
     @Test public void chargingViewOnlyPluggedInPStanding() {
@@ -222,7 +222,7 @@ public class LogicTest {
 
     @Test public void parkingBandsSitOnTheGrid() {
         float[][] rmr = Parking.corners(0, 2), rml = Parking.corners(0, 1);
-        assertEquals(480 - Parking.HALF, rmr[1][1], 0.01);    // band 1's bottom vertex (shape); drawn about y 480 inside the 4 px outline
+        assertEquals(512 - Parking.HALF, rmr[1][1], 0.01);    // band 1's bottom vertex (shape); drawn about y 512 inside the 4 px outline
         assertEquals(ScreenView.colStart(10) - Parking.HALF, rmr[1][0], 0.01);   // centre split: visible edges = col 9 / 10 gutter
         assertEquals(ScreenView.colEnd(9) + Parking.HALF, rml[0][0], 0.01);   // RML runs from the centre (90 deg) outward
         float[][] rr7 = Parking.corners(6, 3);                // band 7, right corner sensor, outer end
@@ -246,15 +246,15 @@ public class LogicTest {
     }
 
     @Test public void servicePanelButtonsAndRestartConfirm() {
-        assertEquals(ScreenView.WIFI_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(8) + 10, 488));
-        assertEquals(ScreenView.FILES, ScreenView.serviceButtonAt(ScreenView.colEnd(9) - 10, 488));
-        assertEquals(ScreenView.SAIC_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(10) + 70, 488));
-        assertEquals(ScreenView.VEHICLE, ScreenView.serviceButtonAt(ScreenView.colStart(11) + 70, 488));
-        assertEquals(ScreenView.USB_UPDATE, ScreenView.serviceButtonAt(ScreenView.colEnd(12) - 10, 488));
-        assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(4), 632));          // the log reaches the bottom
-        assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(9), 632));          // only Restart down there
-        assertEquals(ScreenView.RESTART, ScreenView.serviceButtonAt(ScreenView.colEnd(12), 640));
-        assertEquals(-1, ScreenView.statusRowAt(ScreenView.colStart(9), 450));            // under the panel: buttons
+        assertEquals(ScreenView.WIFI_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(8) + 10, 504));
+        assertEquals(ScreenView.FILES, ScreenView.serviceButtonAt(ScreenView.colEnd(9) - 10, 504));
+        assertEquals(ScreenView.SAIC_SETTINGS, ScreenView.serviceButtonAt(ScreenView.colStart(10) + 70, 504));
+        assertEquals(ScreenView.VEHICLE, ScreenView.serviceButtonAt(ScreenView.colStart(11) + 70, 504));
+        assertEquals(ScreenView.USB_UPDATE, ScreenView.serviceButtonAt(ScreenView.colEnd(12) - 10, 504));
+        assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(4), 656));          // the log reaches the bottom
+        assertEquals(-1, ScreenView.serviceButtonAt(ScreenView.colStart(9), 656));          // only Restart down there
+        assertEquals(ScreenView.RESTART, ScreenView.serviceButtonAt(ScreenView.colEnd(12), 664));
+        assertEquals(-1, ScreenView.statusRowAt(ScreenView.colStart(9), 460));            // under the panel: buttons
         float[][] drawn = {{1280, 1400}, {1430, 1530}, {1560, 1720}};    // "Home ours · Fog ours · Reverse ours"
         assertEquals(0, ScreenView.switchAt(1270, drawn));
         assertEquals(0, ScreenView.switchAt(1414, drawn));                // the separator: split between neighbours
@@ -277,10 +277,10 @@ public class LogicTest {
         assertEquals(ScreenView.RESET_POWER, ScreenView.rowAction("Power"));
         assertEquals(-1, ScreenView.rowAction("Started"));
         assertEquals(ScreenView.REVERSE_SOURCE, ScreenView.rowAction("Reverse"));
-        assertArrayEquals(new int[] {181, 200}, ScreenView.logWindow(200, 0, 19));        // newest 19
-        assertArrayEquals(new int[] {171, 190}, ScreenView.logWindow(200, 10, 19));       // 10 back
-        assertArrayEquals(new int[] {0, 19}, ScreenView.logWindow(200, 500, 19));         // no further than the oldest
-        assertArrayEquals(new int[] {0, 5}, ScreenView.logWindow(5, 3, 19));              // fewer lines than shown
+        assertArrayEquals(new int[] {180, 200}, ScreenView.logWindow(200, 0, 20));        // newest 20
+        assertArrayEquals(new int[] {170, 190}, ScreenView.logWindow(200, 10, 20));       // 10 back
+        assertArrayEquals(new int[] {0, 20}, ScreenView.logWindow(200, 500, 20));         // no further than the oldest
+        assertArrayEquals(new int[] {0, 5}, ScreenView.logWindow(5, 3, 20));              // fewer lines than shown
         assertFalse(ScreenView.confirms(1000, 0));                // not armed
         assertFalse(ScreenView.confirms(1100, 1000));             // a bounce
         assertTrue(ScreenView.confirms(1000 + 800, 1000));        // a real second tap
@@ -312,11 +312,11 @@ public class LogicTest {
             assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.DISCHARGING, points[i][0], points[i][1]));
         }
         assertEquals(ChargingActivity.GRAPH, ChargingActivity.hit(ChargingActivity.STATISTICS, 1300, 300));
-        for (int i = 0; i < 3; i++) assertEquals(ChargingActivity.LEVEL + i, ChargingActivity.hit(ChargingActivity.STATISTICS, 412 + 156 * i, 470));
+        for (int i = 0; i < 3; i++) assertEquals(ChargingActivity.LEVEL + i, ChargingActivity.hit(ChargingActivity.STATISTICS, 412 + 156 * i, 488));
         assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.STATISTICS, 1700, 110));   // battery heating
         for (int page = 0; page < 3; page++) {
-            for (int to = 0; to < 3; to++) assertEquals(ChargingActivity.NAV + to, ChargingActivity.hit(page, 100, 120 + 128 * to));
-            assertEquals(ChargingActivity.CLOSE, ChargingActivity.hit(page, 100, 600));
+            for (int to = 0; to < 3; to++) assertEquals(ChargingActivity.NAV + to, ChargingActivity.hit(page, 100, 88 + 144 * to));
+            assertEquals(ChargingActivity.CLOSE, ChargingActivity.hit(page, 100, 640));
         }
     }
 
@@ -437,12 +437,222 @@ public class LogicTest {
     }
 
     @org.junit.Test
-    public void obdDriveLogAndProbe() {
+    public void obdDriveLog() {
         assertEquals("13:51:20,42.000,,29.500", Obd.csvRow("13:51:20", 42f, null, 29.5f));
-        java.util.List<String> p = Obd.probePids();
-        assertEquals(64, p.size());
-        assertEquals("B040", p.get(0));
-        assertEquals("B07F", p.get(63));
-        assertTrue(p.contains("B056") && p.contains("B061"));    // the known ones are inside: a check on the reading
+    }
+
+    /** What we may ask the car: reading only (Obd.query adds 01 or 22), and never the VIN. */
+    @Test public void obdAsksOnlyWhatItMay() {
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (Obd.Unit u : Obd.UNITS) {
+            assertTrue(names.add(u.name));                         // the saved search goes by name
+            assertEquals(Integer.parseInt(u.to, 16) + 8, Integer.parseInt(u.from, 16));
+            assertTrue(u.known.length >= 1);
+            java.util.List<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(u.known));
+            int n = 0;
+            for (String s; (s = u.search(n)) != null; n++) all.add(s);
+            assertEquals(u.pages.length * 256, n);
+            for (String item : all) {
+                assertTrue(item, item.matches("[0-9A-F]{2}|[0-9A-F]{4}"));
+                assertFalse(item, item.equals("F190"));
+            }
+        }
+        assertEquals("B1FF", Obd.UNITS[0].search(511));
+    }
+
+    @Test public void obdLongAndStandardAnswers() {
+        assertEquals("0DAC0DB07C7F", Obd.hex(Obd.data("B001", "009\r0:62B0010DAC0D\r1:B07C7FAAAAAAAA\r\r")));
+        assertEquals("0DAC0D", Obd.hex(Obd.data("B001", "009\r0:62B0010DAC0D\r\r")));   // only its first part came
+        assertNull(Obd.data("B009", "009\r0:62B0010DAC0D\r1:B07C7FAAAAAAAA\r\r"));       // a late answer
+        assertEquals("B7", Obd.hex(Obd.data("5B", "415BB7\r\r")));
+        assertNull(Obd.data("5B", "NO DATA\r\r"));
+        assertNull(Obd.data("B405", "7F2231\r\r"));
+    }
+
+    /** design/STANDARDS.md 10, "What can be tapped". */
+    @Test public void drivingScreenTapAreas() {
+        for (int i = 0; i < 4; i++) assertTrue(ScreenView.gearsAt(102, 64 + 64 * i));
+        assertFalse(ScreenView.gearsAt(102, 352));                 // the energy bar
+        assertTrue(ScreenView.fogAt(882, 64));
+        assertTrue(ScreenView.fogAt(882, 127));
+        assertFalse(ScreenView.fogAt(882, 200));                   // the power's kW
+        assertTrue(ScreenView.projectionAt(1080, 68));
+        assertFalse(ScreenView.projectionAt(1200, 68));            // the phone
+        assertTrue(ScreenView.chargeAt(1300, 250));
+        assertTrue(ScreenView.chargeAt(1880, 250));
+        assertFalse(ScreenView.chargeAt(1800, 60));                // the clock
+        assertFalse(ScreenView.chargeAt(1200, 250));               // the speed
+        assertFalse(ScreenView.chargeAt(1300, 352));
+    }
+
+    /** Every tap area is at least 96 px high, or runs into its neighbour's (design/STANDARDS.md 8). */
+    @Test public void smallPlatesTakeTapsNinetySixHigh() {
+        int climate = 0, button = 0, level = 0;
+        for (int y = 0; y < 720; y++) {
+            if (ClimatePopupView.hit(ScreenView.colStart(5) + 70, y) == ClimatePopupActivity.Action.AC) climate++;
+            if (ScreenView.serviceButtonAt(ScreenView.colStart(9) + 70, y) == ScreenView.FILES) button++;
+            if (ChargingActivity.hit(ChargingActivity.STATISTICS, 412, y) == ChargingActivity.LEVEL) level++;
+        }
+        assertTrue("" + climate, climate >= 96);
+        assertTrue("" + button, button >= 96);
+        assertTrue("" + level, level >= 96);
+    }
+
+    @Test public void regenWordFlashesWhenTheLevelComesBack() {
+        RegenFlash f = new RegenFlash();
+        assertEquals(0f, f.haze("High", 0), 0.01f);                            // starting up on a level
+        assertEquals(0f, f.haze("High", 600), 0.01f);
+        assertEquals(0f, f.haze("Off", 1000), 0.01f);
+        assertEquals(0f, f.haze(null, 1500), 0.01f);                           // a missed reading
+        assertEquals(0f, f.haze("High", 2000), 0.01f);                         // back: starts white
+        assertEquals(1f, f.haze("High", 2500), 0.01f);
+        assertEquals(0f, f.haze(null, 2600), 0.01f);
+        assertEquals(0f, f.haze("High", 3000), 0.01f);
+        assertEquals(1f, f.haze("High", 16_500), 0.01f);
+        assertEquals(0f, f.haze("High", 17_500), 0.01f);                       // 15 s over
+        f.haze("Off", 20_000);
+        f.haze("High", 21_000);
+        assertEquals(1f, f.haze("High", 21_500), 0.01f);
+        assertEquals(0f, f.haze("1PD", 21_600), 0.01f);                        // the driver set it
+        assertEquals(0f, f.haze("1PD", 22_100), 0.01f);
+        f.haze("Off", 30_000);
+        f.haze("1PD", 31_000);                                     // the driver's own choice: no flash
+        assertEquals(0f, f.haze("1PD", 31_500), 0.01f);
+        f.haze("Off", 100_000);                                    // breathes for as long as it is off
+        assertEquals(0.73f, f.haze("Off", 101_250), 0.01f);        // the dim part is the longer one
+        assertEquals(1f, f.haze("Off", 102_500), 0.01f);
+        assertEquals(0f, f.haze("Off", 105_000), 0.01f);
+        assertEquals(1f, f.haze("Off", 3_702_500), 0.01f);         // an hour later too
+    }
+
+    @Test public void oneCurveForEveryFlash() {
+        assertEquals(1f, RegenFlash.tap(0), 0.001f);               // seen at once
+        assertEquals(0f, RegenFlash.tap(399), 0.001f);             // faded, no jump at the end
+        assertEquals(0f, RegenFlash.tap(400), 0f);
+        for (int t = 1; t < 400; t++) assertTrue(RegenFlash.tap(t) < RegenFlash.tap(t - 1));
+        int peaks = 0;
+        for (int t = 1; t < 2000; t++) {
+            float a = RegenFlash.refused(t - 1), b = RegenFlash.refused(t), c = RegenFlash.refused(t + 1);
+            if (b > a && b >= c) { peaks++; assertEquals(1f, b, 0.001f); }
+        }
+        assertEquals(3, peaks);
+        assertEquals(0f, RegenFlash.refused(0), 0.001f);
+        assertEquals(0f, RegenFlash.refused(1499), 0.001f);
+    }
+
+    @Test public void energyBarScaleAndTicks() {
+        float px = ScreenView.pxPerKw(80, 160);
+        assertEquals(7.7f, px, 0.01f);                             // the use side decides
+        assertEquals(java.util.Arrays.asList(-50, 50, 100, 150), ScreenView.tickKw(px));   // 150: exactly 10 kW left
+        assertEquals(6.24f, ScreenView.pxPerKw(100, 160), 0.01f);  // the regen side decides
+        assertEquals(java.util.Arrays.asList(-50, 50, 100, 150), ScreenView.tickKw(6.24f));   // -100 is the bar's end
+    }
+
+    @Test public void dischargingStatusAndSmallNumbers() {
+        for (int sts : new int[]{11, 13, 14, 15}) {
+            assertTrue(Values.discharging(sts));
+            assertFalse(Values.plugged(sts));                      // never both
+        }
+        for (int sts : new int[]{0, 1, 5, 10, 12, 16}) assertFalse(Values.discharging(sts));
+        assertFalse(Values.discharging(null));
+        assertEquals("3.4", ChargingActivity.power(3.42f));
+        assertEquals("1.4", ChargingActivity.power(-1.4f));
+        assertEquals("10", ChargingActivity.power(9.96f));         // never "10.0"
+        assertEquals("85", ChargingActivity.power(-85f));
+        assertEquals("–", ChargingActivity.power(null));
+        assertEquals("9:59", Values.timeLeft(599));
+        assertEquals("10", Values.timeLeft(600));
+        assertEquals("17", Values.timeLeft(1023));
+        assertEquals("–", Values.timeLeft(null));
+    }
+
+    /** The recorder's loop is never exactly a second: nothing may be lost, and the graph keeps true time. */
+    @Test public void sessionCountsEveryReading() {
+        ConsumptionLog.Session s = new ConsumptionLog.Session();
+        java.util.Random r = new java.util.Random(1);
+        s.reset(0, 0, null);
+        for (int i = 1; i <= 3600; i++) s.add(3.5f, i * 1000L + r.nextInt(30) - 15);
+        ConsumptionLog.Record one = s.record();
+        assertEquals(3.5f, one.kwh, 0.01f);                        // an hour at 3.5 kW
+        assertEquals(3600, one.kw.length, 1);
+        assertFalse(one.gaps);
+        s.add(3.5f, 5400_000L);                                    // the unit slept 30 minutes
+        ConsumptionLog.Record two = s.record();
+        assertEquals(5401, two.kw.length);
+        assertEquals(0f, two.kw[4500], 0f);
+        assertEquals(3.5f, two.kw[5400], 0f);
+        assertEquals(3.5f, two.kwh, 0.01f);                        // not guessed
+        assertTrue(two.gaps);
+        s.reset(0, 0, null);
+        for (int i = 1; i <= 13 * 3600; i++) s.add(i > 12 * 3600 ? 2 : 1, i * 1000L);   // 13 hours: the last 12 are drawn
+        assertEquals(ConsumptionLog.Session.MAX, s.record().kw.length);
+        assertEquals(2f, s.record().kw[ConsumptionLog.Session.MAX - 1], 0f);
+        assertEquals(14f, s.record().kwh, 0.01f);
+        s.add(1, 60 * 3600_000L);                                  // asleep for longer than all of it
+        assertEquals(ConsumptionLog.Session.MAX, s.record().kw.length);
+        assertEquals(0f, s.record().kw[0], 0f);
+    }
+
+    @Test public void statusElevenGoesByThePower() {
+        assertEquals(Integer.valueOf(12), Values.cableStatus(11, -7f));
+        assertTrue(Values.plugged(Values.cableStatus(11, -7f)));
+        assertTrue(Values.discharging(Values.cableStatus(11, 3f)));
+        assertTrue(Values.discharging(Values.cableStatus(11, null)));
+        assertEquals(Integer.valueOf(10), Values.cableStatus(10, -85f));
+        assertNull(Values.cableStatus(null, -85f));
+    }
+
+    @Test public void dongleIsAskedOnlyWhileTheCarIsOn() {
+        assertTrue(Values.mayAskObd(1, null));                     // READY
+        assertTrue(Values.mayAskObd(0, 2));                        // charging, ignition on
+        assertFalse(Values.mayAskObd(0, 0));
+        assertFalse(Values.mayAskObd(0, 1));
+        assertFalse(Values.mayAskObd(null, null));
+    }
+
+    @Test public void dischargeTimeLeft() {
+        ConsumptionLog.Session s = new ConsumptionLog.Session();
+        s.reset(0, 0, 72f);
+        for (int i = 1; i <= 1800; i++) s.add(i < 900 ? 0.5f : 3.4f, i * 1000L);
+        ConsumptionLog.Record r = s.record();
+        assertEquals(Integer.valueOf(240), r.toLimit(72f, 50));    // 22 % of the 64 kWh pack at the last 10 minutes' 3.4 kW
+        assertEquals(Integer.valueOf(0), r.toLimit(49f, 50));
+        assertEquals(Integer.valueOf(10), r.toLimit(71f, 70));     // 10.9 min
+        assertNull(r.toLimit(null, 50));
+        assertNull(r.toLimit(72f, null));
+        ConsumptionLog.Record big = new ConsumptionLog.Record(r.kw, 0, 3f, false, 72f);
+        assertEquals(Integer.valueOf(240), big.toLimit(68f, 50));  // 4 % took 3 kWh: 0.75 kWh each, 13.5 left
+        assertNull(new ConsumptionLog.Record(new float[0], 0, 0, false, 72f).toLimit(72f, 50));
+    }
+
+    @Test public void graphScaleLine() {
+        assertEquals(50f, ChargingActivity.scaleStep(116), 0.01f);
+        assertEquals(20f, ChargingActivity.scaleStep(50), 0.01f);
+        assertEquals(5f, ChargingActivity.scaleStep(8), 0.01f);
+        assertEquals(2f, ChargingActivity.scaleStep(4), 0.01f);
+        assertEquals(100f, ChargingActivity.scaleStep(160), 0.01f);
+    }
+
+    @Test public void acCurrentBehindTheGraph() {
+        int c = ChargingActivity.CHARGING;
+        assertEquals(ChargingActivity.GRAPH, ChargingActivity.hit(c, 1000, 360, true, false));   // the graph
+        assertEquals(6, ChargingActivity.hit(c, 1000, 360, true, true));                         // 16 A
+        assertEquals(ChargingActivity.GRAPH, ChargingActivity.hit(c, 1000, 488, true, true));    // Show the graph
+        assertEquals(ChargingActivity.NONE, ChargingActivity.hit(c, 1000, 640, true, true));     // the readouts
+        assertEquals(ChargingActivity.NONE, ChargingActivity.hit(ChargingActivity.DISCHARGING, 1000, 360, true, true));
+    }
+
+    @Test public void cellGapOnlyAtRest() {
+        Obd.Reading r = new Obd.Reading();
+        assertNull(Obd.gap(r, 1f, 1f));
+        r.cellMax = 4.053f; r.cellMin = 4.044f;                    // the car, 2026-12-22
+        assertEquals(Integer.valueOf(9), Obd.gap(r, 0.5f, 1.2f));
+        assertNull(Obd.gap(r, 40f, 1f));
+        assertNull(Obd.gap(r, 1f, -85f));                          // charging
+        assertNull(Obd.gap(r, null, 1f));
+        r.cellMin = 4.06f;                                         // the load changed in between
+        assertNull(Obd.gap(r, 1f, 1f));
+        assertEquals("3FFF", Obd.hex(new int[]{0x3F, 0xFF}));
+        assertEquals("", Obd.hex(null));
     }
 }

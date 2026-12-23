@@ -64,14 +64,14 @@ final class Parking {
 
     // ---- geometry, design px (design/reverse mockups) ----
     // Grid: the centre split is the col 9 / 10 gutter; band 7's outer ends sit on the centres of cols 7 and 12;
-    // band 1's bottom vertex is at y 480 (80 px under the bumper line, y 400); 16 px bands on a 24 px pitch (8 px
+    // band 1's bottom vertex is at y 512 (80 px under the bumper line, y 432); 16 px bands on a 24 px pitch (8 px
     // gaps, drawn as a background-coloured outline round every piece).
-    static final float CX = (colStart(9) + colEnd(10)) / 2, BUMPER = 400;
+    static final float CX = (colStart(9) + colEnd(10)) / 2, BUMPER = 432;
     static final float GAP = 8, HALF = GAP / 2, STEP = 24, SPLIT = 16 / 2f - HALF;
     private static final double COS18 = Math.cos(Math.toRadians(18)), COS54 = Math.cos(Math.toRadians(54));
     static final double A7 = ((colStart(12) + colEnd(12)) / 2 - CX + HALF) / COS54 * COS18;   // band 7 outer apothem
     static final double A0 = A7 - BANDS * STEP;
-    static final double CY = 480 - HALF - A0 / COS18;                                         // decagon centre
+    static final double CY = 512 - HALF - A0 / COS18;                                         // decagon centre
 
     /** Point at polar angle deg on the edge with outward normal 'normal' (deg) at apothem a: {x, y}. */
     static float[] onEdge(double deg, double a, double normal) {
@@ -113,7 +113,7 @@ final class Parking {
 
     /** Everything right of the gear column; the caller draws the gears. */
     static void draw(Canvas c, MainActivity.State s, Bitmap rear, Paint num, Paint label, Paint fill, Paint stroke) {
-        // Distance: where the kW figure is (right-aligned to col 5, baseline 320), "cm" from col 6.
+        // Distance: where the kW figure is (right-aligned to col 5, same baseline), "cm" from col 6.
         Integer cm = s.parkCm;
         boolean off = s.parkStatus != null && s.parkStatus == STATUS_OFF;
         boolean known = cm != null && !off && cm < NOTHING;
@@ -121,15 +121,16 @@ final class Parking {
         num.setLetterSpacing(-6f / 360f);
         num.setColor(known ? ink(cm) : HAZE);
         num.setTextAlign(Paint.Align.RIGHT);
-        c.drawText(known ? String.valueOf(cm) : "–", colEnd(5), 320, num);
+        String text = known ? String.valueOf(cm) : "–";
+        c.drawText(text, colEnd(5) + ScreenView.after(num, text) + 3, ScreenView.VALUES, num);
         num.setLetterSpacing(0);
         num.setTextAlign(Paint.Align.LEFT);
         label.setColor(HAZE);
-        c.drawText("cm", colStart(6), 320, label);
+        c.drawText("cm", colStart(6) - ScreenView.before(label, "cm"), ScreenView.VALUES, label);
         String note = off ? "Sensors off" : cm != null && cm >= NOTHING ? "Nothing behind" : null;
         if (note != null) {
             label.setTextAlign(Paint.Align.RIGHT);
-            c.drawText(note, colEnd(5), 456, label);
+            c.drawText(note, colEnd(5), 352, label);
             label.setTextAlign(Paint.Align.LEFT);
         }
 
@@ -139,7 +140,7 @@ final class Parking {
         } else {
             stroke.setColor(HAZE);
             stroke.setStrokeWidth(4);
-            c.drawRoundRect(colStart(9), 120, colEnd(10), BUMPER, 56, 56, stroke);
+            c.drawRoundRect(colStart(9), 152, colEnd(10), BUMPER, 56, 56, stroke);
         }
 
         // Sensor bands: one lit per sensor, the rest dark; outlined in the background colour for the gaps.

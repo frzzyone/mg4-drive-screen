@@ -154,3 +154,24 @@ Install `mg4overlay.apk` (overlay version 3) too, then Restart MHU (overlays app
 - [ ] During a call, the wheel volume key: "Call volume".
 - [ ] In R: no card.
 - If SystemUI misbehaves: `adb shell cmd overlay disable local.mg4drive.overlay`, restart.
+
+## 5.53: the rebuilt screens and discharging
+
+- [ ] Every screen once: does anything look wrong at arm's length? Blue power number and blue table figures in bright sun.
+- [ ] Discharge adapter in, a known load (a kettle, ~2 kW): status goes 11 → 13? The page's power against the load, and
+      against the power just before (the car's own use). Log line "discharge: … ac side … A … V": does the AC side answer?
+- [ ] What is the most it gives (16 A / 3.5 kW expected)? Does the power bar on the driving screen stay sane?
+- [ ] Near 100 %: does regen read "Off" and breathe the whole time, and does the word flash when it comes back? Does 1PD come back by itself?
+- [ ] Charging, car on, dongle in: do battery and coolant temperature show? Log lines "ignition: …" and "READY: …". Then switch off
+      and lock with the key in hand: does the alarm stay quiet?
+- [ ] AC charge: after an hour, is "Added" near the car's own figure (battery % × capacity)? Until 5.52 it counted too little.
+- [ ] AC charge running: tap the graph, choose another current. Does the button follow and the power change? Then set it back.
+- [ ] Discharging: is "To limit" believable after 3 % has gone, and does it jump at that moment (another pack than 64 kWh)?
+- [ ] Change the charge limit and the AC current: does the button swell three times although the car did take it (slower than 1.5 s)?
+- [ ] Refresh rate: `dumpsys display | grep fps` (60 expected). While regen reads "Off" the whole screen is redrawn at that rate: `dumpsys
+      gfxinfo local.mg4drive` (janky frames) and does the bar still move smoothly?
+- [ ] Dongle, first minutes: logcat "obd: … answers on / doesn't answer" for each of the 10 units. Any warning on the instrument screen or
+      odd behaviour: unplug the dongle and note which unit was asked last. Do the alarm and the locks stay quiet after switching off?
+- [ ] Dongle, standing 10 minutes (READY or charging, driving screen in front): does the search move on ("search-<unit>") and find anything?
+- [ ] Dongle: after a drive of 20 minutes and after a charge, pull `files/obd/` (drive, watch). Do Health and Cells show on Statistics
+      (97 % and about 9 mV on 2026-12-22)? Do `batt` and `clnt` still refresh as before with the extra questions?

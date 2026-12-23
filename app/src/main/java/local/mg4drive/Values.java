@@ -106,6 +106,29 @@ final class Values {
         return sts != null && sts != 0 && sts != 11 && (sts < 13 || sts > 15);
     }
 
+    /**
+     * May the OBD dongle ask the car now? While the car is on: READY, or the ignition on (0x1140157d == 2), as when charging,
+     * which is never READY. Off, a question can set off the alarm; the head unit is off then too, but may take a moment.
+     * Anything unreadable: no. Locked doors say nothing: the car locks them while driving.
+     */
+    static boolean mayAskObd(Integer ready, Integer ignition) {
+        return ready != null && ready == 1 || ignition != null && ignition == 2;
+    }
+
+    /**
+     * BMS_CHRG_STS 11 is unclear: SAIC's EV screens take it for the discharge connector, SystemUI for charging. With power
+     * going in it is a charge (12); otherwise it stays 11.
+     * ponytail: decided on every reading, so a paused charge on 11 would start its record over; latch it if 11 is ever seen.
+     */
+    static Integer cableStatus(Integer sts, Float kw) {
+        return sts != null && sts == 11 && kw != null && kw < -0.5f ? Integer.valueOf(12) : sts;
+    }
+
+    /** The discharge connector in, by BMS_CHRG_STS: 11 connected, 13 discharging, 14 stopped, 15 finished (R27). */
+    static boolean discharging(Integer sts) {
+        return sts != null && (sts == 11 || sts >= 13 && sts <= 15);
+    }
+
     static boolean chargingView(Integer sts, Integer gear, Float kmh) {
         return plugged(sts) && gear != null && gear == 4 && kmh != null && Math.abs(kmh) < 1;
     }
@@ -169,6 +192,11 @@ final class Values {
     static String hm(Integer min) {
         if (min == null) return "–";
         return min < 60 ? String.valueOf(min) : min / 60 + ":" + (min % 60 < 10 ? "0" : "") + min % 60;
+    }
+
+    /** The driving screen's time left: as hm, but whole hours from 10 hours on (no room for "17:02" beside the kW). */
+    static String timeLeft(Integer min) {
+        return min != null && min >= 600 ? String.valueOf(Math.round(min / 60f)) : hm(min);
     }
 
     static String degrees(Float c) {

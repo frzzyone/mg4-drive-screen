@@ -6,12 +6,11 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Typeface;
-import android.view.GestureDetector;
 import android.view.MotionEvent;
 import android.view.View;
 
 /**
- * The frozen design (design/SPEC.md), drawn in 1920 × 720 design pixels and scaled to the window.
+ * The driving screen (design/SPEC.md; how it must look: design/STANDARDS.md), drawn in 1920 × 720 design pixels and scaled to the window.
  * Display only, except the rear-fog plate (a tap = one press) and the gestures below.
  */
 final class ScreenView extends View {
@@ -19,10 +18,34 @@ final class ScreenView extends View {
     static final int ASPHALT = 0xFF1A1D21, KERB = 0xFF262A30, WHITE = 0xFFF4F5F0, HAZE = 0xFF8B939C,
             DIM = 0xFF4F5660, TICK = 0xFF3A4048, AMBER = 0xFFF5A623, BLUE = 0xFF2D6CDF, RED = 0xFFE5483A,
             GREEN = 0xFF37B26C;
-    /** Tap feedback, the same everywhere: the plate flashes for FLASH_MS (a plate brightens, a white one dims), with
-     *  the system click; a tap counts only if it ends on what it started on. */
-    static final long FLASH_MS = 180;
-    static int pressed(int color) { return color == WHITE ? 0xFFC9CCC4 : 0xFF4A525C; }
+    // The frame, the element heights and the corner radii (design/STANDARDS.md 1-3).
+    static final float TOP = 32, BOTTOM = H - 32, COMPACT = 48, ROW = 56, CONTROL = 64, BLOCK = 112;
+    static final float SMALL = 6, MEDIUM = 12, LARGE = 24;
+    /** The driving screen's rows: main values' baseline, energy bar, baseline of the drive words and temperatures, climate plates. */
+    static final float VALUES = 288, BAR_T = 336, BAR_B = BAR_T + CONTROL, DRIVE = 496, CLIMATE = BOTTOM - CONTROL;
+    static final int SCRIM = 0x8C1A1D21;                   // 55 % ASPHALT over the screen behind a card
+    /** Tap feedback, the same everywhere: the plate flashes and fades (RegenFlash.tap; a plate brightens, a white one
+     *  dims), with the system click; a tap counts only if it ends on what it started on. */
+    static int pressed(int color, float strength) { return mix(color, color == WHITE ? HAZE : DIM, strength); }
+
+    /** How strong the flash of a tap at that uptime is now, 0 = over; keeps the view drawing until then. */
+    static float tapped(View v, long at) { return drawOn(v, RegenFlash.tap(android.os.SystemClock.uptimeMillis() - at)); }
+
+    /** The same for a tap the car ignored (three swells). */
+    static float refused(View v, long at) {
+        long t = android.os.SystemClock.uptimeMillis() - at;
+        if (t < 3 * RegenFlash.REFUSED_MS) v.postInvalidateOnAnimation();
+        return RegenFlash.refused(t);
+    }
+
+    private static float drawOn(View v, float strength) {
+        if (strength > 0) v.postInvalidateOnAnimation();
+        return strength;
+    }
+
+    private static final android.animation.ArgbEvaluator MIX = new android.animation.ArgbEvaluator();
+    /** From colour a (0) to b (1). */
+    static int mix(int a, int b, float f) { return f <= 0 ? a : f >= 1 ? b : (int) MIX.evaluate(f, a, b); }
     private static final String DASH = "–";
 
     static float colStart(int c) { return MARGIN + (c - 1) * (COL + GUT); }
@@ -33,14 +56,14 @@ final class ScreenView extends View {
     private final RectF r = new RectF();
     private MainActivity.State s = new MainActivity.State();
     private volatile boolean showLog;   // three taps on the gears toggle the service panel (log + status + buttons)
-    // Service panel (design/service_panel_merged_grid.png): the log on cols 1-7 down to the bottom; on cols 8-12 the
+    // Service panel (design/std_panel.png): the log on cols 1-7 down to the bottom; on cols 8-12 the
     // status rows {label, value, "amber"?} in three groups (the last one three switches, REPLACED), then a row of
     // buttons, and Restart alone at the bottom right (it needs a second tap). SAIC's Settings, Vehicle and Update open
     // their apps directly: SAIC's app list needs their home's service, which ours replaces (car, 5.44).
     static final String[] SERVICE_BUTTONS = {"Wi-Fi", "Files", "Settings", "Vehicle", "Update", "Restart"};
     static final int[] BUTTON_COL = {8, 9, 10, 11, 12, 12};
-    static final int ROWS = 7, PANEL_BOTTOM = 32 + ROWS * 56 + 15;              // 439: 20 px under the last row's descenders, as above the first
-    static final int[] BUTTON_TOP = {456, 456, 456, 456, 456, 600};            // 64 px plates
+    static final int ROWS = 7, PANEL_BOTTOM = 32 + ROWS * 56 + 16;              // 440: 20 px under the last row's descenders, as above the first
+    static final int[] BUTTON_TOP = {472, 472, 472, 472, 472, 624};            // CONTROL plates, the last on the frame
     /** The last status row: three switches as text, {"Replaced", s, s, s}; "!" before one = amber. */
     static final String REPLACED = "Replaced";
     static final String[] PLATE_ROWS = {"Home", "Overlay", "Reverse"};          // each switch's action, via rowAction
@@ -69,7 +92,6 @@ final class ScreenView extends View {
     java.util.function.IntConsumer onService = i -> { };
     private int gearTaps;
     private long gearTapAt;
-    private final GestureDetector gestures;
     Runnable onLogShown = () -> { }, onFogTap = () -> { };
     java.util.function.IntConsumer onProjectionTap = type -> { };
     Runnable onChargingTap = () -> { };
@@ -88,62 +110,71 @@ final class ScreenView extends View {
         stroke.setStrokeCap(Paint.Cap.ROUND);
         stroke.setStrokeJoin(Paint.Join.ROUND);
         setBackgroundColor(ASPHALT);
-        gestures = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onDown(MotionEvent e) { return true; }
-            @Override public boolean onSingleTapUp(MotionEvent e) {
-                int button = showLog ? serviceButton(e) : -1;
-                if (button >= 0) {
-                    pressService(button);
-                    return true;
-                }
-                if (showLog && !onGears(e)) return true;       // the panel covers the screen: nothing under it is pressed
-                if (onFogPlate(e)) {
-                    fogPressedAt = android.os.SystemClock.uptimeMillis();   // press feedback, as in the climate popup
-                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
-                    invalidate();
-                    onFogTap.run();
-                } else if (onProjectionPlate(e)) {
-                    projectionPressedAt = android.os.SystemClock.uptimeMillis();
-                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
-                    invalidate();
-                    onProjectionTap.accept(s.projection);
-                } else if (onCharge(e)) {                  // % / range: the charging page
-                    chargePressedAt = android.os.SystemClock.uptimeMillis();
-                    invalidate();
-                    playSoundEffect(android.view.SoundEffectConstants.CLICK);
-                    onChargingTap.run();
-                } else if (onGears(e)) {
-                    long now = android.os.SystemClock.uptimeMillis();
-                    gearTaps = now - gearTapAt < TAP_GAP_MS ? gearTaps + 1 : 1;
-                    gearTapAt = now;
-                    if (gearTaps == 3) {
-                        gearTaps = 0;
-                        playSoundEffect(android.view.SoundEffectConstants.CLICK);   // the panel itself is the visible part
-                        showLog = !showLog;
-                        logBack = 0;                      // always opens on the newest lines
-                        if (showLog) onLogShown.run();
-                        invalidate();
-                    }
-                }
-                return true;
-            }
-        });
-        gestures.setOnDoubleTapListener(null);             // every tap is a tap: no double-tap, no wait for one
-        gestures.setIsLongpressEnabled(false);
+    }
+
+    // ---- taps: one counts if the finger lifts on the target it went down on, however much it shook in between ----
+    private static final int NONE = -1, GEARS = 100, FOG = 101, PROJECTION = 102, CHARGE = 103;   // 0.. = the service panel's actions
+    private int downOn = NONE;
+
+    private int target(MotionEvent e) {
+        float[] p = design(e);
+        if (gearsAt(p[0], p[1])) return GEARS;
+        if (showLog) return serviceAt(p[0], p[1]);         // the panel covers the screen: nothing under it is pressed
+        if (onFogPlate(p)) return FOG;
+        if (onProjectionPlate(p)) return PROJECTION;
+        return !reversing() && chargeAt(p[0], p[1]) ? CHARGE : NONE;
+    }
+
+    private void tapped(int t, MotionEvent e) {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (t == GEARS) {
+            gearTaps = now - gearTapAt < TAP_GAP_MS ? gearTaps + 1 : 1;
+            gearTapAt = now;
+            if (gearTaps < 3) return;
+            gearTaps = 0;
+            showLog = !showLog;                            // the panel itself is the visible part
+            logBack = 0;                                   // always opens on the newest lines
+            if (showLog) onLogShown.run();
+        } else if (t == FOG) {
+            fogPressedAt = now;
+            onFogTap.run();
+        } else if (t == PROJECTION) {
+            projectionPressedAt = now;
+            onProjectionTap.accept(s.projection);
+        } else if (t == CHARGE) {                          // % / range: the pages
+            chargePressedAt = now;
+            onChargingTap.run();
+        } else {
+            flashService(design(e));
+            pressService(t);
+            return;
+        }
+        playSoundEffect(android.view.SoundEffectConstants.CLICK);
+        invalidate();
     }
 
     static final long TAP_GAP_MS = 500;
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (logScroll(e)) return true;                     // a drag on the log owns the touch: no tap
-        if (slide(e)) return true;                         // a slide owns the touch: no tap
-        return gestures.onTouchEvent(e) || super.onTouchEvent(e);
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) downOn = target(e);
+        if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_CANCEL) downOn = NONE;
+        if (logScroll(e) || slide(e)) {                    // a drag on the log or a slide owns the touch: no tap
+            downOn = NONE;
+            return true;
+        }
+        if (action == MotionEvent.ACTION_UP && downOn != NONE) {
+            int t = downOn;
+            downOn = NONE;
+            if (target(e) == t) tapped(t, e);
+        }
+        return true;
     }
 
     // ---- the service panel's log: a one-finger drag up / down on cols 1-7 scrolls it, a line per LOG_STEP px ----
-    static final int LOG_LINES = 19;
-    static final float LOG_STEP = 34;
+    static final int LOG_LINES = 20;
+    static final float LOG_STEP = 32;
     private int logBack;                                   // lines back from the newest
     private float logDragY = -1;
     private boolean logDragging;
@@ -169,10 +200,6 @@ final class ScreenView extends View {
                 if (!logDragging) {
                     if (Math.abs(dy) < SLIDE_START) return false;
                     logDragging = true;
-                    MotionEvent cancel = MotionEvent.obtain(e);
-                    cancel.setAction(MotionEvent.ACTION_CANCEL);
-                    gestures.onTouchEvent(cancel);         // no tap from this touch
-                    cancel.recycle();
                 }
                 int n = (int) (dy / LOG_STEP);             // finger down: older lines come in from the top
                 if (n != 0) {
@@ -218,6 +245,10 @@ final class ScreenView extends View {
             drawTopValues(c);
             drawBar(c);
             drawDriveRow(c);
+            if (s.dongle) {                                // hidden while the dongle doesn't answer (user, 2026-12-23)
+                valueUnit(c, s.batt, 80, "batt", colEnd(10), DRIVE);
+                valueUnit(c, s.clnt, 80, "clnt", colEnd(12), DRIVE);
+            }
             drawClimate(c);
         }
         drawHud(c);
@@ -241,7 +272,7 @@ final class ScreenView extends View {
     private void drawLog(Canvas c) {
         fill.setColor(ASPHALT);                           // solid: the log reaches over the climate row
         c.drawRect(0, 0, W, H, fill);
-        // Log: cols 1-7, 19 lines (the last baseline on y 664), cut with "…" before the status panel. Scrolled back,
+        // Log: cols 1-7, 20 lines, one per LINE (the last baseline on y 664), cut with "…" before the status panel. Scrolled back,
         // the last line says how many newer lines are below, in amber.
         label.setTextSize(26);
         label.setColor(WHITE);
@@ -249,7 +280,7 @@ final class ScreenView extends View {
         int[] w = logWindow(lines.size(), logBack, LOG_LINES);
         int newer = lines.size() - w[1];
         if (newer > 0) w[0]++;                             // make room for the "newer" line
-        float y = 52;
+        float y = 56;
         for (String line : lines.subList(w[0], w[1])) {
             c.drawText(fit(line, label, colEnd(7) - MARGIN), MARGIN, y, label);
             y += LOG_STEP;
@@ -258,21 +289,23 @@ final class ScreenView extends View {
             label.setColor(AMBER);
             c.drawText("↓ " + newer + " newer line" + (newer == 1 ? "" : "s") + " (drag up)", MARGIN, y, label);
         }
-        // Status: cols 8-12, y 32-432, rows 56 px apart; amber = something to act on (the adb line, a pending switch);
+        // Status: cols 8-12, y 32-440, rows 56 px apart; amber = something to act on (the adb line, a pending switch);
         // "›" ends a row a tap acts on.
-        fill.setColor(0xFF22262B);
+        fill.setColor(KERB);
         r.set(colStart(8), 32, colEnd(12), PANEL_BOTTOM);                 // inside cols 8-12, not the gutter
-        c.drawRoundRect(r, 12, 12, fill);
+        c.drawRoundRect(r, MEDIUM, MEDIUM, fill);
         boolean armedNow = android.os.SystemClock.uptimeMillis() < armedUntil;
         String[][] rows = serviceRows;
         num.setTextSize(32);
         for (int i = 0; i < rows.length; i++) {
             float base = 76 + i * 56;
-            if (i == rowPressed && android.os.SystemClock.uptimeMillis() - rowPressedAt < FLASH_MS) {
-                plate(c, colStart(8) + GUT / 2, 32 + i * 56 + 4, colEnd(12) - GUT / 2, 32 + (i + 1) * 56 + 4, pressed(KERB));
+            float down = i == rowPressed ? tapped(this, rowPressedAt) : 0;
+            if (down > 0) {
+                plate(c, colStart(8) + GUT / 2, 32 + i * 56 + 4, colEnd(12) - GUT / 2, 32 + (i + 1) * 56 + 4, pressed(KERB, down));
             }
+            num.setColor(HAZE);
             label.setColor(HAZE);
-            c.drawText(rows[i][0], colStart(8) + GUT, base, label);           // a gutter inside the panel
+            c.drawText(rows[i][0], colStart(8) + GUT, base, num);           // a gutter inside the panel
             boolean askHome = armedNow && armed == HOME && REPLACED.equals(rows[i][0]);
             if (REPLACED.equals(rows[i][0]) && !askHome) {
                 drawSwitches(c, rows[i], base, i);
@@ -280,7 +313,7 @@ final class ScreenView extends View {
             }
             boolean tappable = rowAction(rows[i][0]) >= 0 || REPLACED.equals(rows[i][0]);
             if (tappable) {
-                label.setTextSize(44);
+                label.setTextSize(40);
                 c.drawText("›", colEnd(12) - 36, base + 2, label);
                 label.setTextSize(26);
             }
@@ -295,16 +328,16 @@ final class ScreenView extends View {
         // Hairlines between the three groups of rows: app and car / connections / what replaces SAIC's.
         fill.setColor(ASPHALT);
         for (int g : new int[]{3, 6}) c.drawRect(colStart(8), 32 + g * 56 + 2, colEnd(12), 32 + g * 56 + 6, fill);
-        // Buttons: a row under the status panel, Restart alone on the climate row's line (y 600-664).
+        // Buttons: a row under the status panel, Restart alone on the climate row's line.
         num.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
             boolean amber = i == RESTART && armedNow && armed == RESTART;
             float l = colStart(BUTTON_COL[i]), r = colEnd(BUTTON_COL[i]), t = BUTTON_TOP[i];
-            boolean off = i == RESTART && restarting;      // confirmed: disabled, dim, "Restarting…"
-            boolean down = i == buttonPressed && android.os.SystemClock.uptimeMillis() - buttonPressedAt < FLASH_MS;
-            plate(c, l, t, r, t + 64, down ? pressed(KERB) : amber ? AMBER : KERB);
+            boolean off = i == RESTART && restarting;      // confirmed: disabled, haze, "Wait…"
+            float down = i == buttonPressed ? tapped(this, buttonPressedAt) : 0;
+            plate(c, l, t, r, t + CONTROL, pressed(amber ? AMBER : KERB, down));
             num.setColor(amber ? ASPHALT : off ? HAZE : WHITE);
-            c.drawText(amber ? "Confirm" : off ? "Restarting…" : SERVICE_BUTTONS[i], (l + r) / 2, t + 43, num);
+            c.drawText(amber ? "Confirm" : off ? "Wait…" : SERVICE_BUTTONS[i], (l + r) / 2, t + 43, num);
         }
         num.setTextAlign(Paint.Align.LEFT);
         label.setTextSize(40);
@@ -317,7 +350,6 @@ final class ScreenView extends View {
     /** The REPLACED row as text from col 9, "Home ours · Fog ours · Reverse ours", amber where one waits; then "›". */
     private void drawSwitches(Canvas c, String[] row, float base, int i) {
         float x = colStart(9);
-        long now = android.os.SystemClock.uptimeMillis();
         for (int k = 0; k < PLATE_ROWS.length && k + 1 < row.length; k++) {
             if (k > 0) {
                 num.setColor(WHITE);
@@ -327,8 +359,9 @@ final class ScreenView extends View {
             boolean amber = row[k + 1].startsWith("!");
             String t = amber ? row[k + 1].substring(1) : row[k + 1];
             float w = num.measureText(t);
-            if (platePressed == rowAction(PLATE_ROWS[k]) && now - rowPressedAt < FLASH_MS) {
-                plate(c, x - 8, 32 + i * 56 + 8, x + w + 8, 32 + (i + 1) * 56, pressed(KERB));   // the tap's flash
+            float down = platePressed == rowAction(PLATE_ROWS[k]) ? tapped(this, rowPressedAt) : 0;
+            if (down > 0) {
+                plate(c, x - 8, 32 + i * 56 + 8, x + w + 8, 32 + (i + 1) * 56, pressed(KERB, down));   // the tap's flash
             }
             num.setColor(amber ? AMBER : WHITE);
             c.drawText(t, x, base, num);
@@ -336,7 +369,7 @@ final class ScreenView extends View {
             switchX[k][1] = x + w;
             x += w;
         }
-        label.setTextSize(44);
+        label.setTextSize(40);
         c.drawText("›", colEnd(12) - 36, base + 2, label);
         label.setTextSize(26);
     }
@@ -379,30 +412,30 @@ final class ScreenView extends View {
         if (showLog) invalidate();
     }
 
-    private int serviceButton(MotionEvent e) {
-        float[] p = design(e);
+    /** The panel's action at design point (x, y): a switch, a row or a button; or -1. */
+    private int serviceAt(float x, float y) {
+        int row = statusRowAt(x, y);
+        if (row >= 0 && row < serviceRows.length) {
+            if (!REPLACED.equals(serviceRows[row][0])) return rowAction(serviceRows[row][0]);
+            int k = switchAt(x, switchX);
+            return k < 0 ? -1 : rowAction(PLATE_ROWS[k]);
+        }
+        return serviceButtonAt(x, y);
+    }
+
+    /** Press feedback for what is there. */
+    private void flashService(float[] p) {
+        long now = android.os.SystemClock.uptimeMillis();
         int row = statusRowAt(p[0], p[1]);
-        if (row >= 0 && row < serviceRows.length && REPLACED.equals(serviceRows[row][0])) {
-            int k = switchAt(p[0], switchX);
-            if (k < 0) return -1;
-            platePressed = rowAction(PLATE_ROWS[k]);
-            rowPressedAt = android.os.SystemClock.uptimeMillis();
-            postInvalidateDelayed(FLASH_MS + 20);
-            return platePressed;
+        rowPressed = platePressed = buttonPressed = -1;
+        if (row >= 0 && row < serviceRows.length) {
+            if (REPLACED.equals(serviceRows[row][0])) platePressed = serviceAt(p[0], p[1]); else rowPressed = row;
+            rowPressedAt = now;
+        } else {
+            buttonPressed = serviceButtonAt(p[0], p[1]);
+            buttonPressedAt = now;
         }
-        if (row >= 0 && row < serviceRows.length && rowAction(serviceRows[row][0]) >= 0) {
-            rowPressed = row;                             // press feedback, as the buttons' plates
-            rowPressedAt = android.os.SystemClock.uptimeMillis();
-            postInvalidateDelayed(FLASH_MS + 20);
-            return rowAction(serviceRows[row][0]);
-        }
-        int button = serviceButtonAt(p[0], p[1]);
-        if (button >= 0) {
-            buttonPressed = button;
-            buttonPressedAt = android.os.SystemClock.uptimeMillis();
-            postInvalidateDelayed(FLASH_MS + 20);
-        }
-        return button;
+        invalidate();
     }
 
     /** The status panel row (0..) at design point (x, y), or -1: rows 56 px apart, baselines from 76. */
@@ -411,10 +444,10 @@ final class ScreenView extends View {
         return (int) ((y - 32) / 56);
     }
 
-    /** Which service button design point (x, y) is on, or -1 (a little slack, as the fog plate). */
+    /** Which service button design point (x, y) is on, or -1; 96 px high, as every tap area. */
     static int serviceButtonAt(float x, float y) {
         for (int i = 0; i < SERVICE_BUTTONS.length; i++) {
-            if (y >= BUTTON_TOP[i] - 8 && y <= BUTTON_TOP[i] + 64 + 8
+            if (y >= BUTTON_TOP[i] - 16 && y <= BUTTON_TOP[i] + CONTROL + 16
                     && x >= colStart(BUTTON_COL[i]) - 8 && x <= colEnd(BUTTON_COL[i]) + 8) return i;
         }
         return -1;
@@ -427,7 +460,7 @@ final class ScreenView extends View {
         return armedAt > 0 && now - armedAt >= CONFIRM_MIN_MS && now - armedAt < ARM_MS;
     }
 
-    /** Restart confirmed: the button reads "Restarting…" and takes no more taps, until the process ends. */
+    /** Restart confirmed: the button reads "Wait…" and takes no more taps, until the process ends. */
     private volatile boolean restarting;
 
     /** Android refused the restart: the button works again (the reason is in the log). */
@@ -480,9 +513,9 @@ final class ScreenView extends View {
         num.setTextSize(56);
         num.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < 4; i++) {
-            float top = 64 + i * 64;
+            float top = TOP + i * CONTROL;
             boolean lit = gears[i].equals(on);
-            if (lit) plate(c, colStart(1), top, colEnd(1), top + 64, WHITE);
+            if (lit) plate(c, colStart(1), top, colEnd(1), top + CONTROL, WHITE);
             num.setColor(lit ? ASPHALT : DIM);
             c.drawText(gears[i], colStart(1) + COL / 2, top + 52, num);
         }
@@ -495,31 +528,29 @@ final class ScreenView extends View {
     static int kwColor(Float kw) { return kw == null ? HAZE : kw < 0 ? BLUE : AMBER; }
 
     private void drawTopValues(Canvas c) {
-        // Power: number right-aligned to the end of column 5, "kW" from column 6, baseline 320.
+        // Power: number right-aligned to the end of column 5, "kW" from column 6.
         String kw = kwText(s.kw);
         num.setTextSize(360);
         num.setLetterSpacing(-6f / 360f);
         num.setColor(kwColor(s.kw));
         num.setTextAlign(Paint.Align.RIGHT);
-        c.drawText(kw, colEnd(5), 320, num);
+        c.drawText(kw, colEnd(5) + after(num, kw) + 3, VALUES, num);   // + half the -6 px letter spacing
         num.setLetterSpacing(0);
         num.setTextAlign(Paint.Align.LEFT);
-        c.drawText("kW", colStart(6), 320, label);
+        c.drawText("kW", colStart(6) - before(label, "kW"), VALUES, label);
 
-        if (android.os.SystemClock.uptimeMillis() - chargePressedAt < FLASH_MS) {   // % / range tapped
-            plate(c, colStart(9) - 8, 208, colEnd(12) + 8, 336, pressed(KERB));
-            postInvalidateOnAnimation();
-        }
-        if (s.charging) valueUnit(c, Values.hm(s.toLimit), 112, s.toLimit != null && s.toLimit >= 60 ? "hour" : "min", colEnd(8), 320);
-        else valueUnit(c, s.speed == null ? null : String.valueOf(Math.round(s.speed)), 112, "km/h", colEnd(8), 320);
-        valueUnit(c, s.soc == null ? null : String.valueOf(Math.round(s.soc)), 112, "%", colEnd(10), 320);
-        valueUnit(c, s.range == null ? null : String.valueOf(s.range), 112, "km", colEnd(12), 320);
+        float down = tapped(this, chargePressedAt);        // % / range tapped
+        if (down > 0) plate(c, colStart(9) - 8, 176, colEnd(12), 304, pressed(ASPHALT, down));
+        if (s.charging) valueUnit(c, Values.timeLeft(s.toLimit), 112, s.toLimit != null && s.toLimit >= 60 ? "hour" : "min", colEnd(8), VALUES);
+        else valueUnit(c, s.speed == null ? null : String.valueOf(Math.round(s.speed)), 112, "km/h", colEnd(8), VALUES);
+        valueUnit(c, s.soc == null ? null : String.valueOf(Math.round(s.soc)), 112, "%", colEnd(10), VALUES);
+        valueUnit(c, s.range == null ? null : String.valueOf(s.range), 112, "km", colEnd(12), VALUES);
 
         num.setTextSize(80);
         num.setColor(WHITE);
         num.setTextAlign(Paint.Align.RIGHT);
         String clock = s.clock == null ? "" : s.clock;
-        c.drawText(clock, colEnd(12), 120, num);
+        c.drawText(clock, colEnd(12) + (clock.isEmpty() ? 0 : after(num, clock)), 88, num);
         num.setTextAlign(Paint.Align.LEFT);
         drawPhone(c, colEnd(12) - num.measureText("00:00") - 48);   // widest clock: the name never moves with the time
         drawFog(c);
@@ -567,10 +598,6 @@ final class ScreenView extends View {
                     boolean horizontal = Math.abs(dx) > Math.abs(dy);
                     sliding = slideFingers >= 2 ? (horizontal ? Slide.TEMP : Slide.FAN) : (horizontal ? Slide.VOLUME : null);
                     if (sliding == null) return false;     // one finger up/down: nothing
-                    MotionEvent cancel = MotionEvent.obtain(e);
-                    cancel.setAction(MotionEvent.ACTION_CANCEL);
-                    gestures.onTouchEvent(cancel);         // no long-press / tap from this touch
-                    cancel.recycle();
                     slideSteps = 0;
                     volumeRun = 0;
                     lastX = x;
@@ -601,8 +628,8 @@ final class ScreenView extends View {
         }
     }
 
-    // ---- slide feedback card: columns 5-8, centred; title top left, value top right, bar below; fades 1 s after ----
-    static final float HUD_T = 228, HUD_B = 492;          // card; content inset 32 px
+    // ---- slide feedback card: columns 5-8, under the speed; title top left, value right, bar below; fades 1 s after ----
+    static final float HUD_T = 304, HUD_B = 592;          // card; content inset 32 px
     static final Paint BLUR_PAINT = new Paint(Paint.FILTER_BITMAP_FLAG);
     private android.graphics.Bitmap hudBackdrop;
     private String hudLabel, hudValue, hudUnit;
@@ -678,46 +705,40 @@ final class ScreenView extends View {
         int save = c.saveLayerAlpha(all.left, all.top, all.right, all.bottom, a);
         if (backdrop != null) {                            // as the climate popup: blurred snapshot, darkened
             c.drawBitmap(backdrop, null, all, BLUR_PAINT);
-            fill.setColor(0x8C1A1D21);
-        } else {
-            fill.setColor(0x731A1D21);
         }
+        fill.setColor(SCRIM);
         c.drawRect(all, fill);
         float l = colStart(5) - 32, rt = colEnd(8) + 32, top = HUD_T + 32;
         fill.setColor(ASPHALT);
         r.set(l, HUD_T, rt, HUD_B);
-        c.drawRoundRect(r, 28, 28, fill);
+        c.drawRoundRect(r, LARGE, LARGE, fill);
         stroke.setColor(TICK);
         stroke.setStrokeWidth(2);
-        c.drawRoundRect(r, 28, 28, stroke);
-        float baseline = top + 0.8f * 160;                  // the value's digit top on the card's top inset
-        c.drawText(hudLabel, colStart(5), top + 32, label); // title: its top on the same line
+        c.drawRoundRect(r, LARGE, LARGE, stroke);
+        float baseline = top + 0.8f * 160;                  // digits 112 px tall, from the card's inset down
+        c.drawText(hudLabel, colStart(5), top + 32, label); // title
         label.setTextAlign(Paint.Align.RIGHT);
-        float uw = hudUnit.isEmpty() ? 0 : label.measureText(hudUnit);
-        c.drawText(hudUnit, colEnd(8), baseline, label);
-        label.setTextAlign(Paint.Align.LEFT);
         num.setTextSize(160);
         num.setColor(WHITE);
-        num.setTextAlign(Paint.Align.RIGHT);
-        c.drawText(hudValue, colEnd(8) - (uw > 0 ? uw + 12 : 0), baseline, num);
+        split(c, num, label, hudValue, hudUnit, colEnd(8), baseline);
         num.setTextAlign(Paint.Align.LEFT);
         float x0 = colStart(5), w = (colEnd(8) - x0 - (hudCount - 1) * 6) / hudCount, by = HUD_B - 32 - 24;
         for (int i = 0; i < hudCount; i++) {
-            fill.setColor(i < hudLit ? WHITE : TICK);
+            fill.setColor(i < hudLit ? WHITE : DIM);
             r.set(x0 + i * (w + 6), by, x0 + i * (w + 6) + w, by + 24);
-            c.drawRoundRect(r, 4, 4, fill);
+            c.drawRoundRect(r, SMALL, SMALL, fill);
         }
         c.restoreToCount(save);
     }
 
-    // ---- rear fog: column 6 of the top band, y 64-128: the same plate as P's in the gear column (icon centre 96,
+    // ---- rear fog: column 6 of the top band, y 32-96: the same plate as P's in the gear column (icon
     // level with P); shown with dipped beam on (or fog on) ----
-    static final float FOG_TOP = 64, FOG_BOTTOM = 128;
+    static final float FOG_TOP = TOP, FOG_BOTTOM = TOP + CONTROL;
 
     private long flashStart = -10_000;
     private long fogPressedAt = -10_000;
 
-    /** The car ignored the press: flash the plate 3 times (250 ms on / 250 ms off). */
+    /** The car ignored the press: the plate swells three times (RegenFlash.refused). */
     void flashFog() {
         flashStart = android.os.SystemClock.uptimeMillis();
         invalidate();
@@ -725,14 +746,11 @@ final class ScreenView extends View {
 
     private void drawFog(Canvas c) {
         if (!s.fogShown) return;
-        long t = android.os.SystemClock.uptimeMillis() - flashStart;
-        boolean flashing = t < 1500;
-        if (flashing) postInvalidateOnAnimation();
-        boolean lit = flashing ? (t / 250) % 2 == 0 : Boolean.TRUE.equals(s.fog);
-        boolean pressed = android.os.SystemClock.uptimeMillis() - fogPressedAt < FLASH_MS;
-        if (pressed) postInvalidateOnAnimation();
-        if (lit || pressed) plate(c, colStart(6), FOG_TOP, colEnd(6), FOG_BOTTOM, pressed ? pressed(lit ? WHITE : KERB) : WHITE);
-        icon(c, stroke, 6, colStart(6) + COL / 2, (FOG_TOP + FOG_BOTTOM) / 2, lit ? ASPHALT : DIM);
+        boolean lit = Boolean.TRUE.equals(s.fog);
+        float no = refused(this, flashStart);
+        int plate = mix(pressed(lit ? WHITE : ASPHALT, tapped(this, fogPressedAt)), lit ? KERB : WHITE, no);
+        if (plate != ASPHALT) plate(c, colStart(6), FOG_TOP, colEnd(6), FOG_BOTTOM, plate);
+        icon(c, stroke, 6, colStart(6) + COL / 2, (FOG_TOP + FOG_BOTTOM) / 2, mix(lit ? ASPHALT : HAZE, lit ? HAZE : ASPHALT, no));
     }
 
     /** The touch in design pixels. */
@@ -742,16 +760,22 @@ final class ScreenView extends View {
     }
 
     /** The touch is on the (shown) fog plate; a little slack around it for a moving car. */
-    private boolean onFogPlate(MotionEvent e) {
-        if (!s.fogShown || reversing()) return false;      // hidden in the reverse view: never pressed blind
-        float[] p = design(e);
-        return p[0] >= colStart(6) - 8 && p[0] <= colEnd(6) + 8 && p[1] >= FOG_TOP - 16 && p[1] <= FOG_BOTTOM + 16;
+    private boolean onFogPlate(float[] p) {
+        return s.fogShown && !reversing() && fogAt(p[0], p[1]);   // hidden in the reverse view: never pressed blind
     }
 
+    // The driving screen's tap areas (design/STANDARDS.md 10), at least 96 px high.
+    static boolean gearsAt(float x, float y) { return x >= colStart(1) - 8 && x <= colEnd(1) + 8 && y <= 304; }
+    static boolean fogAt(float x, float y) { return x >= colStart(6) - 8 && x <= colEnd(6) + 8 && y <= FOG_BOTTOM + 32; }
+    static boolean projectionAt(float x, float y) {
+        return x >= projectionRight() - PROJECTION_SIDE - 28 && x <= projectionRight() + 28 && y <= PROJECTION_BOTTOM + 24;
+    }
+    static boolean chargeAt(float x, float y) { return x >= colStart(9) - 8 && x <= colEnd(12) + 8 && y >= 168 && y <= 304; }
+
     // ---- CarPlay / Android Auto: the car's own app icon, 40 px, first in the phone row: the row's 24 px gap before the
-    // signal bars (as bars to battery), bottom on y 120, while a phone for it is plugged in; a tap opens it. The icon is read from the car's app, so
+    // signal bars (as bars to battery), bottom on y 88, while a phone for it is plugged in; a tap opens it. The icon is read from the car's app, so
     // none of Apple's or Google's artwork is in this repo; no app, no projection, nothing drawn ----
-    static final float PROJECTION_SIDE = 40, PROJECTION_BOTTOM = 120, PHONE_GAP = 24;
+    static final float PROJECTION_SIDE = 40, PROJECTION_BOTTOM = 88, PHONE_GAP = 24;
     static float projectionRight() { return colStart(8) - PHONE_GAP; }
     private long projectionPressedAt = -10_000;
     private final android.graphics.drawable.Drawable[] projectionIcons = new android.graphics.drawable.Drawable[3];
@@ -772,37 +796,19 @@ final class ScreenView extends View {
         if (s.projection == Projection.NONE) return;
         android.graphics.drawable.Drawable icon = projectionIcon(s.projection);
         if (icon == null) return;
-        boolean pressed = android.os.SystemClock.uptimeMillis() - projectionPressedAt < FLASH_MS;
-        if (pressed) postInvalidateOnAnimation();
         icon.setBounds((int) (projectionRight() - PROJECTION_SIDE), (int) (PROJECTION_BOTTOM - PROJECTION_SIDE),
                 (int) projectionRight(), (int) PROJECTION_BOTTOM);
-        icon.setAlpha(pressed ? 140 : 255);               // pressed: dims
+        icon.setAlpha((int) (255 - 115 * tapped(this, projectionPressedAt)));   // no plate: the icon dims
         icon.draw(c);
     }
 
-    private boolean onProjectionPlate(MotionEvent e) {
-        if (s.projection == Projection.NONE || reversing() || projectionIcon(s.projection) == null) return false;
-        float[] p = design(e);                            // the icon with the usual slack
-        return p[0] >= projectionRight() - PROJECTION_SIDE - 16 && p[0] <= projectionRight() + 12
-                && p[1] >= PROJECTION_BOTTOM - PROJECTION_SIDE - 16 && p[1] <= PROJECTION_BOTTOM + 16;
+    private boolean onProjectionPlate(float[] p) {
+        return s.projection != Projection.NONE && !reversing() && projectionIcon(s.projection) != null && projectionAt(p[0], p[1]);
     }
 
     private long chargePressedAt = -10_000;
 
-    /** The touch is on the % / range readouts (columns 9-12, their digits y 200-320). */
-    private boolean onCharge(MotionEvent e) {
-        if (reversing()) return false;
-        float[] p = design(e);
-        return p[0] >= colStart(9) && p[0] <= colEnd(12) && p[1] >= 200 && p[1] <= 336;
-    }
-
-    /** The touch is on the gear column (P R N D, y 64-320), with the same slack. */
-    private boolean onGears(MotionEvent e) {
-        float[] p = design(e);
-        return p[0] >= colStart(1) - 8 && p[0] <= colEnd(1) + 8 && p[1] >= 64 - 16 && p[1] <= 320 + 16;
-    }
-
-    // ---- phone: each piece on a column edge (design/bluetooth_grid.png), bottoms on the clock's baseline y 120 ----
+    // ---- phone: each piece on a column edge, bottoms on the clock's baseline, y 88 ----
     //   signal from column 8 | battery ends at column 8 | name from column 9, cut before the clock
     //   name white = phone audio is the media source, haze = connected but another source;
     //   no phone = nothing
@@ -812,7 +818,7 @@ final class ScreenView extends View {
             fill.setColor(GREEN);
             float k = 40 / 18f;                           // the glyph spans 3..21 of its 24 box
             c.save();
-            c.translate(colStart(8) - 3 * k, 120 - 21 * k);
+            c.translate(colStart(8) - 3 * k, 88 - 21 * k);
             c.scale(k, k);
             c.drawPath(handset, fill);
             c.restore();
@@ -822,22 +828,22 @@ final class ScreenView extends View {
             for (int i = 0; i < 5; i++) {
                 float bx = colStart(8) + i * 12, h = 8 * (i + 1);
                 fill.setColor(i < s.phoneSignal ? WHITE : DIM);
-                r.set(bx, 120 - h, bx + 8, 120);
+                r.set(bx, 88 - h, bx + 8, 88);
                 c.drawRoundRect(r, 2, 2, fill);
             }
         }
-        if (s.phoneBattery != null) {                     // 56 × 28 shell + nub, 5 segments, bottom on 120
+        if (s.phoneBattery != null) {                     // 56 × 28 shell + nub, 5 segments, bottom on 88
             float x = colEnd(8);
             stroke.setStrokeWidth(3);
             stroke.setColor(WHITE);
-            r.set(x - 60 + 1.5f, 92 + 1.5f, x - 4 - 1.5f, 120 - 1.5f);
+            r.set(x - 60 + 1.5f, 60 + 1.5f, x - 4 - 1.5f, 88 - 1.5f);
             c.drawRoundRect(r, 5, 5, stroke);
             fill.setColor(WHITE);
-            c.drawRect(x - 4, 100, x, 112, fill);
+            c.drawRect(x - 4, 68, x, 80, fill);
             float segW = (44 - 4 * 2) / 5f;
             for (int i = 0; i < s.phoneBattery; i++) {
                 float sx = x - 54 + i * (segW + 2);
-                c.drawRect(sx, 98, sx + segW, 114, fill);
+                c.drawRect(sx, 66, sx + segW, 82, fill);
             }
         }
         if (s.phoneName != null) {
@@ -848,7 +854,7 @@ final class ScreenView extends View {
                 name = name.trim() + "…";
             }
             label.setColor(Boolean.TRUE.equals(s.phoneAudio) ? WHITE : HAZE);
-            c.drawText(name, colStart(9), 120, label);
+            c.drawText(name, colStart(9), 88, label);
             label.setColor(HAZE);
         }
     }
@@ -878,17 +884,32 @@ final class ScreenView extends View {
         return p;
     }
 
-    // ---- power bar: zero at column 4, sides scaled to the learned limits, no zero mark ----
+    // ---- energy bar: zero at column 5; one kW as long on both sides, the longest at which both learned limits fit ----
+
+    static float pxPerKw(float maxRegen, float maxDraw) {
+        return Math.min((colStart(5) - MARGIN) / maxRegen, (W - MARGIN - colStart(5)) / maxDraw);
+    }
+
+    /** Where the ticks stand, in kW: every 50 on both sides (regen below 0), none with less than 10 kW of bar after it. */
+    static java.util.List<Integer> tickKw(float pxKw) {
+        java.util.List<Integer> all = new java.util.ArrayList<>();
+        for (int side = -1; side <= 1; side += 2) {
+            float room = side < 0 ? colStart(5) - MARGIN : W - MARGIN - colStart(5);
+            for (int kw = 50; (kw + 10) * pxKw <= room + 1; kw += 50) all.add(side * kw);
+        }
+        return all;
+    }
 
     private void drawBar(Canvas c) {
-        float left = MARGIN, right = W - MARGIN, zero = colStart(4), top = 344, bottom = 400, rad = 28;
+        float left = MARGIN, right = W - MARGIN, zero = colStart(5), top = BAR_T, bottom = BAR_B, rad = MEDIUM;
+        float pxKw = pxPerKw(s.maxRegen, s.maxDraw), drawSpan = s.maxDraw * pxKw, regenSpan = s.maxRegen * pxKw;
         fill.setColor(KERB);
         c.drawRoundRect(left, top, right, bottom, rad, rad, fill);
         if (s.charging) {                                 // battery %, from the left end; no ticks, no peaks
             // Blue while energy flows in (as the kW number), white when plugged but idle: not started, stopped, full
             int color = s.kw != null && s.kw < -0.5f ? BLUE : WHITE;
-            // The charge limit, under 100 %: a notch under the bar in its colour, as the driving peaks
-            if (s.limit != null && s.limit < 100) peakMark(c, left + s.limit / 100f * (right - left), top, bottom, color);
+            // The charge limit, under 100 %: a notch above the bar in its colour, as the driving peaks
+            if (s.limit != null && s.limit < 100) peakMark(c, left + s.limit / 100f * (right - left), top, color);
             if (s.soc == null || s.soc <= 0) return;
             track.rewind();
             track.addRoundRect(left, top, right, bottom, rad, rad, Path.Direction.CW);
@@ -899,17 +920,13 @@ final class ScreenView extends View {
             c.drawPath(level, fill);
             return;
         }
-        fill.setColor(TICK);
-        float half = zero + (right - zero) / 2, halfRegen = zero - (zero - left) / 2;
-        c.drawRect(half - 1, top + 18, half + 1, bottom - 18, fill);
-        c.drawRect(halfRegen - 1, top + 18, halfRegen + 1, bottom - 18, fill);
 
-        // Peaks since the last shift into D: a notch under the bar pointing up at it (y 402-414, in the 16 px gap), in
+        // Peaks since the last shift into D: a notch above the bar pointing down at it (y 322-334), in
         // the side's colour (no line on the track: user, 2026-12-16).
         track.rewind();
         track.addRoundRect(left, top, right, bottom, rad, rad, Path.Direction.CW);
-        if (s.peakDraw > 0) peakMark(c, zero + s.peakDraw * (right - zero), top, bottom, AMBER);
-        if (s.peakRegen > 0) peakMark(c, zero - s.peakRegen * (zero - left), top, bottom, BLUE);
+        if (s.peakDraw > 0) peakMark(c, zero + s.peakDraw * drawSpan, top, AMBER);
+        if (s.peakRegen > 0) peakMark(c, zero - s.peakRegen * regenSpan, top, BLUE);
 
         // Glide toward the car's latest reading (10 Hz) at the display's frame rate: within ~90 % in 100 ms.
         long now = System.nanoTime();
@@ -922,23 +939,33 @@ final class ScreenView extends View {
 
         // Square-ended fill, clipped to the track: only the track's own ends are round.
         float f = glide;
-        if (f == 0) return;
+        if (f == 0) { ticks(c, zero, pxKw, zero, zero); return; }
         level.rewind();
-        if (f > 0) level.addRect(zero, top, zero + f * (right - zero), bottom, Path.Direction.CW);
-        else level.addRect(zero + f * (zero - left), top, zero, bottom, Path.Direction.CW);
+        if (f > 0) level.addRect(zero, top, zero + f * drawSpan, bottom, Path.Direction.CW);
+        else level.addRect(zero + f * regenSpan, top, zero, bottom, Path.Direction.CW);
         level.op(track, Path.Op.INTERSECT);   // not clipPath: that isn't antialiased on API 28 hardware
         fill.setColor(f > 0 ? AMBER : BLUE);
         c.drawPath(level, fill);
+        ticks(c, zero, pxKw, f > 0 ? zero : zero + f * regenSpan, f > 0 ? zero + f * drawSpan : zero);
+    }
+
+    /** One every 50 kW, none in the last 10 kW: DIM on the track, the background's colour where the fill covers it. */
+    private void ticks(Canvas c, float zero, float pxKw, float from, float to) {
+        for (int kw : tickKw(pxKw)) {
+            float x = zero + kw * pxKw;
+            fill.setColor(x > from && x < to ? ASPHALT : DIM);
+            c.drawRect(x - 1, BAR_T + 18, x + 1, BAR_B - 18, fill);
+        }
     }
 
     private final Path track = new Path(), level = new Path(), mark = new Path();
 
-    private void peakMark(Canvas c, float x, float top, float bottom, int color) {
+    private void peakMark(Canvas c, float x, float top, int color) {
         fill.setColor(color);
         mark.rewind();
-        mark.moveTo(x, bottom + 2);
-        mark.lineTo(x + 8, bottom + 14);
-        mark.lineTo(x - 8, bottom + 14);
+        mark.moveTo(x, top - 2);
+        mark.lineTo(x + 8, top - 14);
+        mark.lineTo(x - 8, top - 14);
         mark.close();
         c.drawPath(mark, fill);
     }
@@ -946,30 +973,26 @@ final class ScreenView extends View {
     private float glide;                             // the bar as drawn, chasing s.barFraction
     private long lastFrame = System.nanoTime();
 
-    // ---- drive row: regen and drive mode as words, Custom settings as 3-bar meters ----
+    // ---- drive row: drive mode (Custom: its three settings as 3-bar meters, columns 1-3) and regen (column 4) as words ----
+
+    private final RegenFlash regenFlash = new RegenFlash();
 
     private void drawDriveRow(Canvas c) {
         num.setTextSize(80);
-        word(c, s.regen, colStart(1), 520);
-        word(c, s.drive, colStart(3), 520);
-        if (!"Custom".equals(s.drive) || s.customBars == null) return;
-        String[] labels = {"pwr", "str", "brk"};
-        float[] ends = {colEnd(8), colEnd(10), colEnd(12)};
-        for (int i = 0; i < 3; i++) {
-            float lw = label.measureText(labels[i]);
-            c.drawText(labels[i], ends[i] - lw, 520, label);
-            float barsRight = ends[i] - lw - 16;
-            for (int b = 0; b < 3; b++) {                     // heights 24 / 44 / 64, bottoms on 520
-                float x = barsRight - (3 - b) * 24 - (2 - b) * 8, h = 24 + b * 20;
-                fill.setColor(b < s.customBars[i] ? WHITE : DIM);
-                c.drawRoundRect(x, 520 - h, x + 24, 520, 6, 6, fill);
-            }
+        long now = android.os.SystemClock.uptimeMillis();
+        word(c, s.regen, colStart(4), mix(WHITE, HAZE, regenFlash.haze(s.regen, now)));
+        if (regenFlash.moving(now)) postInvalidateOnAnimation();   // every refresh of the display, as the other flashes
+        if (!"Custom".equals(s.drive) || s.customBars == null) { word(c, s.drive, colStart(1), WHITE); return; }
+        for (int i = 0; i < 3; i++) for (int b = 0; b < 3; b++) {
+            float x = colStart(1 + i) + b * 40, h = 24 + b * 20;
+            fill.setColor(b < s.customBars[i] ? WHITE : DIM);
+            c.drawRoundRect(x, DRIVE - h, x + 32, DRIVE, SMALL, SMALL, fill);
         }
     }
 
-    private void word(Canvas c, String w, float x, float baseline) {
-        num.setColor(w == null ? HAZE : WHITE);
-        c.drawText(w == null ? DASH : w, x, baseline, num);
+    private void word(Canvas c, String w, float x, int color) {
+        num.setColor(w == null ? HAZE : color);
+        c.drawText(w == null ? DASH : w, x - before(num, w == null ? DASH : w), DRIVE, num);
     }
 
     // ---- climate row: six plates (lit when on), out / set / fan ----
@@ -979,21 +1002,21 @@ final class ScreenView extends View {
         for (int i = 0; i < 6; i++) {
             float x0 = colStart(i + 1), x1 = colEnd(i + 1);
             boolean lit = on[i] != null && on[i];
-            if (lit) plate(c, x0, 600, x1, 664, WHITE);
+            if (lit) plate(c, x0, CLIMATE, x1, BOTTOM, WHITE);
             int ink = lit ? ASPHALT : DIM;
             if (i == 0 || i == 2) {
                 num.setTextSize(32);
                 num.setColor(ink);
                 num.setTextAlign(Paint.Align.CENTER);
-                c.drawText(i == 0 ? "AUTO" : "ECO", x0 + COL / 2, 643, num);
+                c.drawText(i == 0 ? "AUTO" : "ECO", x0 + COL / 2, CLIMATE + CONTROL / 2 + 11, num);
                 num.setTextAlign(Paint.Align.LEFT);
             } else {
-                icon(c, stroke, i, x0 + COL / 2, 632, ink);
+                icon(c, stroke, i, x0 + COL / 2, CLIMATE + CONTROL / 2, ink);
             }
         }
-        valueUnit(c, s.out, 80, "out", colEnd(8), 664);
-        valueUnit(c, s.set, 80, "set", colEnd(10), 664, toneColor(s.setTone));
-        valueUnit(c, s.fan, 80, "fan", colEnd(12), 664);
+        valueUnit(c, s.fan, 80, "fan", colEnd(8), BOTTOM);
+        valueUnit(c, s.set, 80, "set", colEnd(10), BOTTOM);
+        valueUnit(c, s.out, 80, "out", colEnd(12), BOTTOM);
     }
 
     /** Snowflake, front screen, recirculation, rear screen; drawn in a 40 × 32 box scaled 1.2×. */
@@ -1048,27 +1071,63 @@ final class ScreenView extends View {
 
     // ---- shared helpers ----
 
-    /** "value unit" right-aligned to xEnd: the unit ends at xEnd, the value 12 px before it. */
+    /** The value and its unit in the two columns up to xEnd, see split. */
     private void valueUnit(Canvas c, String value, float size, String unit, float xEnd, float baseline) {
-        valueUnit(c, value, size, unit, xEnd, baseline, WHITE);
+        num.setTextSize(size);
+        num.setColor(value == null || value.equals(DASH) ? HAZE : WHITE);
+        split(c, num, label, value == null ? DASH : value, unit, xEnd, baseline);
+        num.setTextAlign(Paint.Align.LEFT);
     }
 
-    /** Values.climateTone as a colour, as the power number: amber heating, blue cooling, white neither. */
+    /** Values.climateTone as a colour, for the climate popup: amber heating, blue cooling, white neither. */
     static int toneColor(int tone) { return tone > 0 ? AMBER : tone < 0 ? BLUE : WHITE; }
 
-    private void valueUnit(Canvas c, String value, float size, String unit, float xEnd, float baseline, int color) {
-        float uw = label.measureText(unit);
-        c.drawText(unit, xEnd - uw, baseline, label);
-        num.setTextSize(size);
-        num.setColor(value == null ? HAZE : color);
+    private static final android.graphics.Rect INK = new android.graphics.Rect();
+
+    /** Empty space right of the text's last glyph; any digit counts as 0, so a changing number never moves. */
+    static float after(Paint p, String t) {
+        String last = t.substring(t.length() - 1);
+        if (Character.isDigit(last.charAt(0))) last = "0";
+        Paint.Align a = p.getTextAlign();
+        p.setTextAlign(Paint.Align.LEFT);
+        p.getTextBounds(last, 0, 1, INK);
+        float w = p.measureText(last) - INK.right;
+        p.setTextAlign(a);
+        return w;
+    }
+
+    /** Empty space left of the text's first glyph. */
+    static float before(Paint p, String t) { p.getTextBounds(t, 0, 1, INK); return INK.left; }
+
+    /** The number ends the column before the one ending at xEnd, the unit starts that one: the grid's gutter between. */
+    static void split(Canvas c, Paint num, Paint label, String value, String unit, float xEnd, float baseline) {
+        label.setTextAlign(Paint.Align.LEFT);
+        if (!unit.isEmpty()) c.drawText(unit, xEnd - COL - before(label, unit), baseline, label);
+        if (value.endsWith("°")) {
+            value = value.substring(0, value.length() - 1);
+            num.setTextAlign(Paint.Align.LEFT);
+            c.drawText("°", xEnd - COL - before(num, "°"), baseline, num);
+        }
         num.setTextAlign(Paint.Align.RIGHT);
-        c.drawText(value == null ? DASH : value, xEnd - uw - 12, baseline, num);
-        num.setTextAlign(Paint.Align.LEFT);
+        c.drawText(value, xEnd - COL - GUT + after(num, value), baseline, num);
+    }
+
+    /** The number, one gutter of visible space, the unit, whose last glyph touches xEnd. Leaves num right-aligned. */
+    static void numberUnit(Canvas c, Paint num, Paint label, String value, String unit, float xEnd, float baseline) {
+        float end = xEnd;
+        label.setTextAlign(Paint.Align.LEFT);
+        if (!unit.isEmpty()) {
+            float x = xEnd + after(label, unit) - label.measureText(unit);
+            c.drawText(unit, x, baseline, label);
+            end = x + before(label, unit) - GUT;
+        }
+        num.setTextAlign(Paint.Align.RIGHT);
+        c.drawText(value, end + after(num, value), baseline, num);
     }
 
     private void plate(Canvas c, float l, float t, float rt, float b, int color) {
         fill.setColor(color);
         r.set(l, t, rt, b);
-        c.drawRoundRect(r, 12, 12, fill);
+        c.drawRoundRect(r, MEDIUM, MEDIUM, fill);
     }
 }

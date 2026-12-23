@@ -17,7 +17,8 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Driving screen (design/SPEC.md). Reads the car; its one write is the rear-fog press (Vhal.pressRearFog).
+ * Driving screen (design/SPEC.md). Reads the car; it writes only what the driver asks for: the rear-fog press, and
+ * climate and volume by the slides.
  * Property ids and value tables: SliDeeN/MG4Control and lkernan/ABRP_Uploader, verified on real MG4s.
  */
 public class MainActivity extends Activity {
@@ -27,7 +28,8 @@ public class MainActivity extends Activity {
     static final int RANGE = 0x2140f41c;       // int km, 1023 = no value
     static final int PACK_V = 0x2160f406, PACK_A = 0x2160f407;
     static final int OUTSIDE = 0x15602511;     // float °C, HVAC area; fallback when climate is silent
-    static final int READY = 0x2140157c;       // SENSOR_EPTRDY int, 1 = READY: the only time the OBD dongle is asked
+    static final int READY = 0x2140157c;       // SENSOR_EPTRDY int, 1 = READY
+    static final int IGNITION = 0x1140157d;   // SAIC: 2 = on (firmware; car check pending), see Values.mayAskObd
     static final int CHARGE_STS = 0x2140f409;  // BMS_CHRG_STS int, see Values.chargingView
     static final int TO_LIMIT = 0x2140f417,     // CHRGNG_RMNNG_TIME, minutes (R27; counted down on the car 2026-12-21)
             TO_LIMIT_STALE = 0x2120f426;        // its validity flag: false while charging, true once stopped
@@ -43,7 +45,6 @@ public class MainActivity extends Activity {
         Float kw, speed, soc;
         Integer range, gear;
         String regen, drive, out, set, fan, clock;
-        int setTone;                           // Values.climateTone: amber heating, blue cooling
         int[] customBars;                      // 0..3 per setting, only in Custom
         Boolean auto, ac, eco, recirc, front, rear;
         Boolean phone;                         // null = unknown (draw nothing), false = no phone
@@ -55,6 +56,9 @@ public class MainActivity extends Activity {
         Boolean fog;                           // rear fog light on
         boolean fogShown;                      // the fog plate: lights on, or fog already on
         float barFraction;
+        float maxDraw = PowerScale.START_DRAW, maxRegen = PowerScale.START_REGEN;   // the bar's limits, kW
+        boolean dongle;                        // the OBD dongle answers: show batt / clnt ("–" = just that one missing)
+        String batt, clnt;                     // battery and coolant temperature
         boolean charging;                      // Values.chargingView: the bar shows soc, the speed slot toLimit
         Integer toLimit;
         Integer limit;                         // charge limit, % (Values.limitPercent)                        // minutes, null = not known
@@ -81,6 +85,7 @@ public class MainActivity extends Activity {
     private Integer chargeSts;                // 1 Hz, kept between ticks
     private Integer lastReady;                // 1 Hz, for the READY log line
     private Integer toLimit, limit;
+    private Integer lastIgnition;             // 1 Hz, for its log line
 
     /**
      * Read only, 1 Hz: the climate group's read-only values nothing reports (car 2026-12-21), to find a real
@@ -149,7 +154,12 @@ public class MainActivity extends Activity {
     /** Main thread, 2 Hz: keeps the clock moving and blanks values the car stopped sending. */
     private final Runnable uiTick = new Runnable() {
         @Override public void run() {
-            if (android.os.SystemClock.uptimeMillis() - lastFresh > 2000) shown = new State();   // stale: dashes
+            if (android.os.SystemClock.uptimeMillis() - lastFresh > 2000) {   // stale: dashes, the bar's ticks stay
+                State blank = new State();
+                blank.maxDraw = shown.maxDraw;
+                blank.maxRegen = shown.maxRegen;
+                shown = blank;
+            }
             shown.clock = clock();
             show(shown);
             ui.postDelayed(this, 500);
@@ -212,7 +222,7 @@ public class MainActivity extends Activity {
         screen.onProjectionTap = Projection::open;
         screen.onChargingTap = () -> startActivity(new android.content.Intent(this, ChargingActivity.class));
         screen.onFogTap = () -> bg.post(() -> {
-            if (demo != null) return;                   // the demo's fog plate must never press the real light
+            if (demo != null) { ui.postDelayed(screen::flashFog, 1500); return; }   // never the real light: as if refused
             long now = android.os.SystemClock.uptimeMillis();
             if (now - lastFogPress < 1000) return;      // a second tap would undo the first
             lastFogPress = now;
@@ -274,6 +284,7 @@ public class MainActivity extends Activity {
         visible = false;
         ui.removeCallbacks(fromCarPlay);
         running = false;
+        Obd.stop();
         bg.removeCallbacks(poll);
         ui.removeCallbacks(uiTick);
         super.onStop();
@@ -470,18 +481,26 @@ public class MainActivity extends Activity {
                 Logbook.w("phone read failed", e);
             }
             customRaw = "Custom".equals(s.drive) ? adapter.custom() : null;
-            Integer sts = car.getInt(CHARGE_STS, GLOBAL);
+            Integer sts = Values.cableStatus(car.getInt(CHARGE_STS, GLOBAL), s.kw);
             if (!java.util.Objects.equals(sts, chargeSts)) Logbook.i("charge status: " + chargeSts + " -> " + sts);
             chargeSts = sts;
             Integer ready = car.getInt(READY, GLOBAL);
             if (!java.util.Objects.equals(ready, lastReady)) Logbook.i("READY: " + lastReady + " -> " + ready);
             lastReady = ready;
-            if (Integer.valueOf(1).equals(ready)) Obd.want(this, s.speed, s.kw, s.soc);   // never while not READY: locked = alarm
+            Integer ignition = car.getInt(IGNITION, GLOBAL);
+            if (!java.util.Objects.equals(ignition, lastIgnition)) Logbook.i("ignition: " + lastIgnition + " -> " + ignition);
+            lastIgnition = ignition;
+            if (running && Values.mayAskObd(ready, ignition)) Obd.want(this, s.speed, s.kw, s.soc);
+            else Obd.stop();                                  // the car is off: not one more question (alarm)
             limit = Values.limitPercent(car.getInt(Vhal.CHARGE_LIMIT, GLOBAL));
             toLimit = Values.toLimit(car.getInt(TO_LIMIT, GLOBAL), car.getBool(TO_LIMIT_STALE, GLOBAL));
             logClimateWatch();
         }
         s.charging = Values.chargingView(chargeSts, s.gear, s.speed);
+        Obd.Reading obd = Obd.fresh();
+        s.dongle = obd != null;
+        s.batt = obd == null ? null : Values.degrees(obd.batteryTemp);
+        s.clnt = obd == null ? null : Values.degrees(obd.coolantTemp);
         s.toLimit = toLimit;
         s.limit = limit;
         boolean anyCustom = customRaw != null && (customRaw[0] != null || customRaw[1] != null || customRaw[2] != null);
@@ -501,7 +520,6 @@ public class MainActivity extends Activity {
         s.out = Values.degrees(out);
         Float walking = temps.target();                 // while the car catches up, show where it's going
         s.set = Values.setTemp(walking != null ? walking : cl.set, cl.on);
-        s.setTone = Values.climateTone(walking != null ? walking : cl.set, out, cl.on, cl.ac);
         s.fan = Values.fan(cl.fan, cl.auto, cl.on);
         s.inCall = CallScreen.inCall;
         s.projection = Projection.type;
@@ -519,6 +537,8 @@ public class MainActivity extends Activity {
             Logbook.i("bar scale now -" + scale.maxRegen + " / +" + scale.maxDraw + " kW");
         }
         s.barFraction = scale.fraction(s.kw);
+        s.maxDraw = scale.maxDraw;
+        s.maxRegen = scale.maxRegen;
         scale.peak(s.kw, s.gear);
         s.peakDraw = scale.fraction(scale.peakDraw);
         s.peakRegen = -scale.fraction(-scale.peakRegen);

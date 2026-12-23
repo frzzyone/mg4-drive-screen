@@ -13,7 +13,6 @@ import static local.mg4drive.ScreenView.ASPHALT;
 import static local.mg4drive.ScreenView.BLUE;
 import static local.mg4drive.ScreenView.AMBER;
 import static local.mg4drive.ScreenView.DIM;
-import static local.mg4drive.ScreenView.FLASH_MS;
 import static local.mg4drive.ScreenView.H;
 import static local.mg4drive.ScreenView.HAZE;
 import static local.mg4drive.ScreenView.KERB;
@@ -25,8 +24,8 @@ import static local.mg4drive.ScreenView.colStart;
 
 /** The climate popup card, in the driving screen's 1920 × 720 design pixels (design/climate_pop2_*_grid.png). */
 final class ClimatePopupView extends View {
-    // Cross rows (y), plate height and the small row; card = columns 4-9 plus 32 px padding.
-    static final float R1 = 96, R2 = 224, R3 = 352, PH = 112, R4 = 488, SMALL = 56;
+    // Plate height, the small row's, the cross rows (y) and the small row: the card is centred on the screen. Card = columns 4-9 plus 32 px padding.
+    static final float PH = ScreenView.BLOCK, SMALL = ScreenView.ROW, R1 = 136, R2 = R1 + PH + 16, R3 = R2 + PH + 16, R4 = R3 + PH + 32;
     static final float CARD_L = colStart(4) - 32, CARD_R = colEnd(9) + 32, CARD_T = R1 - 32, CARD_B = R4 + SMALL + 32;
 
     private final Paint num = new Paint(Paint.ANTI_ALIAS_FLAG), label = new Paint(Paint.ANTI_ALIAS_FLAG),
@@ -41,6 +40,7 @@ final class ClimatePopupView extends View {
     private ClimatePopupActivity.Action downOn;            // what the finger went down on
     private ClimatePopupActivity.Action flashed;          // the plate pressed last (touch or joystick)
     private long flashedAt;
+    private float strength;                                // of that flash, now
 
     /** Feedback for a press: that plate lights up briefly, and the system click (if touch sounds are on). */
     void flash(ClimatePopupActivity.Action a) {
@@ -73,25 +73,22 @@ final class ClimatePopupView extends View {
         if (backdrop != null) {
             r.set(0, 0, getWidth(), getHeight());
             cv.drawBitmap(backdrop, null, r, image);
-            cv.drawColor(0x8C1A1D21);                      // darken, as the mockup's brightness .55
-        } else {
-            cv.drawColor(0xE61A1D21);
         }
+        cv.drawColor(ScreenView.SCRIM);
         float k = Math.min(getWidth() / W, getHeight() / H);
         cv.translate((getWidth() - W * k) / 2, (getHeight() - H * k) / 2);
         cv.scale(k, k);
 
         fill.setColor(ASPHALT);
         r.set(CARD_L, CARD_T, CARD_R, CARD_B);
-        cv.drawRoundRect(r, 28, 28, fill);
+        cv.drawRoundRect(r, ScreenView.LARGE, ScreenView.LARGE, fill);
         stroke.setColor(TICK);
         stroke.setStrokeWidth(2);
-        cv.drawRoundRect(r, 28, 28, stroke);
+        cv.drawRoundRect(r, ScreenView.LARGE, ScreenView.LARGE, stroke);
 
         boolean on = Boolean.TRUE.equals(c.on), auto = on && Boolean.TRUE.equals(c.auto);
-        boolean flashing = android.os.SystemClock.uptimeMillis() - flashedAt < FLASH_MS;
-        if (flashing) postInvalidateOnAnimation();
-        ClimatePopupActivity.Action f = flashing ? flashed : null;
+        strength = ScreenView.tapped(this, flashedAt);
+        ClimatePopupActivity.Action f = strength > 0 ? flashed : null;
         // The cross: temperature up / down, fan left / right, AUTO in the middle.
         plate(cv, colStart(5), R1, colEnd(6), R1 + PH, false, f == ClimatePopupActivity.Action.TEMP_UP);
         chevron(cv, 0, colStart(5) / 2 + colEnd(6) / 2, R1 + PH / 2, AMBER);
@@ -102,7 +99,7 @@ final class ClimatePopupView extends View {
         plate(cv, colStart(7), R2, colEnd(7), R2 + PH, false, f == ClimatePopupActivity.Action.FAN_UP);
         chevron(cv, 3, colStart(7) + 70, R2 + PH / 2, WHITE);
         plate(cv, colStart(5), R2, colEnd(6), R2 + PH, auto, f == ClimatePopupActivity.Action.AUTO);
-        text(cv, "AUTO", 32, colStart(5) / 2 + colEnd(6) / 2, R2 + PH / 2 + 11, auto ? ASPHALT : DIM);
+        text(cv, "AUTO", 32, colStart(5) / 2 + colEnd(6) / 2, R2 + PH / 2 + 11, auto ? ASPHALT : HAZE);
 
         // Values, right-aligned on column 9 like the driving screen's readouts.
         String set = Values.setTemp(c.set, c.on);
@@ -117,7 +114,7 @@ final class ClimatePopupView extends View {
             float x0 = colStart(4 + i), x1 = colEnd(4 + i), cx = (x0 + x1) / 2;
             boolean l = Boolean.TRUE.equals(lit[i]);
             plate(cv, x0, R4, x1, R4 + SMALL, l, f != null && f.ordinal() == ClimatePopupActivity.Action.POWER.ordinal() + i);
-            int ink = l ? ASPHALT : DIM;
+            int ink = l ? ASPHALT : HAZE;
             if (i == 0) text(cv, on ? "On" : "Off", 32, cx, R4 + SMALL / 2 + 11, ink);
             else if (i == 2) text(cv, "ECO", 32, cx, R4 + SMALL / 2 + 11, ink);
             else ScreenView.icon(cv, stroke, i == 1 ? 1 : i == 3 ? 3 : i == 4 ? 4 : 5, cx, R4 + SMALL / 2, ink);
@@ -140,7 +137,7 @@ final class ClimatePopupView extends View {
     /** What a tap at design (x, y) means; outside the card closes, the card's gaps do nothing. */
     static ClimatePopupActivity.Action hit(float x, float y) {
         if (x < CARD_L || x > CARD_R || y < CARD_T || y > CARD_B) return ClimatePopupActivity.Action.CLOSE;
-        if (y >= R4 - 8 && y <= R4 + SMALL + 8) {
+        if (y >= R4 - 16) {                                // down to the card's edge: 104 px high
             for (int i = 0; i < 6; i++) {
                 if (x >= colStart(4 + i) - 8 && x <= colEnd(4 + i) + 8) {
                     return ClimatePopupActivity.Action.values()[ClimatePopupActivity.Action.POWER.ordinal() + i];
@@ -150,7 +147,7 @@ final class ClimatePopupView extends View {
         }
         boolean mid = x >= colStart(5) && x <= colEnd(6);
         if (mid && y < R2 - 8) return ClimatePopupActivity.Action.TEMP_UP;
-        if (mid && y > R2 + PH + 8 && y < R4 - 8) return ClimatePopupActivity.Action.TEMP_DOWN;
+        if (mid && y > R2 + PH + 8 && y < R4 - 16) return ClimatePopupActivity.Action.TEMP_DOWN;
         if (y >= R2 - 8 && y <= R2 + PH + 8) {
             if (x >= colStart(4) - 8 && x < colStart(5)) return ClimatePopupActivity.Action.FAN_DOWN;
             if (mid) return ClimatePopupActivity.Action.AUTO;
@@ -161,9 +158,9 @@ final class ClimatePopupView extends View {
 
     /** A plate; pressed = the brief feedback flash (unlit plates brighten, lit ones dim slightly). */
     private void plate(Canvas cv, float l, float t, float rt, float b, boolean lit, boolean pressed) {
-        fill.setColor(pressed ? ScreenView.pressed(lit ? WHITE : KERB) : lit ? WHITE : KERB);
+        fill.setColor(ScreenView.pressed(lit ? WHITE : KERB, pressed ? strength : 0));
         r.set(l, t, rt, b);
-        cv.drawRoundRect(r, 12, 12, fill);
+        cv.drawRoundRect(r, ScreenView.MEDIUM, ScreenView.MEDIUM, fill);
     }
 
     /** Chevron in a 40 × 32 box scaled 1.2×: 0 up, 1 down, 2 left, 3 right. */
@@ -193,12 +190,9 @@ final class ClimatePopupView extends View {
     }
 
     private void valueUnit(Canvas cv, String value, String unit, float baseline, int color) {
-        float uw = label.measureText(unit), end = colEnd(9);
-        cv.drawText(unit, end - uw, baseline, label);
-        num.setTextSize(112);
-        num.setColor(value == null ? HAZE : color);
-        num.setTextAlign(Paint.Align.RIGHT);
-        cv.drawText(value == null ? "–" : value, end - uw - 12, baseline, num);
+        num.setTextSize(160);
+        num.setColor(value == null || value.equals("–") ? HAZE : color);
+        ScreenView.split(cv, num, label, value == null ? "–" : value, unit, colEnd(9), baseline);
         num.setTextAlign(Paint.Align.LEFT);
     }
 }
