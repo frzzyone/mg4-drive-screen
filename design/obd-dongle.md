@@ -118,6 +118,11 @@ whether the dongle may ask; the driving screen only shows the values. Before, th
 (first drive with 5.53: 1 of 10 minutes logged). While the car is on, no other app such as Car Scanner can use the dongle. The address
 each unit answered on is remembered, so logging starts with the first round; a silent unit is still tried again every 10 minutes.
 
+**First drive with 5.55 (2026-12-23, 17 minutes, up to 65 km/h):** no dropout, a round of the main values every ~13 s, 463 watch rows. The
+motor's B405 went from 0x49 to 0x52: 33 to 42 °C if OVMS's A − 40 holds. Body, which answered on 7DF at 14:20, stayed silent this time. Every
+10 minutes the silent units cost the watch log ~48 s; the main values go on. Afterwards in P with CarPlay in front (45 s watched): both logs
+went on at the same pace, no audio trouble in logcat.
+
 **After a dropout (5.55):** one missing answer ends the connection. The drive log of 2026-12-23 has 9 gaps of 78 to 98 s in
 about 5.4 hours of readings, most likely this (some may be restarts); why the dongle stays silent is not known. The next try then comes after 5 s;
 before, after a minute, during which `batt` and `clnt` disappeared. The minute stays for a dongle that isn't there. The log says

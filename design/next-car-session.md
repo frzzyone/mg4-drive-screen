@@ -172,7 +172,8 @@ Install `mg4overlay.apk` (overlay version 3) too, then Restart MHU (overlays app
       gfxinfo local.mg4drive` (janky frames) and does the bar still move smoothly?
 - [x] Which units answer (2026-12-23): battery, motor, charger, climate, body, gateway; not dcdc, tyres, keyless, screen.
 - [ ] 5.55: after a dropout, are the readings back within about 20 s? Does the log say "Bluetooth link lost" or only "no reply to …"?
-- [ ] 5.54: does `watch-<date>.csv` go on while CarPlay is in front, and does the sound stay clean? Any warning on the instrument screen or
+- [x] `watch-<date>.csv` goes on while CarPlay is in front (5.55, in P, 2026-12-23).
+- [ ] CarPlay's sound was clean in P (the owner, 2026-12-23). Also on a drive? Any warning on the instrument screen or
       odd behaviour: unplug the dongle and note which unit was asked last. Do the alarm and the locks stay quiet after switching off?
 - [ ] Dongle, standing 10 minutes (READY or charging, any app in front): does the search move on ("search-<unit>") and find anything?
 - [ ] Dongle: after a drive of 20 minutes and after a charge, pull `files/obd/` (drive, watch). Do Health and Cells show on Statistics
