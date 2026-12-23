@@ -312,7 +312,7 @@ public class ChargingActivity extends Activity {
 
     // ---- the page, in the driving screen's 1920 × 720 design px and type scale ----
 
-    static final float ROW2 = 304, ROW3 = BOTTOM - BLOCK, PH = BLOCK;  // Charging's plate tops under the first row (TOP); labels 16 above
+    static final float ROW2 = TOP + 2 * (BLOCK + 32), ROW3 = BOTTOM - BLOCK, PH = BLOCK;  // Charging's plate tops, level with the page names, under the first row (TOP); labels 16 above
     static final float NAV_DIVIDER = colStart(3) - 10, CLOSE_T = ROW3;  // nav/content edge for taps; no line drawn (user, 2026-12-18)
     /** The same on all three pages: the graph across cols 3-12, a COMPACT row for its name, then figures down to BOTTOM. */
     static final float GRAPH_T = TOP + PH + 32, GRAPH_B = 448, LEVEL_T = 464;

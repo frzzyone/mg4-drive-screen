@@ -57,8 +57,14 @@ final class Parking {
     /** Band colours: zone 1 red, 2-3 amber, 4-5 white, 6-7 haze. */
     private static final int[] INK = {RED, AMBER, AMBER, WHITE, WHITE, HAZE, HAZE};
 
-    /** The distance's colour: red under 30 cm, amber under 60, white beyond. */
-    static int ink(int cm) {
+    /**
+     * The distance's colour: always the closest sensor's (user, 2026-12-23), so the two never disagree; white where that
+     * is haze, as a number stays readable. With no sensor lit, by the distance: red under 30 cm, amber under 60.
+     */
+    static int ink(int cm, Integer[] zones) {
+        int closest = BANDS;
+        if (zones != null) for (Integer z : zones) if (band(z) >= 0) closest = Math.min(closest, band(z));
+        if (closest < BANDS) return INK[closest] == HAZE ? WHITE : INK[closest];
         return cm < 30 ? RED : cm < 60 ? AMBER : WHITE;
     }
 
@@ -119,7 +125,7 @@ final class Parking {
         boolean known = cm != null && !off && cm < NOTHING;
         num.setTextSize(360);
         num.setLetterSpacing(-6f / 360f);
-        num.setColor(known ? ink(cm) : HAZE);
+        num.setColor(known ? ink(cm, s.parkZones) : HAZE);
         num.setTextAlign(Paint.Align.RIGHT);
         String text = known ? String.valueOf(cm) : "–";
         c.drawText(text, colEnd(5) + ScreenView.after(num, text) + 3, ScreenView.VALUES, num);
@@ -130,7 +136,7 @@ final class Parking {
         String note = off ? "Sensors off" : cm != null && cm >= NOTHING ? "Nothing behind" : null;
         if (note != null) {
             label.setTextAlign(Paint.Align.RIGHT);
-            c.drawText(note, colEnd(5), 352, label);
+            c.drawText(note, colEnd(5), ScreenView.BAR_T + 32, label);
             label.setTextAlign(Paint.Align.LEFT);
         }
 

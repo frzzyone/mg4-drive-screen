@@ -166,7 +166,7 @@ columns 1–2: Statistics (the one it opens on), Charging, Discharging, Close. R
   the longer range takes the wide axis); one finger ◀▶: media
   volume ±1 per 40 px (SAIC audio helper, queryClient 10: get max 5, get 6, set 7(type 0, level, 0); 0–32 here).
   The finger count and the first 24 px of movement decide; a slide cancels the tap.
-- Feedback card, columns 5–8, y 304–592: title top left (Temperature / Fan / Volume), value (160 px) ending column 7,
+- Feedback card, columns 5–8, y 336–592: title top left (Temperature / Fan / Volume), value (160 px) ending column 7,
   its unit in column 8, digit tops on the title's line; segmented bar along the bottom; behind it the screen
   blurred and darkened, as the climate popup (a 1/4 snapshot, about 16 px of blur, taken as the card appears; also the volume card over
   other apps); fades 1 s after the last change. The demo shows it but never writes.
@@ -182,8 +182,9 @@ In R the driving screen gives way to the rear parking sensors; it comes back as 
 
 - Gear column unchanged (R lit; three taps still open the log).
 - Distance: the closest rear obstacle in cm exactly where the kW figure is (360 px, right edge col 5, baseline
-  y 288), "cm" from col 6. White ≥ 60 cm, amber < 60, red < 30. Nothing in range (255): "–" and *Nothing behind*;
-  status off (3): "–" and *Sensors off*, right-aligned to col 5 on baseline y 352.
+  y 288), "cm" from col 6. Its colour is always the closest sensor's
+  (user, 2026-12-23), white where that is haze; with no sensor lit: white ≥ 60 cm, amber < 60, red < 30. Nothing in range (255): "–" and *Nothing behind*;
+  status off (3): "–" and *Sensors off*, right-aligned to col 5 on baseline y 368.
 - The car's rear: a top-view photo, body (widest point) exactly on cols 9–10, rear bumper on the y 432 line, faded
   from transparent at y 72 to full at y 362. The photo is an MG press image: `assets/mg4_rear.png` is made locally
   and gitignored; builds without it draw a plain outline on cols 9–10.

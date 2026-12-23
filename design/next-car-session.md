@@ -175,3 +175,5 @@ Install `mg4overlay.apk` (overlay version 3) too, then Restart MHU (overlays app
 - [ ] Dongle, standing 10 minutes (READY or charging, driving screen in front): does the search move on ("search-<unit>") and find anything?
 - [ ] Dongle: after a drive of 20 minutes and after a charge, pull `files/obd/` (drive, watch). Do Health and Cells show on Statistics
       (97 % and about 9 mV on 2026-12-22)? Do `batt` and `clnt` still refresh as before with the extra questions?
+- [ ] Reversing towards a wall: at how many cm does the first band turn amber, then red? The distance now takes the closest sensor's
+      colour (before: 60 and 30 cm). Does that feel early enough?

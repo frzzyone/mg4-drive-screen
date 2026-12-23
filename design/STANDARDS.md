@@ -127,13 +127,13 @@ Charging page 17:02 hour.
 | WHITE | `#F4F5F0` | values, the current page, an active plate |
 | AMBER | `#F5A623` | energy leaving the battery; heating (climate popup); something needs attention |
 | BLUE | `#2D6CDF` | energy entering the battery; cooling (climate popup) |
-| RED | `#E5483A` | an obstacle closer than 30 cm, nothing else |
+| RED | `#E5483A` | an obstacle in the closest zone, nothing else |
 | GREEN | `#37B26C` | a phone call, nothing else |
 
 - Power is blue when charging or regenerating and amber when used, on every screen: number, bar, graph and table.
 - The set temperature is amber when it asks for heating, blue for cooling, white for neither, only in the climate popup. On the
   driving screen it is white like the temperatures around it: there blue and amber mean energy.
-- Reversing: red under 30 cm, amber under 60, white beyond.
+- Reversing: the distance always has the closest sensor's colour: red in zone 1, amber in 2–3, white beyond.
 - **For a switch or button that is off: HAZE if you can tap it, DIM if you can't.** DIM is hard to read on purpose (contrast 2.3, 1.9 on KERB): never use it for
   something the driver needs to read or find.
 - Amber as "needs attention" is for screens used while parked: the service panel, and Discharging's line that the battery is
@@ -263,7 +263,7 @@ apart, 24 / 44 / 64 px tall. If the settings can't be read, the word "Custom" re
 
 **Cards** (volume, temperature, fan): ASPHALT with a 2 px TICK outline, 32 px inside space, over the darkened screen. The title is
 top left, the value ends col 7, its unit starts col 8, and the level steps run along the bottom: 24 px tall, 6 px apart. The card stands at
-x 624–1296, y 304–592: under the speed, above the climate row. The whole screen behind it is blurred and dark until a second after the last change.
+x 624–1296, y 336–592: from the energy bar's top to 32 above the climate row. The whole screen behind it is blurred and dark until a second after the last change.
 
 ![Volume card](std_card.png)
 
@@ -272,7 +272,7 @@ x 624–1296, y 304–592: under the speed, above the climate row. The whole scr
 ![Climate card](std_climate.png)
 
 **Reverse view:** the gears stay; the distance stands where the power stands, "cm" where "kW" stands; a note ends col 5 on
-baseline 352. The car's bumper is on y 432, the sensor bands reach down to y 688 under cols 7–12.
+baseline 368. The car's bumper is on y 432, the sensor bands reach down to y 688 under cols 7–12.
 
 ![Reverse](std_reverse.png)
 
@@ -294,8 +294,8 @@ in the graph, which would run through it. No unit: the big number at the top has
 **A graph you can tap** has "›" after its name: on Statistics it shows the other graph, on Charging the AC current's buttons in the
 graph's place, and "Show the graph ›" goes back. The five values stay.
 
-With no cable in, Charging shows its settings instead of the graph and values: buttons at y 304–416 and 576–688, their headings
-16 above. Discharging keeps the five values and explains itself in the graph's place.
+With no cable in, Charging shows its settings instead of the graph and values: buttons at y 320–432 and 576–688, level with the
+third page name and Close, their headings 16 above. Discharging keeps the five values and explains itself in the graph's place.
 
 ![Statistics](std_statistics.png)
 ![Live charge](std_live_charge.png)

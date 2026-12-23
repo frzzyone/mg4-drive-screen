@@ -215,9 +215,14 @@ public class LogicTest {
         assertEquals(0, Parking.band(1));                     // closest
         assertEquals(6, Parking.band(7));
         assertEquals(6, Parking.band(9));                     // beyond the scale: farthest band
-        assertEquals(ScreenView.RED, Parking.ink(24));
-        assertEquals(ScreenView.AMBER, Parking.ink(45));
-        assertEquals(ScreenView.WHITE, Parking.ink(105));
+        assertEquals(ScreenView.RED, Parking.ink(24, null));       // no sensor lit: by the distance
+        assertEquals(ScreenView.AMBER, Parking.ink(45, new Integer[]{0, null, 0, 0}));
+        assertEquals(ScreenView.WHITE, Parking.ink(105, null));
+        assertEquals(ScreenView.RED, Parking.ink(32, new Integer[]{2, 1, 3, 4}));     // always the closest sensor's
+        assertEquals(ScreenView.AMBER, Parking.ink(80, new Integer[]{5, 4, 3, 0}));
+        assertEquals(ScreenView.AMBER, Parking.ink(28, new Integer[]{5, 4, 2, 0}));
+        assertEquals(ScreenView.WHITE, Parking.ink(55, new Integer[]{5, 4, 6, 7}));
+        assertEquals(ScreenView.WHITE, Parking.ink(150, new Integer[]{7, 6, 7, 7}));  // haze bands: the number stays white
     }
 
     @Test public void parkingBandsSitOnTheGrid() {

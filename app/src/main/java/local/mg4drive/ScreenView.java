@@ -629,7 +629,7 @@ final class ScreenView extends View {
     }
 
     // ---- slide feedback card: columns 5-8, under the speed; title top left, value right, bar below; fades 1 s after ----
-    static final float HUD_T = 304, HUD_B = 592;          // card; content inset 32 px
+    static final float HUD_T = BAR_T, HUD_B = 592;        // card: from the energy bar's top, 32 above the climate row; inset 32 px
     static final Paint BLUR_PAINT = new Paint(Paint.FILTER_BITMAP_FLAG);
     private android.graphics.Bitmap hudBackdrop;
     private String hudLabel, hudValue, hudUnit;
